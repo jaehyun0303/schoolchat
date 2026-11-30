@@ -87,6 +87,27 @@ function connect(cookie) {
   const hist = await call(b.cookie, '/api/convs/' + room.json.id + '/messages');
   assert.equal(hist.json.messages.length, 1);
 
+  // --- 읽음 표시 ---
+  const firstId = hist.json.messages[0].id;
+  const aState = (await call(a.cookie, '/api/state')).json;
+  let rinfo = aState.convs.find((c) => c.id === room.json.id);
+  assert.equal(rinfo.reads[minjun.id], 0, '민준은 아직 안 읽음');
+  assert.equal(rinfo.reads[aState.me.id], firstId, '보낸 사람은 읽음 처리');
+  wsB.send(JSON.stringify({ type: 'read', convId: room.json.id }));
+  await sleep(150);
+  assert.ok(wsA.events.some((e) => e.type === 'read' && e.convId === room.json.id && e.userId === minjun.id && e.lastRead === firstId), '읽음 실시간 전달');
+  rinfo = (await call(a.cookie, '/api/state')).json.convs.find((c) => c.id === room.json.id);
+  assert.equal(rinfo.reads[minjun.id], firstId, '읽은 위치 저장');
+  const before = wsA.events.length;
+  wsB.send(JSON.stringify({ type: 'read', convId: room.json.id }));
+  await sleep(150);
+  assert.equal(wsA.events.slice(before).filter((e) => e.type === 'read').length, 0, '변화 없으면 다시 알리지 않음');
+  const late = await call('', '/api/signup', { nickname: '늦게', username: 'latejoin', password: 'password123' });
+  await call(late.cookie, '/api/rooms/join', { code: roomInfo.code });
+  rinfo = (await call(late.cookie, '/api/state')).json.convs.find((c) => c.id === room.json.id);
+  assert.equal(rinfo.reads[rinfo.members[rinfo.members.length - 1]], firstId, '나중에 들어온 사람은 이전 메시지를 읽은 것으로');
+  assert.equal(rinfo.unread, 0, '나중에 들어오면 안 읽은 메시지 0');
+
 
   // --- 수정 / 전송 취소 / 이미지 ---
   const rid = room.json.id;

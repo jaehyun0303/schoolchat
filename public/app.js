@@ -488,9 +488,27 @@ function highlight(node, text, q) {
   node.append(text.slice(i));
 }
 
+// 읽음 표시: 이 메시지를 아직 안 읽은 사람 수 (보낸 사람 제외)
+function unreadBy(c, m) {
+  const reads = c.reads || {};
+  return c.members.filter((u) => u !== m.userId && (reads[u] || 0) < m.id);
+}
+let readMark = () => null;
+
 function renderMessages(scrollEnd) {
   const c = activeConv();
   if (!c) return;
+  const myLast = [...(S.msgs.get(c.id) || [])].reverse().find((x) => x.userId === S.me.id && !x.deleted);
+  readMark = (m) => {
+    if (m.deleted) return null;
+    const left = unreadBy(c, m);
+    if (left.length) {
+      const names = left.map((u) => user(u).nickname).join(', ');
+      return h('span', { class: 'rc', title: '안 읽음: ' + names, 'aria-label': `${left.length}명 안 읽음 (${names})` }, String(left.length));
+    }
+    if (c.kind === 'dm' && myLast && m.id === myLast.id) return h('span', { class: 'rd' }, '읽음');
+    return null;
+  };
   const list = S.msgs.get(c.id);
   const box = el.msgs;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -526,7 +544,7 @@ function renderMessages(scrollEnd) {
       h('div', { class: 'col' },
         !me && c.kind === 'room' && h('span', { class: 'who' }, u.nickname),
         h('div', { class: 'bw' }, menu, body),
-        h('span', { class: 't' }, fmtTime(m.at), m.editedAt && !m.deleted && ' · 수정됨'))));
+        h('span', { class: 't' }, me && readMark(m), fmtTime(m.at), m.editedAt && !m.deleted && ' · 수정됨', !me && readMark(m)))));
   }
   box.replaceChildren(...nodes);
   if (scrollEnd || nearBottom) box.scrollTop = box.scrollHeight;
@@ -819,6 +837,13 @@ function connectWs() {
       const old = S.convs.get(d.conv.id);
       S.convs.set(d.conv.id, old ? { ...d.conv, unread: old.unread } : d.conv);
       renderSide(); renderPeople(); renderChatHeader();
+    } else if (d.type === 'read') {
+      const c = S.convs.get(d.convId);
+      if (c) {
+        c.reads = c.reads || {};
+        c.reads[d.userId] = Math.max(c.reads[d.userId] || 0, d.lastRead);
+        if (S.active === d.convId) renderMessages(false);
+      }
     } else if (d.type === 'message') onMessage(d.message);
     else if (d.type === 'message_update') onUpdate(d.message);
     else if (d.type === 'user_removed') { // 탈퇴한 사용자가 있으면 목록을 새로 받아와요

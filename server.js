@@ -213,12 +213,16 @@ async function memberIds(convId) {
 }
 const isMember = async (convId, uid) => (await memberIds(convId)).includes(uid);
 async function addMember(convId, uid) {
-  await run('INSERT OR IGNORE INTO members (conv_id, user_id, last_read) VALUES (?,?,0)', [convId, uid]);
+  // 새로 들어온 멤버는 이전 메시지를 읽은 것으로 쳐요 (예전 메시지의 '안 읽음' 숫자가 늘지 않게)
+  await run('INSERT OR IGNORE INTO members (conv_id, user_id, last_read) VALUES (?,?,(SELECT COALESCE(MAX(id),0) FROM messages WHERE conv_id = ?))', [convId, uid, convId]);
   memCache.delete(convId);
 }
-const markRead = (convId, uid) => run(
-  `UPDATE members SET last_read = (SELECT COALESCE(MAX(id),0) FROM messages WHERE conv_id = ?) WHERE conv_id = ? AND user_id = ?`,
-  [convId, convId, uid]);
+// 읽음 처리: 바뀌었을 때만 같은 방 멤버들에게 "누가 어디까지 읽었는지" 실시간으로 알려요
+async function markRead(convId, uid) {
+  const mx = (await get('SELECT COALESCE(MAX(id),0) AS m FROM messages WHERE conv_id = ?', [convId])).m;
+  const r = await run('UPDATE members SET last_read = ? WHERE conv_id = ? AND user_id = ? AND last_read < ?', [mx, convId, uid, mx]);
+  if (r.changes) for (const mid of await memberIds(convId)) sendTo(mid, { type: 'read', convId, userId: uid, lastRead: mx });
+}
 
 // ---------- 직렬화 ----------
 const pubUser = (u) => ({ id: u.id, nickname: u.nickname, online: isOnline(u.id), lastSeen: u.last_seen });
@@ -240,7 +244,7 @@ async function loadConvs(me, onlyId) {
   const ids = convs.map((c) => c.id);
   const ph = ids.map(() => '?').join(',');
   const [mem, last, unr] = await Promise.all([
-    all(`SELECT conv_id, user_id FROM members WHERE conv_id IN (${ph})`, ids),
+    all(`SELECT conv_id, user_id, last_read FROM members WHERE conv_id IN (${ph})`, ids),
     all(`SELECT * FROM messages WHERE id IN (SELECT MAX(id) FROM messages WHERE conv_id IN (${ph}) GROUP BY conv_id)`, ids),
     all(`SELECT x.conv_id, COUNT(*) AS n FROM messages x JOIN members mm ON mm.conv_id = x.conv_id AND mm.user_id = ?
          WHERE x.conv_id IN (${ph}) AND x.id > mm.last_read AND x.user_id != ? AND x.deleted = 0 GROUP BY x.conv_id`, [me, ...ids, me])
@@ -252,6 +256,7 @@ async function loadConvs(me, onlyId) {
       code: c.kind === 'room' && c.visibility === 'public' ? c.code : null,
       ownerId: c.owner_id, createdAt: c.created_at,
       members: mem.filter((x) => x.conv_id === c.id).map((x) => x.user_id),
+      reads: Object.fromEntries(mem.filter((x) => x.conv_id === c.id).map((x) => [x.user_id, x.last_read])),
       last: l ? pubMsg(l) : null,
       unread: unr.find((x) => x.conv_id === c.id)?.n || 0
     };

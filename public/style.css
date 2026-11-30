@@ -258,3 +258,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .filecard .fmeta{min-width:0;display:flex;flex-direction:column;line-height:1.35}
 .filecard .fmeta b{font-size:14px;overflow-wrap:anywhere;font-weight:700}
 .filecard .fmeta i{font-style:normal;font-size:12px;opacity:.8}
+.m .t .rc{color:#4F46E5;font-weight:700;margin:0 6px;cursor:default}
+.m .t .rd{color:#5B6172;font-weight:500;margin-right:6px}
+.m.me .t .rc{margin-left:0}
