@@ -333,6 +333,7 @@ function buildApp() {
 
   el.chatH = h('header', { class: 'chat-h' });
   el.findBar = h('div', { class: 'find' });
+  el.gameBar = h('div', { class: 'game-bar', hidden: true });
   el.findInp = h('input', { class: 'inp', type: 'search', placeholder: '이 대화에서 메시지 검색', 'aria-label': '메시지 검색' });
   el.findInp.addEventListener('input', () => { S.find = el.findInp.value.trim().toLowerCase(); renderMessages(false); });
   el.findBar.append(el.findInp);
@@ -481,9 +482,10 @@ function renderChat() {
     el.chat.replaceChildren(h('div', { class: 'noconv' }, h('div', { class: 'logo-mark' }, svg(IC.chat, 32, '#fff', 2)), '대화를 선택하거나 새 채팅방을 만들어 보세요.'));
     return;
   }
-  if (el.chat.firstChild !== el.chatH || el.chat.childElementCount !== 4) {
-    el.chat.replaceChildren(el.chatH, el.findBar, el.msgs, el.composer);
+  if (el.chat.firstChild !== el.chatH || el.chat.childElementCount !== 5) {
+    el.chat.replaceChildren(el.chatH, el.gameBar, el.findBar, el.msgs, el.composer);
   }
+  renderGameBar();
   renderChatHeader();
   renderMessages(true);
 }
@@ -503,6 +505,7 @@ function renderChatHeader() {
       if (on) el.findInp.focus(); else { el.findInp.value = ''; S.find = ''; renderMessages(false); }
       renderChatHeader();
     } }, svg(IC.search, 20, '#3A3F52', 2)),
+    isOpenRoom(c) && h('button', { class: 'icon-b g-btn', 'aria-label': '미니게임', title: '미니게임', onclick: () => openGameLobby(c.id) }, '🎮'),
     h('button', { class: 'icon-b', 'aria-label': isDm ? '친구 정보' : '채팅방 정보·관리', title: isDm ? '친구 정보' : '채팅방 정보·관리',
       onclick: () => (isDm ? openProfile(peer.id) : openRoomInfo(c.id)) }, svg(IC.info, 20, '#3A3F52', 2)));
   renderComposer();
@@ -710,6 +713,7 @@ async function openConv(id) {
   el.input.dispatchEvent(new Event('input'));
   S.editing = null;
   if (S.reply && S.reply.convId !== id) clearReply();
+  if (isOpenRoom(c)) requestGames(id);
   if (!S.msgs.has(id)) await loadMessages(id);
   if (S.active === id) { markRead(id); if (matchMedia('(min-width:821px)').matches) el.input.focus(); }
 }
@@ -772,6 +776,7 @@ async function logout() {
   clearTimeout(S.wsTimer);
   Object.assign(S, { me: null, active: null, nav: 'chats', ws: null });
   S.users.clear(); S.convs.clear(); S.msgs.clear(); S.more.clear(); S.drafts.clear(); S.blocked.clear(); S.reply = null;
+  closeStage(true); G.list.clear();
   document.title = '디톡';
   showLogin();
 }
@@ -1203,7 +1208,7 @@ function connectWs() {
       try {
         await refreshState();
         S.msgs.clear();
-        if (S.active) { await loadMessages(S.active); markRead(S.active); }
+        if (S.active) { await loadMessages(S.active); markRead(S.active); if (isOpenRoom(activeConv())) requestGames(S.active); }
       } catch (ex) { if (ex.status === 401) logout(); }
     }
   };
@@ -1225,10 +1230,13 @@ function connectWs() {
       S.convs.delete(d.convId); S.msgs.delete(d.convId);
       if (c && S.leaving !== d.convId) toast(`'${c.name}' 채팅방에서 내보내졌어요.`);
       if (S.active === d.convId) { S.active = null; closeSheet(); }
+      if (G.stage && G.list.get(G.stage.id)?.convId === d.convId) closeStage(true);
       renderAll();
     } else if (d.type === 'blocked') {
       S.blocked = new Set(d.blocked);
       renderSide(); renderChatHeader(); renderMessages(false); renderPeople(); refreshSheet();
+    } else if (d.type.startsWith('game')) {
+      onGameEvent(d);
     } else if (d.type === 'error') {
       toast(d.text);
     } else if (d.type === 'read') {

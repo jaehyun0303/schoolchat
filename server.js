@@ -7,6 +7,7 @@ const { createClient } = require('@libsql/client');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const webpush = require('web-push');
+const createGames = require('./games');
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -695,6 +696,7 @@ async function removeMember(convId, uid, { ban = false } = {}) {
   if (ban) await run('INSERT OR IGNORE INTO bans (conv_id, user_id) VALUES (?,?)', [convId, uid]);
   memCache.delete(convId);
   sendTo(uid, { type: 'conv_removed', convId });
+  games.onLeave(convId, uid).catch(() => {});
 }
 // 누가 나간 뒤: 아무도 없으면 방을 지우고, 오픈채팅 방장이 나갔으면 가장 오래된 멤버에게 넘겨요
 async function afterLeave(convId) {
@@ -911,6 +913,16 @@ server.on('upgrade', async (req, socket, head) => {
   } catch { socket.destroy(); }
 });
 
+// ---------- 미니게임 ----------
+const games = createGames({
+  memberIds, sendTo, sysMessage, nickOf,
+  convOf: (id) => get('SELECT * FROM convs WHERE id = ?', [id]),
+  mutedLeft: async (convId, uid) => {
+    const r = await get('SELECT muted_until FROM members WHERE conv_id = ? AND user_id = ?', [convId, uid]);
+    return r && r.muted_until > Date.now() ? r.muted_until - Date.now() : 0;
+  }
+});
+
 async function handleWs(uid, m) {
   const convId = Number(m.convId);
   if (!convId || !(await isMember(convId, uid))) return;
@@ -937,6 +949,8 @@ async function handleWs(uid, m) {
     await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [row.id]), 'message_update');
   } else if (m.type === 'read') {
     await markRead(convId, uid);
+  } else if (m.type === 'game') {
+    await games.handle(uid, convId, m);
   }
 }
 

@@ -261,6 +261,120 @@ function connect(cookie) {
   assert.deepEqual((await call(c3.cookie, '/api/state')).json.blocked, [minjun.id]);
   assert.deepEqual((await call(c3.cookie, '/api/blocks', { userId: minjun.id, block: false })).json.blocked, [], '차단 해제');
 
+  // --- 미니게임 ---
+  const wsC = await connect(c3.cookie);
+  await sleep(100);
+  const gsend = (ws, o) => ws.send(JSON.stringify({ type: 'game', convId: rid, ...o }));
+  const lastGame = (ws, type) => [...ws.events].reverse().find((e) => e.type === 'game' && (!type || e.game.type === type))?.game;
+  gsend(wsA, { action: 'create', kind: 'omok' });
+  await sleep(200);
+  let og = lastGame(wsC, 'omok');
+  assert.equal(og.status, 'lobby', '오목 열기');
+  gsend(wsC, { action: 'join', id: og.id });
+  await sleep(150);
+  og = lastGame(wsA, 'omok');
+  assert.equal(og.status, 'playing', '두 명이면 바로 시작');
+  const black = og.players[0] === meA ? wsA : wsC, white = black === wsA ? wsC : wsA;
+  gsend(white, { action: 'move', id: og.id, i: 0 });
+  await sleep(100);
+  assert.ok(white.events.some((e) => e.type === 'game_error'), '상대 차례엔 못 둠');
+  for (let k = 0; k < 5; k++) {
+    gsend(black, { action: 'move', id: og.id, i: 7 * 15 + 3 + k });
+    await sleep(60);
+    if (k < 4) { gsend(white, { action: 'move', id: og.id, i: 2 * 15 + k }); await sleep(60); }
+  }
+  await sleep(150);
+  og = lastGame(wsA, 'omok');
+  assert.equal(og.status, 'done', '오목 다섯 줄이면 끝'); assert.match(og.result, /승리/);
+  assert.equal(og.win.length, 5);
+  const chatAfter = (await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages;
+  assert.ok(chatAfter.some((m) => m.sys && m.text.includes('오목:')), '결과가 채팅에 알림');
+
+  gsend(wsA, { action: 'create', kind: 'chess' });
+  await sleep(150);
+  let cg = lastGame(wsC, 'chess');
+  gsend(wsC, { action: 'join', id: cg.id });
+  await sleep(150);
+  cg = lastGame(wsA, 'chess');
+  const W = cg.white === meA ? wsA : wsC, Bk = W === wsA ? wsC : wsA;
+  const sq = (n) => (8 - +n[1]) * 8 + 'abcdefgh'.indexOf(n[0]);
+  gsend(W, { action: 'move', id: cg.id, from: sq('e2'), to: sq('e5') });
+  await sleep(80);
+  assert.ok(W.events.some((e) => e.type === 'game_error' && e.text.includes('둘 수 없는')), '규칙에 어긋난 수 거부');
+  for (const [ws, f, t2] of [[W, 'f2', 'f3'], [Bk, 'e7', 'e5'], [W, 'g2', 'g4'], [Bk, 'd8', 'h4']]) { gsend(ws, { action: 'move', id: cg.id, from: sq(f), to: sq(t2) }); await sleep(80); }
+  await sleep(100);
+  cg = lastGame(wsA, 'chess');
+  assert.equal(cg.status, 'done', '체크메이트'); assert.match(cg.result, /체크메이트/);
+
+  gsend(wsC, { action: 'create', kind: 'word' });
+  await sleep(120);
+  assert.ok(wsC.events.some((e) => e.type === 'game_error' && e.text.includes('침묵')), '침묵 중엔 끝말잇기 불가');
+  await call(a.cookie, `/api/convs/${rid}/judge`, { userIds: [seo], minutes: 0 });
+  gsend(wsC, { action: 'create', kind: 'word' });
+  await sleep(150);
+  let wg = lastGame(wsA, 'word');
+  gsend(wsA, { action: 'join', id: wg.id });
+  gsend(wsB2, { action: 'join', id: wg.id });
+  await sleep(150);
+  gsend(wsA, { action: 'start', id: wg.id });
+  await sleep(100);
+  assert.equal(lastGame(wsA, 'word').status, 'lobby', '방을 연 사람만 시작');
+  gsend(wsC, { action: 'start', id: wg.id });
+  await sleep(150);
+  wg = lastGame(wsA, 'word');
+  assert.equal(wg.status, 'playing');
+  const wsBy = { [meA]: wsA, [seo]: wsC, [minjun.id]: wsB2 };
+  const lastW = wg.words[0].w;
+  const t1 = wsBy[wg.turn];
+  gsend(t1, { action: 'move', id: wg.id, word: '가나다라' + (lastW.endsWith('가') ? '마' : '') });
+  await sleep(80);
+  assert.ok(t1.events.some((e) => e.type === 'game_error' && e.text.includes('시작해야')), '앞 단어 끝 글자로 시작해야');
+  gsend(t1, { action: 'move', id: wg.id, word: lastW[lastW.length - 1] + '리' });
+  await sleep(120);
+  wg = lastGame(wsA, 'word');
+  assert.equal(wg.words.length, 2, '단어 이어짐');
+  gsend(wsBy[wg.turn], { action: 'move', id: wg.id, word: wg.words[1].w });
+  await sleep(80);
+  assert.ok(wsBy[wg.turn].events.some((e) => e.type === 'game_error' && e.text.includes('이미')), '이미 나온 단어 거부');
+  gsend(wsBy[wg.turn], { action: 'move', id: wg.id, word: '이마' });
+  await sleep(120);
+  wg = lastGame(wsA, 'word');
+  assert.equal(wg.words.length, 3, '두음법칙(리→이) 허용');
+  gsend(wsBy[wg.turn], { action: 'resign', id: wg.id });
+  await sleep(120);
+  wg = lastGame(wsA, 'word');
+  assert.equal(wg.alive.length, 2, '기권하면 탈락');
+  gsend(wsBy[wg.turn], { action: 'resign', id: wg.id });
+  await sleep(150);
+  wg = lastGame(wsA, 'word');
+  assert.equal(wg.status, 'done'); assert.match(wg.result, /우승/);
+
+  gsend(wsA, { action: 'create', kind: 'survivor' });
+  await sleep(150);
+  let sg = lastGame(wsC, 'survivor');
+  gsend(wsC, { action: 'join', id: sg.id });
+  await sleep(100);
+  gsend(wsA, { action: 'start', id: sg.id });
+  await sleep(150);
+  sg = lastGame(wsC, 'survivor');
+  assert.equal(sg.status, 'playing'); assert.ok(sg.startAt > Date.now());
+  await sleep(sg.startAt - Date.now() + 50);
+  gsend(wsA, { action: 'tick', id: sg.id, x: 10, y: 20, hp: 80, lvl: 3, kills: 12 });
+  await sleep(120);
+  assert.ok(wsC.events.some((e) => e.type === 'game_tick' && e.uid === meA && e.kills === 12), '다른 플레이어 위치 전달');
+  gsend(wsA, { action: 'tick', id: sg.id, x: 10, y: 20, hp: 0, lvl: 3, kills: 15, dead: true });
+  await sleep(120);
+  gsend(wsC, { action: 'tick', id: sg.id, x: 0, y: 0, hp: 0, lvl: 1, kills: 3, dead: true });
+  await sleep(200);
+  sg = lastGame(wsC, 'survivor');
+  assert.equal(sg.status, 'done', '모두 쓰러지면 끝'); assert.match(sg.result, /1등/);
+
+  const pv = (await call(a.cookie, '/api/rooms', { name: '일반방', visibility: 'private', invite: [seo] })).json.id;
+  wsA.send(JSON.stringify({ type: 'game', convId: pv, action: 'create', kind: 'omok' }));
+  await sleep(120);
+  assert.ok(wsA.events.some((e) => e.type === 'game_error' && e.text.includes('오픈채팅방')), '일반 채팅방에선 게임 불가');
+  wsC.close();
+
   // --- 프로필 사진 ---
   assert.equal((await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: Buffer.from('<svg/>') })).status, 400, '사진 아니면 거부');
   const av = await (await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: png })).json();

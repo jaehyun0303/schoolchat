@@ -1,0 +1,287 @@
+'use strict';
+// 오픈채팅방 미니게임 (체스, 오목, 끝말잇기, 도트 서바이버)
+// 게임 상태는 서버 메모리에만 있어요 (서버가 다시 켜지면 진행 중인 게임은 사라져요).
+const Chess = require('./public/chess.js');
+
+const TYPES = {
+  omok: { name: '오목', icon: '⚫', min: 2, max: 2 },
+  chess: { name: '체스', icon: '♟️', min: 2, max: 2 },
+  word: { name: '끝말잇기', icon: '🔤', min: 2, max: 8 },
+  survivor: { name: '도트 서바이버', icon: '👾', min: 1, max: 8 }
+};
+const MAX_PER_ROOM = 4;
+const OMOK = 15;
+const SURVIVE_MS = 5 * 60000;
+const START_WORDS = ['학교', '사과', '기차', '바다', '나무', '가방', '하늘', '연필', '고양이', '우유', '토끼', '자동차', '도서관', '축구', '노래', '구름', '시계', '바나나'];
+
+// 두음법칙: 끝 글자가 '력'이면 '역'으로도 시작할 수 있어요
+function dueum(ch) {
+  const code = ch.charCodeAt(0) - 0xac00;
+  if (code < 0 || code > 11171) return null;
+  const cho = Math.floor(code / 588), jung = Math.floor((code % 588) / 28), jong = code % 28;
+  let n = null;
+  if (cho === 5) n = [2, 6, 7, 12, 17, 20].includes(jung) ? 11 : [0, 1, 8, 11, 13, 18].includes(jung) ? 2 : null;
+  else if (cho === 2 && [6, 12, 17, 20].includes(jung)) n = 11;
+  return n === null ? null : String.fromCharCode(0xac00 + n * 588 + jung * 28 + jong);
+}
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmtSec = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`; };
+
+module.exports = function createGames(d) {
+  // d: { memberIds, sendTo, sysMessage, nickOf, convOf, mutedLeft }
+  const games = new Map();
+  let seq = 1;
+
+  function view(g) {
+    const v = { id: g.id, convId: g.convId, type: g.type, hostId: g.hostId, players: g.players, status: g.status, result: g.result || null, createdAt: g.createdAt };
+    if (g.type === 'omok' && g.st) Object.assign(v, { board: g.st.board, turn: g.st.turn, last: g.st.last, win: g.st.win || null });
+    if (g.type === 'chess' && g.st) Object.assign(v, { chess: g.st.s, white: g.st.white, black: g.st.black, last: g.st.last, check: g.st.check });
+    if (g.type === 'word' && g.st) Object.assign(v, { words: g.st.words, alive: g.st.alive, turn: g.st.turn, deadline: g.st.deadline, out: g.st.out });
+    if (g.type === 'survivor' && g.st) Object.assign(v, { seed: g.st.seed, startAt: g.st.startAt, endAt: g.st.endAt, stats: g.st.stats });
+    return v;
+  }
+  async function broadcast(g) {
+    const v = view(g);
+    for (const id of await d.memberIds(g.convId)) d.sendTo(id, { type: 'game', game: v });
+  }
+  async function remove(g) {
+    clearTimeout(g.timer);
+    games.delete(g.id);
+    for (const id of await d.memberIds(g.convId)) d.sendTo(id, { type: 'game_removed', id: g.id, convId: g.convId });
+  }
+  async function say(g, text) {
+    const mem = await d.memberIds(g.convId);
+    if (!mem.length) return;
+    await d.sysMessage(g.convId, mem.includes(g.hostId) ? g.hostId : mem[0], text);
+  }
+  async function finish(g, text) {
+    clearTimeout(g.timer);
+    g.status = 'done';
+    g.result = text;
+    await broadcast(g);
+    await say(g, text);
+    g.timer = setTimeout(() => { if (games.get(g.id) === g) remove(g).catch(() => {}); }, 10 * 60000);
+  }
+  const err = (uid, text) => d.sendTo(uid, { type: 'game_error', text });
+
+  // ----- 시작 -----
+  async function start(g) {
+    g.status = 'playing';
+    if (g.type === 'omok') {
+      shuffle(g.players);
+      g.st = { board: Array(OMOK * OMOK).fill(0), turn: 0, last: -1 };
+    } else if (g.type === 'chess') {
+      shuffle(g.players);
+      g.st = { s: Chess.initial(), white: g.players[0], black: g.players[1], last: null, check: false };
+    } else if (g.type === 'word') {
+      shuffle(g.players);
+      const first = START_WORDS[Math.floor(Math.random() * START_WORDS.length)];
+      g.st = { words: [{ uid: 0, w: first }], alive: g.players.slice(), out: [], turn: g.players[0], deadline: 0 };
+      wordTimer(g);
+    } else if (g.type === 'survivor') {
+      const now = Date.now();
+      g.st = { seed: Math.floor(Math.random() * 2 ** 31), startAt: now + 3500, endAt: now + 3500 + SURVIVE_MS, stats: {} };
+      for (const p of g.players) g.st.stats[p] = { x: 0, y: 0, hp: 100, lvl: 1, kills: 0, alive: true, time: 0 };
+      g.timer = setTimeout(() => survivorEnd(g).catch(() => {}), SURVIVE_MS + 3500 + 4000);
+    }
+    await broadcast(g);
+  }
+
+  // ----- 끝말잇기 -----
+  function wordTimer(g) {
+    clearTimeout(g.timer);
+    const sec = Math.max(7, 15 - Math.floor((g.st.words.length - 1) / 4));
+    g.st.deadline = Date.now() + sec * 1000;
+    g.timer = setTimeout(() => wordTimeout(g).catch((e) => console.error(e)), sec * 1000 + 300);
+  }
+  function nextAlive(g, after) {
+    const a = g.st.alive;
+    const order = g.players.filter((p) => a.includes(p) || p === after);
+    const i = order.indexOf(after);
+    return order.slice(i + 1).concat(order.slice(0, i)).find((p) => a.includes(p) && p !== after) ?? a[0];
+  }
+  async function eliminate(g, uid, why) {
+    const nxt = nextAlive(g, uid);
+    g.st.alive = g.st.alive.filter((p) => p !== uid);
+    g.st.out.push({ uid, why });
+    if (g.st.alive.length <= 1) {
+      const w = g.st.alive[0];
+      return finish(g, w ? `🔤 끝말잇기: ${await d.nickOf(w)} 님 우승! (단어 ${g.st.words.length - 1}개 이어짐)` : '🔤 끝말잇기가 끝났어요.');
+    }
+    if (g.st.turn === uid) { g.st.turn = nxt; wordTimer(g); }
+    await broadcast(g);
+  }
+  async function wordTimeout(g) {
+    if (games.get(g.id) !== g || g.status !== 'playing') return;
+    await eliminate(g, g.st.turn, '시간 초과');
+  }
+  function checkWord(g, w) {
+    if (!/^[가-힣]{2,12}$/.test(w)) return '한글 단어 2~12글자로 입력해 주세요.';
+    const prev = g.st.words[g.st.words.length - 1].w;
+    const last = prev[prev.length - 1], alt = dueum(last);
+    if (g.st.words.some((x) => x.w === w)) return '이미 나온 단어예요.';
+    if (w[0] !== last && w[0] !== alt) return `'${last}'${alt ? ` 또는 '${alt}'` : ''}(으)로 시작해야 해요.`;
+    return null;
+  }
+
+  // ----- 오목 -----
+  function five(board, i, color) {
+    const r = Math.floor(i / OMOK), c = i % OMOK;
+    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+      const line = [i];
+      for (const s of [1, -1]) {
+        let rr = r + dr * s, cc = c + dc * s;
+        while (rr >= 0 && rr < OMOK && cc >= 0 && cc < OMOK && board[rr * OMOK + cc] === color) { line.push(rr * OMOK + cc); rr += dr * s; cc += dc * s; }
+      }
+      if (line.length >= 5) return line;
+    }
+    return null;
+  }
+
+  // ----- 도트 서바이버 -----
+  async function survivorEnd(g) {
+    if (games.get(g.id) !== g || g.status !== 'playing') return;
+    const now = Date.now();
+    const rows = g.players.map((p) => {
+      const s = g.st.stats[p];
+      const time = s.alive ? Math.min(SURVIVE_MS, now - g.st.startAt) : s.time;
+      return { p, time, kills: s.kills, clear: s.alive };
+    }).sort((a, b) => b.time - a.time || b.kills - a.kills);
+    const parts = [];
+    for (const [i, r] of rows.entries()) parts.push(`${i + 1}등 ${await d.nickOf(r.p)} (${r.clear ? '끝까지 생존!' : fmtSec(r.time) + ' 생존'} · 처치 ${r.kills})`);
+    await finish(g, `👾 도트 서바이버 결과 — ${parts.join(' / ')}`);
+  }
+
+  // ----- 동작 처리 -----
+  async function handle(uid, convId, m) {
+    const conv = await d.convOf(convId);
+    if (!conv || conv.kind !== 'room' || conv.visibility !== 'public') return err(uid, '미니게임은 오픈채팅방에서만 할 수 있어요.');
+    const a = m.action;
+    if (a === 'list') {
+      return d.sendTo(uid, { type: 'game_list', convId, games: [...games.values()].filter((g) => g.convId === convId).map(view) });
+    }
+    if (a === 'create') {
+      const T = TYPES[m.kind];
+      if (!T) return;
+      const mine = [...games.values()].filter((g) => g.convId === convId && g.status !== 'done');
+      if (mine.length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
+      if (m.kind === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기를 열 수 없어요.');
+      const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
+      games.set(g.id, g);
+      await broadcast(g);
+      d.sendTo(uid, { type: 'game_open', id: g.id });
+      await say(g, `🎮 ${await d.nickOf(uid)} 님이 ${T.icon} ${T.name} 게임을 열었어요! 위쪽 🎮 버튼에서 참여할 수 있어요.`);
+      return;
+    }
+    const g = games.get(Number(m.id));
+    if (!g || g.convId !== convId) return err(uid, '게임을 찾을 수 없어요.');
+    const T = TYPES[g.type];
+    const me = g.players.includes(uid);
+
+    if (a === 'join') {
+      if (g.status !== 'lobby') return err(uid, '이미 시작한 게임이에요.');
+      if (me) return;
+      if (g.players.length >= T.max) return err(uid, '자리가 다 찼어요.');
+      if (g.type === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기에 참여할 수 없어요.');
+      g.players.push(uid);
+      if (T.min === 2 && T.max === 2) return start(g); // 1:1 게임은 두 명이 모이면 바로 시작
+      return broadcast(g);
+    }
+    if (a === 'start') {
+      if (g.hostId !== uid || g.status !== 'lobby') return;
+      if (g.players.length < T.min) return err(uid, `${T.min}명 이상 모여야 시작할 수 있어요.`);
+      return start(g);
+    }
+    if (a === 'cancel') {
+      if (g.hostId !== uid && g.status !== 'done') return err(uid, '게임을 연 사람만 닫을 수 있어요.');
+      if (g.status === 'playing' && g.type !== 'survivor') return err(uid, '진행 중에는 기권으로 끝내 주세요.');
+      return remove(g);
+    }
+    if (a === 'leave' || a === 'resign') {
+      if (!me) return;
+      if (g.status === 'lobby') {
+        g.players = g.players.filter((p) => p !== uid);
+        if (!g.players.length) return remove(g);
+        if (g.hostId === uid) g.hostId = g.players[0];
+        return broadcast(g);
+      }
+      if (g.status !== 'playing') return;
+      if (g.type === 'omok' || g.type === 'chess') {
+        const other = g.players.find((p) => p !== uid);
+        return finish(g, `${T.icon} ${T.name}: ${await d.nickOf(uid)} 님 기권, ${await d.nickOf(other)} 님 승리!`);
+      }
+      if (g.type === 'word') return g.st.alive.includes(uid) ? eliminate(g, uid, '기권') : undefined;
+      if (g.type === 'survivor') {
+        const s = g.st.stats[uid];
+        if (s.alive) { s.alive = false; s.time = Math.min(SURVIVE_MS, Date.now() - g.st.startAt); }
+        await broadcast(g);
+        if (g.players.every((p) => !g.st.stats[p].alive)) return survivorEnd(g);
+        return;
+      }
+    }
+    if (g.status !== 'playing' || !me) return;
+
+    if (g.type === 'omok' && a === 'move') {
+      const i = Number(m.i);
+      if (g.players[g.st.turn] !== uid) return err(uid, '상대 차례예요.');
+      if (!Number.isInteger(i) || i < 0 || i >= OMOK * OMOK || g.st.board[i]) return;
+      const color = g.st.turn + 1;
+      g.st.board[i] = color; g.st.last = i;
+      const line = five(g.st.board, i, color);
+      if (line) { g.st.win = line; return finish(g, `⚫ 오목: ${await d.nickOf(uid)} 님 승리! (${color === 1 ? '흑' : '백'}, ${g.st.board.filter(Boolean).length}수)`); }
+      if (g.st.board.every(Boolean)) return finish(g, '⚫ 오목: 무승부!');
+      g.st.turn = 1 - g.st.turn;
+      return broadcast(g);
+    }
+    if (g.type === 'chess' && a === 'move') {
+      const s = g.st.s;
+      if ((s.turn === 'w' ? g.st.white : g.st.black) !== uid) return err(uid, '상대 차례예요.');
+      const mv = Chess.legal(s, Number(m.from)).find((x) => x.to === Number(m.to));
+      if (!mv) return err(uid, '둘 수 없는 수예요.');
+      g.st.s = Chess.apply(s, mv, String(m.promo || 'q'));
+      g.st.last = { from: mv.from, to: mv.to };
+      g.st.check = Chess.inCheck(g.st.s, g.st.s.turn);
+      const st = Chess.status(g.st.s);
+      if (st === 'mate') return finish(g, `♟️ 체스: ${await d.nickOf(uid)} 님 승리! (체크메이트, ${Math.ceil(g.st.s.moves / 2)}수)`);
+      if (st !== 'play') return finish(g, `♟️ 체스: 무승부! (${{ stalemate: '스테일메이트', draw50: '50수 규칙', material: '기물 부족' }[st]})`);
+      return broadcast(g);
+    }
+    if (g.type === 'word' && a === 'move') {
+      if (g.st.turn !== uid) return err(uid, '내 차례가 아니에요.');
+      if (await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중이라 단어를 낼 수 없어요.');
+      const w = String(m.word || '').trim();
+      const why = checkWord(g, w);
+      if (why) return err(uid, why);
+      g.st.words.push({ uid, w });
+      g.st.turn = nextAlive(g, uid);
+      wordTimer(g);
+      return broadcast(g);
+    }
+    if (g.type === 'survivor' && a === 'tick') {
+      const s = g.st.stats[uid];
+      const now = Date.now();
+      if (!s.alive || now < g.st.startAt || (s.at && now - s.at < 90)) return;
+      s.at = now;
+      const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+      s.x = num(m.x, -1e5, 1e5); s.y = num(m.y, -1e5, 1e5);
+      s.hp = num(m.hp, 0, 1000); s.lvl = num(m.lvl, 1, 999); s.kills = Math.max(s.kills, num(m.kills, 0, 1e5));
+      const tick = { type: 'game_tick', id: g.id, uid, x: s.x, y: s.y, hp: s.hp, lvl: s.lvl, kills: s.kills };
+      for (const p of g.players) if (p !== uid) d.sendTo(p, tick);
+      if (m.dead) {
+        s.alive = false; s.hp = 0;
+        s.time = Math.min(SURVIVE_MS, now - g.st.startAt);
+        await broadcast(g);
+        if (g.players.every((p) => !g.st.stats[p].alive)) await survivorEnd(g);
+      } else if (now >= g.st.endAt) await survivorEnd(g);
+    }
+  }
+
+  // 방에서 나가거나 내보내진 사람은 게임에서도 빠져요
+  async function onLeave(convId, uid) {
+    for (const g of [...games.values()]) {
+      if (g.convId !== convId || !g.players.includes(uid)) continue;
+      await handle(uid, convId, { action: 'leave', id: g.id }).catch(() => {});
+    }
+  }
+  return { handle, onLeave, dueum, TYPES };
+};
