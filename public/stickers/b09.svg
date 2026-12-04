@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<g stroke-linejoin="round">
+<path d="M100 30c40 0 66 26 66 64s-24 62-66 62s-66-24-66-62s26-64 66-64z" fill="#fff" stroke="#fff" stroke-width="16"/>
+<path d="M100 30c40 0 66 26 66 64s-24 62-66 62s-66-24-66-62s26-64 66-64z" fill="#DDD6FE" stroke="#1F2937" stroke-width="5"/>
+<path d="M78 36q-6-18 6-22q6 8 2 20M122 36q6-18-6-22q-6 8-2 20" fill="#DDD6FE" stroke="#1F2937" stroke-width="4"/>
+<ellipse cx="64" cy="112" rx="10" ry="6" fill="#7C3AED" opacity=".35"/><ellipse cx="136" cy="112" rx="10" ry="6" fill="#7C3AED" opacity=".35"/>
+<path d="M70 94q8 6 16 0M114 94q8 6 16 0" stroke="#1F2937" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="100" cy="116" r="5" fill="#1F2937"/><path d="M176 40a18 18 0 1 0 14 28a14 14 0 1 1-14-28z" fill="#FDE047" stroke="#1F2937" stroke-width="3"/><text x="146" y="58" font-size="16" font-weight="800" fill="#1F2937" font-family="sans-serif">z</text><text x="134" y="44" font-size="12" font-weight="800" fill="#1F2937" font-family="sans-serif">z</text>
+</g>
+<text x="100" y="186" text-anchor="middle" font-family="'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="42" font-weight="900" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round">잘자</text>
+<text x="100" y="186" text-anchor="middle" font-family="'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="42" font-weight="900" fill="#7C3AED" stroke="#1F2937" stroke-width="2.5" paint-order="stroke">잘자</text>
+</svg>

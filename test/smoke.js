@@ -386,6 +386,67 @@ function connect(cookie) {
   assert.equal((await fetch(base + av.user.avatar, { headers: { cookie: c3.cookie } })).status, 404, '사진 삭제');
   await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: png });
 
+  // --- 링크 미리보기 (내부망 차단) ---
+  const links = require('../linkpreview');
+  assert.deepEqual(links.youtubeId('https://youtu.be/dQw4w9WgXcQ?t=1m5s'), { id: 'dQw4w9WgXcQ', start: 65 }, 'youtu.be 주소');
+  assert.equal(links.youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=x').id, 'dQw4w9WgXcQ', 'watch 주소');
+  assert.equal(links.youtubeId('https://m.youtube.com/shorts/dQw4w9WgXcQ').id, 'dQw4w9WgXcQ', '쇼츠 주소');
+  assert.equal(links.youtubeId('https://evil.com/watch?v=dQw4w9WgXcQ'), null, '유튜브가 아닌 주소');
+  for (const u of ['http://127.0.0.1/', 'http://localhost:3000/', 'http://[::1]/', 'http://169.254.169.254/latest', 'file:///etc/passwd', 'http://10.0.0.1/', 'http://a:b@example.com/'])
+    assert.equal(links.checkUrl(u), null, '막아야 하는 주소: ' + u);
+  assert.ok(links.privateIp('::ffff:192.168.0.1') && links.privateIp('172.20.1.1') && !links.privateIp('8.8.8.8'), '내부 IP 판별');
+  await assert.rejects(links.fetchText('http://localtest.me:80/'), '이름이 내부 IP로 풀리는 주소도 차단');
+  let lp = await call(b.cookie, '/api/link-preview?url=' + encodeURIComponent('http://127.0.0.1:' + PORT + '/'));
+  assert.equal(lp.status, 400, '서버 자신의 주소는 미리보기 거부');
+  lp = await call(b.cookie, '/api/link-preview?url=' + encodeURIComponent('https://youtu.be/dQw4w9WgXcQ'));
+  assert.equal(lp.json.kind, 'youtube'); assert.equal(lp.json.id, 'dQw4w9WgXcQ', '유튜브 미리보기');
+  assert.equal((await call('', '/api/link-preview?url=https://example.com')).status, 401, '비로그인 차단');
+
+  // --- 스티커 · 공감 ---
+  const sr = (await call(a.cookie, '/api/rooms', { name: '스티커방', visibility: 'private', invite: [minjun.id] })).json.id;
+  let stk = await call(b.cookie, '/api/stickers');
+  assert.equal(stk.json.builtin.length, 12, '기본 스티커 12개');
+  assert.equal((await fetch(base + '/stickers/b01.svg')).status, 200, '기본 스티커 파일');
+  assert.equal((await fetch(base + '/api/stickers', { method: 'POST', headers: { cookie: a.cookie }, body: Buffer.from('<svg onload=alert(1)>') })).status, 400, '그림 아니면 거부');
+  const mk = await (await fetch(base + '/api/stickers', { method: 'POST', headers: { cookie: a.cookie }, body: png })).json();
+  assert.match(mk.sticker.id, /^[a-f0-9]{24}$/, '스티커 만들기');
+  assert.equal((await fetch(base + mk.sticker.url, { headers: { cookie: b.cookie } })).status, 200, '다른 사람도 스티커 보기');
+  wsA.send(JSON.stringify({ type: 'send', convId: sr, sticker: mk.sticker.id }));
+  wsA.send(JSON.stringify({ type: 'send', convId: sr, sticker: 'ffffffffffffffffffffffff' }));
+  wsA.send(JSON.stringify({ type: 'send', convId: sr, text: '공감해 줘 https://example.com' }));
+  await sleep(200);
+  let sm = (await call(b.cookie, '/api/convs/' + sr + '/messages')).json.messages.filter((m) => !m.sys);
+  assert.equal(sm.length, 2, '없는 스티커는 안 보내짐');
+  assert.equal(sm[0].sticker.id, mk.sticker.id, '스티커 메시지');
+  const tm = sm[1];
+  assert.equal((await call(b.cookie, `/api/stickers/${mk.sticker.id}/save`, {})).status, 200, '받은 스티커 저장');
+  assert.ok((await call(b.cookie, '/api/stickers')).json.mine.some((x) => x.id === mk.sticker.id && !x.own), '내 스티커 보관함');
+  wsB2.send(JSON.stringify({ type: 'react', convId: sr, id: tm.id, emoji: '❤️' }));
+  wsB2.send(JSON.stringify({ type: 'react', convId: sr, id: tm.id, emoji: '<b>' }));
+  wsA.send(JSON.stringify({ type: 'react', convId: sr, id: tm.id, emoji: '❤️' }));
+  wsA.send(JSON.stringify({ type: 'react', convId: sr, id: tm.id, emoji: '👍🏽' }));
+  await sleep(200);
+  let rxu = wsB2.events.filter((e) => e.type === 'message_update' && e.message.id === tm.id).pop();
+  assert.deepEqual(rxu.message.reactions, { '❤️': [minjun.id, meA], '👍🏽': [meA] }, '공감 실시간 전달 (이모지 아닌 건 무시)');
+  wsA.send(JSON.stringify({ type: 'react', convId: sr, id: tm.id, emoji: '👍🏽' }));
+  wsB2.send(JSON.stringify({ type: 'stick', convId: sr, id: tm.id, sticker: 'b03', x: 150, y: 20, rot: 99 }));
+  wsB2.send(JSON.stringify({ type: 'stick', convId: sr, id: tm.id, sticker: mk.sticker.id, x: 10, y: 90, rot: -5 }));
+  wsB2.send(JSON.stringify({ type: 'stick', convId: sr, id: tm.id, sticker: 'b04', x: 50, y: 50, rot: 0 }));
+  await sleep(250);
+  rxu = wsA.events.filter((e) => e.type === 'message_update' && e.message.id === tm.id).pop();
+  assert.deepEqual(rxu.message.reactions, { '❤️': [minjun.id, meA] }, '같은 공감 다시 누르면 취소');
+  assert.equal(rxu.message.stuck.length, 2, '한 사람은 한 메시지에 2개까지');
+  assert.deepEqual([rxu.message.stuck[0].x, rxu.message.stuck[0].rot, rxu.message.stuck[0].url], [100, 30, '/stickers/b03.svg'], '위치·기울기 범위 제한');
+  assert.ok(wsB2.events.some((e) => e.type === 'error' && e.text.includes('2개')), '초과 안내');
+  wsA.send(JSON.stringify({ type: 'unstick', convId: sr, id: tm.id, sid: rxu.message.stuck[0].id }));
+  await sleep(150);
+  rxu = wsB2.events.filter((e) => e.type === 'message_update' && e.message.id === tm.id).pop();
+  assert.equal(rxu.message.stuck.length, 1, '메시지 주인은 붙은 스티커를 뗄 수 있음');
+  wsA.send(JSON.stringify({ type: 'delete', convId: sr, id: tm.id }));
+  await sleep(150);
+  sm = (await call(b.cookie, '/api/convs/' + sr + '/messages')).json.messages.find((m) => m.id === tm.id);
+  assert.ok(sm.deleted && !sm.reactions && !sm.stuck, '전송 취소하면 공감·스티커도 지워짐');
+
   // --- 회원 탈퇴 ---
   assert.equal((await call(outsider.cookie, '/api/me/delete', { password: 'wrong-password' })).status, 401, '탈퇴 시 비밀번호 확인');
   assert.equal((await call(a.cookie, '/api/me/delete', { password: 'password123' })).status, 200, '탈퇴 성공');
@@ -395,6 +456,8 @@ function connect(cookie) {
   assert.ok(!st.json.convs.some((c) => c.id === dm.json.id), '탈퇴한 사용자와의 1:1 대화 삭제');
   assert.ok((await call(b.cookie, '/api/convs/' + rid + '/messages')).json.messages.every((m) => m.userId !== meA), '탈퇴한 사용자의 메시지 삭제');
   assert.equal((await fetch(base + '/api/avatars/' + av.user.avatar.split('/').pop(), { headers: { cookie: b.cookie } })).status, 404);
+  assert.equal((await fetch(base + mk.sticker.url, { headers: { cookie: b.cookie } })).status, 404, '탈퇴하면 만든 스티커도 삭제');
+  assert.ok(!(await call(b.cookie, '/api/stickers')).json.mine.length, '저장해 둔 남의 스티커도 정리');
   assert.equal((await call('', '/api/login', { username: 'jehyun', password: 'password123' })).status, 401, '탈퇴 후 로그인 불가');
   assert.equal((await (await fetch(base + '/api/config')).json()).operator, '', '설정 API');
   for (const pg of ['/terms.html', '/privacy.html']) assert.equal((await fetch(base + pg)).status, 200, pg);

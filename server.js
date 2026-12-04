@@ -8,6 +8,7 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const webpush = require('web-push');
 const createGames = require('./games');
+const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -93,6 +94,18 @@ CREATE TABLE IF NOT EXISTS push_subs (
 CREATE INDEX IF NOT EXISTS push_user ON push_subs(user_id);
 CREATE TABLE IF NOT EXISTS bans (conv_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (conv_id, user_id));
 CREATE TABLE IF NOT EXISTS blocks (user_id INTEGER NOT NULL, target_id INTEGER NOT NULL, PRIMARY KEY (user_id, target_id));
+CREATE TABLE IF NOT EXISTS stickers (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS my_stickers (user_id INTEGER NOT NULL, sticker_id TEXT NOT NULL, added_at INTEGER NOT NULL, PRIMARY KEY (user_id, sticker_id));
+CREATE TABLE IF NOT EXISTS reactions (message_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, user_id, emoji));
+CREATE TABLE IF NOT EXISTS msg_stickers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  sticker_id TEXT NOT NULL,
+  x REAL NOT NULL, y REAL NOT NULL, rot REAL NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS msg_stickers_msg ON msg_stickers(message_id);
 CREATE TABLE IF NOT EXISTS votes (
   conv_id INTEGER NOT NULL,
   target_id INTEGER NOT NULL,
@@ -107,7 +120,7 @@ async function initDb() {
   // 예전 버전에서 만든 DB를 위한 열 추가 (이미 있으면 무시)
   const cols = [['messages', 'edited_at INTEGER'], ['messages', 'deleted INTEGER NOT NULL DEFAULT 0'], ['messages', 'image TEXT'],
     ['messages', 'file TEXT'], ['messages', 'file_name TEXT'], ['messages', 'file_size INTEGER'],
-    ['messages', 'reply_to INTEGER'], ['messages', 'sys INTEGER NOT NULL DEFAULT 0'],
+    ['messages', 'reply_to INTEGER'], ['messages', 'sys INTEGER NOT NULL DEFAULT 0'], ['messages', 'sticker TEXT'],
     ['users', 'avatar TEXT'], ['members', 'muted_until INTEGER NOT NULL DEFAULT 0']];
   for (const [t, col] of cols) {
     try { await client.execute(`ALTER TABLE ${t} ADD COLUMN ${col}`); } catch { /* 이미 있음 */ }
@@ -247,18 +260,44 @@ const pubMsg = (m) => ({
   text: m.deleted ? '' : m.text, deleted: !!m.deleted, editedAt: m.edited_at || null,
   image: !m.deleted && m.image ? '/api/images/' + m.image : null,
   file: !m.deleted && m.file ? { url: '/api/files/' + m.file, name: m.file_name, size: m.file_size } : null,
-  replyTo: m.reply_to || null, sys: !!m.sys
+  replyTo: m.reply_to || null, sys: !!m.sys,
+  sticker: !m.deleted && m.sticker ? { id: m.sticker, url: stickerUrl(m.sticker) } : null
 });
+// 기본 스티커(public/stickers/b01.svg …)와 사용자가 만든 스티커
+const BUILTIN_STICKERS = Array.from({ length: 12 }, (_, i) => 'b' + String(i + 1).padStart(2, '0'));
+const stickerUrl = (id) => (BUILTIN_STICKERS.includes(id) ? `/stickers/${id}.svg` : `/api/stickers/${id}/img`);
+const STICKER_ID = /^[a-f0-9]{24}$/;
+async function stickerExists(id) {
+  if (BUILTIN_STICKERS.includes(id)) return true;
+  return STICKER_ID.test(id) && !!(await get('SELECT 1 AS x FROM stickers WHERE id = ?', [id]));
+}
+// 공감(이모지 반응)과 메시지에 붙인 스티커
+async function decorate(msgs) {
+  const ids = msgs.filter((m) => !m.sys && !m.deleted).map((m) => m.id);
+  if (!ids.length) return msgs;
+  const ph = ids.map(() => '?').join(',');
+  const [rs, ss] = await Promise.all([
+    all(`SELECT message_id, user_id, emoji FROM reactions WHERE message_id IN (${ph}) ORDER BY created_at`, ids),
+    all(`SELECT id, message_id, user_id, sticker_id, x, y, rot FROM msg_stickers WHERE message_id IN (${ph}) ORDER BY id`, ids)
+  ]);
+  for (const m of msgs) {
+    const mine = rs.filter((r) => r.message_id === m.id);
+    if (mine.length) { m.reactions = {}; for (const r of mine) (m.reactions[r.emoji] = m.reactions[r.emoji] || []).push(r.user_id); }
+    const st = ss.filter((r) => r.message_id === m.id);
+    if (st.length) m.stuck = st.map((r) => ({ id: r.id, userId: r.user_id, sticker: r.sticker_id, url: stickerUrl(r.sticker_id), x: r.x, y: r.y, rot: r.rot }));
+  }
+  return msgs;
+}
 // 답장 메시지에는 원래 메시지의 짧은 미리보기를 붙여서 보내요
 async function pubMsgs(rows) {
   const ids = [...new Set(rows.map((r) => r.reply_to).filter(Boolean))];
-  const orig = ids.length ? await all(`SELECT id, user_id, text, deleted, image, file_name FROM messages WHERE id IN (${ids.map(() => '?').join(',')})`, ids) : [];
-  return rows.map((r) => {
+  const orig = ids.length ? await all(`SELECT id, user_id, text, deleted, image, file_name, sticker FROM messages WHERE id IN (${ids.map(() => '?').join(',')})`, ids) : [];
+  return decorate(rows.map((r) => {
     const m = pubMsg(r);
     const o = r.reply_to && orig.find((x) => x.id === r.reply_to);
-    if (o) m.reply = { id: o.id, userId: o.user_id, deleted: !!o.deleted, text: o.deleted ? '' : o.text.slice(0, 120), image: !o.deleted && !!o.image, file: o.deleted ? null : o.file_name };
+    if (o) m.reply = { id: o.id, userId: o.user_id, deleted: !!o.deleted, text: o.deleted ? '' : o.text.slice(0, 120), image: !o.deleted && !!o.image, file: o.deleted ? null : o.file_name, sticker: !o.deleted && !!o.sticker };
     return m;
-  });
+  }));
 }
 
 // 내가 속한 대화 목록(멤버·마지막 메시지·안 읽은 수 포함)을 쿼리 4번으로 한 번에 만든다
@@ -325,7 +364,7 @@ async function notifyPush(convId, msg) {
   if (!subs.length) return;
   const conv = await get('SELECT kind, name FROM convs WHERE id = ?', [convId]);
   const sender = (await get('SELECT nickname FROM users WHERE id = ?', [msg.userId]))?.nickname || '친구';
-  const preview = msg.image ? '사진을 보냈어요' : msg.file ? '파일을 보냈어요: ' + msg.file.name : msg.text.replace(/\s+/g, ' ').slice(0, 120);
+  const preview = msg.image ? '사진을 보냈어요' : msg.file ? '파일을 보냈어요: ' + msg.file.name : msg.sticker ? '스티커를 보냈어요' : msg.text.replace(/\s+/g, ' ').slice(0, 120);
   const payload = JSON.stringify({
     title: conv.kind === 'dm' ? sender : conv.name,
     body: msg.sys ? msg.text : conv.kind === 'dm' ? preview : sender + ': ' + preview,
@@ -351,7 +390,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy',
-    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss:; img-src 'self' data:");
+    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss:; " +
+    "img-src 'self' data: blob: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; media-src 'self' blob:");
   next();
 });
 app.use(express.static(path.join(__dirname, 'public')));
@@ -435,6 +475,10 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await t.execute({ sql: 'DELETE FROM blocks WHERE user_id = ? OR target_id = ?', args: [id, id] });
     await t.execute({ sql: 'DELETE FROM votes WHERE voter_id = ? OR target_id = ?', args: [id, id] });
     await t.execute({ sql: 'DELETE FROM bans WHERE user_id = ?', args: [id] });
+    await t.execute({ sql: 'DELETE FROM reactions WHERE user_id = ? OR message_id IN (SELECT id FROM messages WHERE user_id = ?)', args: [id, id] });
+    await t.execute({ sql: 'DELETE FROM msg_stickers WHERE user_id = ? OR message_id IN (SELECT id FROM messages WHERE user_id = ?) OR sticker_id IN (SELECT id FROM stickers WHERE owner_id = ?)', args: [id, id, id] });
+    await t.execute({ sql: 'DELETE FROM my_stickers WHERE user_id = ? OR sticker_id IN (SELECT id FROM stickers WHERE owner_id = ?)', args: [id, id] });
+    await t.execute({ sql: 'DELETE FROM stickers WHERE owner_id = ?', args: [id] });
     for (const c of dms) {
       await t.execute({ sql: 'DELETE FROM images WHERE conv_id = ?', args: [c] });
       await t.execute({ sql: 'DELETE FROM messages WHERE conv_id = ?', args: [c] });
@@ -891,9 +935,65 @@ app.get('/api/avatars/:name', auth, wrap(async (req, res) => {
   res.send(Buffer.from(row.data));
 }));
 
+// ----- 스티커 -----
+const EMOJI_RE = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|‍|️|⃣|[#*0-9])+$/u;
+app.get('/api/stickers', auth, wrap(async (req, res) => {
+  const rows = await all(`SELECT m.sticker_id, s.owner_id FROM my_stickers m JOIN stickers s ON s.id = m.sticker_id
+                          WHERE m.user_id = ? ORDER BY m.added_at DESC`, [req.user.id]);
+  res.json({ builtin: BUILTIN_STICKERS.map((id) => ({ id, url: stickerUrl(id) })),
+    mine: rows.map((r) => ({ id: r.sticker_id, url: stickerUrl(r.sticker_id), own: r.owner_id === req.user.id })) });
+}));
+app.post('/api/stickers', auth, express.raw({ type: () => true, limit: 300 * 1024 }), wrap(async (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || !buf.length) return bad(res, '스티커 이미지가 없어요.');
+  const ext = sniffImage(buf);
+  if (!ext) return bad(res, 'PNG, WEBP, GIF, JPG 이미지만 스티커로 만들 수 있어요.');
+  const n = (await get('SELECT COUNT(*) AS n FROM stickers WHERE owner_id = ?', [req.user.id])).n;
+  if (n >= 100) return bad(res, '스티커는 100개까지 만들 수 있어요.');
+  const id = crypto.randomBytes(12).toString('hex');
+  await run('INSERT INTO stickers (id, owner_id, mime, data, created_at) VALUES (?,?,?,?,?)', [id, req.user.id, MIME[ext], buf, Date.now()]);
+  await run('INSERT INTO my_stickers (user_id, sticker_id, added_at) VALUES (?,?,?)', [req.user.id, id, Date.now()]);
+  res.json({ sticker: { id, url: stickerUrl(id), own: true } });
+}));
+app.post('/api/stickers/:id/save', auth, wrap(async (req, res) => {
+  const id = req.params.id;
+  if (!STICKER_ID.test(id) || !(await stickerExists(id))) return bad(res, '저장할 수 없는 스티커예요.', 404);
+  if ((await get('SELECT COUNT(*) AS n FROM my_stickers WHERE user_id = ?', [req.user.id])).n >= 300) return bad(res, '스티커 보관함이 가득 찼어요. (300개)');
+  await run('INSERT OR IGNORE INTO my_stickers (user_id, sticker_id, added_at) VALUES (?,?,?)', [req.user.id, id, Date.now()]);
+  res.json({ ok: true });
+}));
+app.post('/api/stickers/:id/remove', auth, wrap(async (req, res) => {
+  await run('DELETE FROM my_stickers WHERE user_id = ? AND sticker_id = ?', [req.user.id, req.params.id]);
+  res.json({ ok: true });
+}));
+app.get('/api/stickers/:id/img', auth, wrap(async (req, res) => {
+  const id = req.params.id;
+  if (!STICKER_ID.test(id)) return bad(res, '없는 스티커예요.', 404);
+  const row = await get('SELECT mime, data FROM stickers WHERE id = ?', [id]);
+  if (!row) return bad(res, '없는 스티커예요.', 404);
+  res.setHeader('Content-Type', row.mime);
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  res.send(Buffer.from(row.data));
+}));
+
+// ----- 링크 미리보기 -----
+const previewHits = new Map();
+app.get('/api/link-preview', auth, wrap(async (req, res) => {
+  const url = String(req.query.url || '').slice(0, 2000);
+  const u = links.checkUrl(url);
+  if (!u) return bad(res, '미리보기를 만들 수 없는 주소예요.');
+  const now = Date.now(), rec = previewHits.get(req.user.id) || { n: 0, reset: now + 60000 };
+  if (now > rec.reset) { rec.n = 0; rec.reset = now + 60000; }
+  if (++rec.n > 40) return bad(res, '잠시 후 다시 시도해 주세요.', 429);
+  previewHits.set(req.user.id, rec);
+  try { res.json(await links.preview(u.href)); }
+  catch { res.json({ url: u.href, kind: 'link', title: '', desc: '', site: u.hostname.replace(/^www\./, '') }); }
+}));
+setInterval(() => { const now = Date.now(); for (const [k, v] of previewHits) if (now > v.reset) previewHits.delete(k); }, 600000).unref();
+
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.too.large') return bad(res, req.path.endsWith('/files') ? '파일은 3MB 이하만 보낼 수 있어요.'
-    : req.path.endsWith('/avatar') ? '프로필 사진은 512KB 이하만 올릴 수 있어요.' : '이미지는 2MB 이하만 보낼 수 있어요.', 413);
+    : req.path.endsWith('/avatar') ? '프로필 사진은 512KB 이하만 올릴 수 있어요.' : req.path === '/api/stickers' ? '스티커는 300KB 이하만 만들 수 있어요.' : '이미지는 2MB 이하만 보낼 수 있어요.', 413);
   if (err) return bad(res, '요청을 처리하지 못했어요.');
   next();
 });
@@ -928,11 +1028,13 @@ async function handleWs(uid, m) {
   if (!convId || !(await isMember(convId, uid))) return;
   if (m.type === 'send') {
     const text = String(m.text || '').replace(/\r\n/g, '\n').trim();
-    if (!text || [...text].length > MAX_MSG) return;
+    const sticker = m.sticker ? String(m.sticker) : null;
+    if (sticker ? !(await stickerExists(sticker)) : (!text || [...text].length > MAX_MSG)) return;
     const why = await cannotSend(convId, uid);
     if (why) return sendTo(uid, { type: 'error', convId, text: why });
     const replyTo = await validReply(convId, m.replyTo);
-    const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, reply_to) VALUES (?,?,?,?,?)', [convId, uid, text, Date.now(), replyTo]);
+    const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, reply_to, sticker) VALUES (?,?,?,?,?,?)',
+      [convId, uid, sticker ? '' : text, Date.now(), replyTo, sticker]);
     await markRead(convId, uid);
     await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [r.id]));
   } else if (m.type === 'edit' || m.type === 'delete') {
@@ -940,13 +1042,48 @@ async function handleWs(uid, m) {
     if (!row || row.conv_id !== convId || row.user_id !== uid || row.deleted || row.sys) return;
     if (m.type === 'edit') {
       const text = String(m.text || '').replace(/\r\n/g, '\n').trim();
-      if (row.image || row.file || !text || [...text].length > MAX_MSG) return;
+      if (row.image || row.file || row.sticker || !text || [...text].length > MAX_MSG) return;
       await run('UPDATE messages SET text = ?, edited_at = ? WHERE id = ?', [text, Date.now(), row.id]);
     } else {
-      await run("UPDATE messages SET deleted = 1, text = '', image = NULL, file = NULL, file_name = NULL WHERE id = ?", [row.id]);
+      await run("UPDATE messages SET deleted = 1, text = '', image = NULL, file = NULL, file_name = NULL, sticker = NULL WHERE id = ?", [row.id]);
+      await run('DELETE FROM reactions WHERE message_id = ?', [row.id]);
+      await run('DELETE FROM msg_stickers WHERE message_id = ?', [row.id]);
       for (const b of [row.image, row.file]) if (b) await run('DELETE FROM images WHERE name = ?', [b]);
     }
     await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [row.id]), 'message_update');
+  } else if (m.type === 'react' || m.type === 'stick' || m.type === 'unstick') {
+    const row = await get('SELECT * FROM messages WHERE id = ?', [Number(m.id)]);
+    if (!row || row.conv_id !== convId || row.deleted || row.sys) return;
+    if (m.type === 'react') {
+      // 공감: 같은 이모지를 다시 누르면 취소
+      const emoji = String(m.emoji || '');
+      if (!EMOJI_RE.test(emoji) || emoji.length > 16) return;
+      const had = await get('SELECT 1 AS x FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?', [row.id, uid, emoji]);
+      if (had) await run('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?', [row.id, uid, emoji]);
+      else {
+        const kinds = (await get('SELECT COUNT(DISTINCT emoji) AS n FROM reactions WHERE message_id = ?', [row.id])).n;
+        if (kinds >= 12 && !(await get('SELECT 1 AS x FROM reactions WHERE message_id = ? AND emoji = ?', [row.id, emoji]))) return;
+        await run('INSERT INTO reactions (message_id, user_id, emoji, created_at) VALUES (?,?,?,?)', [row.id, uid, emoji, Date.now()]);
+      }
+    } else if (m.type === 'stick') {
+      // 메시지 위에 스티커 붙이기 (메시지당 6개, 한 사람당 2개까지)
+      const sticker = String(m.sticker || '');
+      if (!(await stickerExists(sticker))) return;
+      const why = await cannotSend(convId, uid);
+      if (why) return sendTo(uid, { type: 'error', convId, text: why });
+      const cnt = await get('SELECT COUNT(*) AS n, SUM(user_id = ?) AS mine FROM msg_stickers WHERE message_id = ?', [uid, row.id]);
+      if (cnt.n >= 6) return sendTo(uid, { type: 'error', convId, text: '한 메시지에는 스티커를 6개까지 붙일 수 있어요.' });
+      if ((cnt.mine || 0) >= 2) return sendTo(uid, { type: 'error', convId, text: '한 메시지에 내 스티커는 2개까지 붙일 수 있어요.' });
+      const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+      await run('INSERT INTO msg_stickers (message_id, user_id, sticker_id, x, y, rot, created_at) VALUES (?,?,?,?,?,?,?)',
+        [row.id, uid, sticker, num(m.x, 0, 100), num(m.y, 0, 100), num(m.rot, -30, 30), Date.now()]);
+    } else {
+      // 떼기: 붙인 사람이나 메시지를 보낸 사람만
+      const st = await get('SELECT * FROM msg_stickers WHERE id = ? AND message_id = ?', [Number(m.sid), row.id]);
+      if (!st || (st.user_id !== uid && row.user_id !== uid)) return;
+      await run('DELETE FROM msg_stickers WHERE id = ?', [st.id]);
+    }
+    await pushMessage(convId, row, 'message_update');
   } else if (m.type === 'read') {
     await markRead(convId, uid);
   } else if (m.type === 'game') {

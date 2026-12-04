@@ -284,7 +284,7 @@ const peerOf = (c) => user(c.members.find((m) => m !== S.me.id) ?? S.me.id);
 const convName = (c) => (c.kind === 'dm' ? peerOf(c).nickname : c.name);
 const activeConv = () => S.convs.get(S.active);
 const sortedConvs = () => [...S.convs.values()].sort((a, b) => (b.last?.at || b.createdAt) - (a.last?.at || a.createdAt));
-const previewOf = (m) => (m.deleted ? '삭제된 메시지입니다' : m.image ? '사진을 보냈어요' : m.file ? '파일: ' + m.file.name : m.text.replace(/\s+/g, ' '));
+const previewOf = (m) => (m.deleted ? '삭제된 메시지입니다' : m.image ? '사진을 보냈어요' : m.file ? '파일: ' + m.file.name : m.sticker ? '스티커를 보냈어요' : m.text.replace(/\s+/g, ' '));
 const totalUnread = () => [...S.convs.values()].reduce((n, c) => n + c.unread, 0);
 const isOpenRoom = (c) => c.kind === 'room' && c.visibility === 'public';
 const isOwner = (c) => isOpenRoom(c) && c.ownerId === S.me.id;
@@ -355,14 +355,18 @@ function buildApp() {
     EMOJIS.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => insertEmoji(e) }, e)));
   el.emoPop.addEventListener('click', (e) => e.stopPropagation());
   el.emoBtn = h('button', { type: 'button', class: 'attach', 'aria-label': '이모지', title: '이모지', 'aria-haspopup': 'true', onclick: (e) => {
-    e.stopPropagation(); el.emoPop.hidden = !el.emoPop.hidden;
+    e.stopPropagation(); el.emoPop.hidden = !el.emoPop.hidden; el.stkPop.hidden = true;
   } }, svg(IC.smile, 22, '#4A5062'));
+  el.stkPop = h('div', { class: 'stk-p', role: 'dialog', 'aria-label': '스티커', hidden: true });
+  el.stkPop.addEventListener('click', (e) => e.stopPropagation());
+  el.stkBtn = h('button', { type: 'button', class: 'attach', 'aria-label': '스티커', title: '스티커', 'aria-haspopup': 'true', onclick: toggleStickerPop },
+    svg('<path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6.5z"/><path d="M20 12.5h-5.5a2 2 0 0 0-2 2V20"/><path d="M8.5 9.5h.01M13.5 9.5h.01"/>', 22, '#4A5062'));
   el.composer = h('form', { class: 'composer', onsubmit: (e) => { e.preventDefault(); sendMessage(); } },
-    el.replyBar, el.emoPop,
+    el.replyBar, el.emoPop, el.stkPop,
     h('div', { class: 'comp-box' },
       (el.attachBtn = h('button', { type: 'button', class: 'attach', 'aria-label': '사진·파일 보내기', title: '사진·파일 보내기', onclick: () => el.file.click() }, svg(IC.clip, 22, '#4A5062'))),
       (el.file = h('input', { type: 'file', hidden: true, onchange: () => { sendAttachment(el.file.files[0]); el.file.value = ''; } })),
-      el.emoBtn, h('label', { class: 'sr', for: 'msg' }, '메시지 입력'), el.input, el.sendBtn));
+      el.emoBtn, el.stkBtn, h('label', { class: 'sr', for: 'msg' }, '메시지 입력'), el.input, el.sendBtn));
   el.conn = h('div', { class: 'conn', hidden: true, role: 'status' }, '연결이 끊겼어요. 다시 연결하는 중…');
   el.chat = h('main', { class: 'chat' });
   el.people = h('aside', { class: 'people', 'aria-label': '참여자' });
@@ -496,7 +500,7 @@ function renderChatHeader() {
   const sub = headerSub(c);
   const isDm = c.kind === 'dm';
   const peer = isDm ? peerOf(c) : null;
-  el.chatH.replaceChildren(
+  fill(el.chatH,
     h('button', { class: 'icon-b back-m', 'aria-label': '목록으로', onclick: () => { S.active = null; renderAll(); } }, svg(IC.back, 20, '#3A3F52', 2)),
     avatar(isDm ? 'dm' : 'room', isDm ? peer.id : c.id, convName(c), 44, isDm ? peer.online : undefined),
     h('div', { class: 'mid' }, h('h2', null, convName(c), isDm && uidTag(peer)), h('div', { class: 'sub' + (sub.on ? ' on' : '') }, sub.text)),
@@ -575,15 +579,22 @@ function renderMessages(scrollEnd) {
       body = h('a', { class: 'b filecard', href: m.file.url, download: m.file.name, 'aria-label': m.file.name + ' 다운로드' },
         h('span', { class: 'fic' }, svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', 22, 'currentColor', 1.8)),
         h('span', { class: 'fmeta' }, h('b', null, m.file.name), h('i', null, fmtSize(m.file.size) + ' · 눌러서 받기')));
-    } else { body = h('div', { class: 'b' + (EMOJI_ONLY.test(m.text) && /\p{Extended_Pictographic}/u.test(m.text) ? ' emo' : '') }); highlight(body, m.text, S.find); }
+    } else if (m.sticker) body = stickerMsg(m);
+    else { body = h('div', { class: 'b' + (EMOJI_ONLY.test(m.text) && /\p{Extended_Pictographic}/u.test(m.text) ? ' emo' : '') }); richText(body, m.text, S.find); }
     const canAct = !m.deleted && !hiddenByBlock && S.editing !== m.id;
     const menu = canAct && msgMenu(m, me);
+    if (canAct) {
+      body.addEventListener('dblclick', (e) => { if (!e.target.closest('a,button')) { e.preventDefault(); react(m, '❤️'); } });
+      body = withStuck(body, m);
+    }
     nodes.push(h('div', { class: 'm' + (me ? ' me' : ''), 'data-mid': m.id },
       !me && h('button', { class: 'av-btn', type: 'button', 'aria-label': u.nickname + ' 프로필', onclick: () => openProfile(u.id) }, avatar('dm', u.id, u.nickname, 34)),
       h('div', { class: 'col' },
         !me && c.kind === 'room' && h('span', { class: 'who' }, u.nickname, uidTag(u), isOpenRoom(c) && c.ownerId === u.id && h('span', { class: 'crown', title: '방장' }, '👑')),
         m.replyTo && !m.deleted && quoteOf(m, list),
         h('div', { class: 'bw' }, menu, body),
+        canAct && linkCard(m),
+        !hiddenByBlock && reactRow(m),
         h('span', { class: 't' }, me && readMark(m), fmtTime(m.at), m.editedAt && !m.deleted && ' · 수정됨', !me && readMark(m)))));
   }
   box.replaceChildren(...nodes);
@@ -594,12 +605,20 @@ function renderMessages(scrollEnd) {
 function msgMenu(m, mine) {
   const wrap = h('div', { class: 'mm' });
   const btn = h('button', { class: 'mm-b', type: 'button', 'aria-label': '메시지 메뉴', 'aria-haspopup': 'true' }, svg('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>', 18, '#4A5062', 2.4));
+  const c = S.convs.get(m.convId);
+  const muted = c && muteLeft(c, S.me.id);
   const pop = h('div', { class: 'mm-p', role: 'menu', hidden: true },
+    quickReactBar(m),
     h('button', { role: 'menuitem', type: 'button', onclick: () => startReply(m) }, '답장'),
+    !muted && h('button', { role: 'menuitem', type: 'button', onclick: () => openStickOn(m) }, '스티커 붙이기'),
+    m.sticker && !isBuiltin(m.sticker.id) && h('button', { role: 'menuitem', type: 'button', onclick: async () => {
+      await loadStickers();
+      if (inMine(m.sticker.id)) toast('이미 내 스티커에 있어요.'); else saveSticker(m.sticker.id);
+    } }, '스티커 저장'),
     !m.image && !m.file && m.text && h('button', { role: 'menuitem', type: 'button', onclick: () => {
       navigator.clipboard?.writeText(m.text).then(() => toast('복사했어요.'), () => toast('복사하지 못했어요.'));
     } }, '복사'),
-    mine && !m.image && !m.file && h('button', { role: 'menuitem', type: 'button', onclick: () => { S.editing = m.id; renderMessages(false); const t = $('.edit-in'); t && (t.focus(), t.setSelectionRange(t.value.length, t.value.length)); } }, '수정'),
+    mine && !m.image && !m.file && !m.sticker && h('button', { role: 'menuitem', type: 'button', onclick: () => { S.editing = m.id; renderMessages(false); const t = $('.edit-in'); t && (t.focus(), t.setSelectionRange(t.value.length, t.value.length)); } }, '수정'),
     mine && h('button', { role: 'menuitem', type: 'button', class: 'danger', onclick: () => {
       if (confirm('이 메시지를 전송 취소할까요? 모두에게서 삭제돼요.')) wsSend({ type: 'delete', convId: m.convId, id: m.id });
     } }, '전송 취소'));
@@ -876,6 +895,8 @@ function renderComposer() {
   el.input.disabled = !!lock;
   el.emoBtn.disabled = !!lock;
   el.attachBtn.disabled = !!lock;
+  el.stkBtn.disabled = !!lock;
+  if (lock) el.stkPop.hidden = true;
   el.input.placeholder = lock || '메시지를 입력하세요';
   el.composer.classList.toggle('locked', !!lock);
   el.sendBtn.disabled = !!lock || !el.input.value.trim();
@@ -892,7 +913,7 @@ function startReply(m) {
   el.input.focus();
 }
 function clearReply() { S.reply = null; renderReplyBar(); }
-const quotePreview = (o) => (o.deleted ? '삭제된 메시지' : o.image ? '📷 사진' : o.file ? '📎 ' + o.file : o.text.replace(/\s+/g, ' '));
+const quotePreview = (o) => (o.deleted ? '삭제된 메시지' : o.image ? '📷 사진' : o.file ? '📎 ' + o.file : o.sticker ? '🏷️ 스티커' : o.text.replace(/\s+/g, ' '));
 function findMsg(convId, id) { return (S.msgs.get(convId) || []).find((x) => x.id === id); }
 function renderReplyBar() {
   if (!el.replyBar) return;
@@ -906,7 +927,7 @@ function renderReplyBar() {
 }
 function quoteOf(m, list) {
   const live = list.find((x) => x.id === m.replyTo);
-  const o = live ? { userId: live.userId, deleted: live.deleted, text: live.text, image: !!live.image, file: live.file?.name } : m.reply;
+  const o = live ? { userId: live.userId, deleted: live.deleted, text: live.text, image: !!live.image, file: live.file?.name, sticker: !!live.sticker } : m.reply;
   if (!o) return null;
   const blocked = o.userId !== S.me.id && S.blocked.has(o.userId);
   return h('button', { type: 'button', class: 'quote', onclick: () => jumpTo(m.replyTo) },
@@ -1004,7 +1025,7 @@ function closeSheet() {
 function refreshSheet(force) {
   if (!S.sheet) return;
   const a = document.activeElement;
-  if (!force && a && a.tagName === 'INPUT' && S.sheet.overlay.contains(a)) return;
+  if (!force && (S.sheet.static || (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && S.sheet.overlay.contains(a)))) return;
   S.sheet.redraw();
 }
 function openSheet(title, draw, cls = '') {
