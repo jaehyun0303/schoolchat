@@ -271,7 +271,8 @@ function showSignup() {
 }
 
 // ---------- 데이터 헬퍼 ----------
-const user = (id) => S.users.get(id) || { id, nickname: '알 수 없음', online: false, lastSeen: 0 };
+const user = (id) => S.users.get(id) || { id, username: '', nickname: '알 수 없음', online: false, lastSeen: 0 };
+const uidTag = (u) => u.username ? h('span', { class: 'uid' }, '@' + u.username) : null;
 const peerOf = (c) => user(c.members.find((m) => m !== S.me.id) ?? S.me.id);
 const convName = (c) => (c.kind === 'dm' ? peerOf(c).nickname : c.name);
 const activeConv = () => S.convs.get(S.active);
@@ -399,12 +400,12 @@ function renderSide() {
   if (S.nav === 'friends') {
     el.sideTitle.textContent = '친구';
     el.newBtn.hidden = true; el.tabs.hidden = true;
-    const others = [...S.users.values()].filter((u) => u.id !== S.me.id && u.nickname.toLowerCase().includes(q));
+    const others = [...S.users.values()].filter((u) => u.id !== S.me.id && (u.nickname.toLowerCase().includes(q) || (u.username || '').includes(q)));
     const on = others.filter((u) => u.online), off = others.filter((u) => !u.online);
     const row = (u) => h('button', { class: 'row', onclick: () => openDm(u.id) },
       avatar('dm', u.id, u.nickname, 44, u.online),
-      h('span', { class: 'mid' }, h('span', { class: 'l1' }, h('span', { class: 'nm' }, u.nickname)),
-        h('span', { class: 'l2' }, h('span', { class: 'ls', style: u.online ? 'color:#067647;font-weight:500' : '' }, u.online ? '온라인' : '마지막 접속 ' + ago(u.lastSeen)))));
+      h('span', { class: 'mid' }, h('span', { class: 'l1' }, h('span', { class: 'nm' }, u.nickname, uidTag(u))),
+        h('span', { class: 'l2' }, h('span', { class: 'ls', style: u.online ? 'color:#067647;font-weight:500' : '' }, u.online ? '온라인' : u.lastSeen ? '마지막 접속 ' + ago(u.lastSeen) : '접속 기록 없음'))));
     fill(el.list,
       !others.length && h('div', { class: 'empty' }, q ? '검색 결과가 없어요.' : '아직 다른 친구가 가입하지 않았어요. 친구에게 디톡을 알려 주세요!'),
       on.length > 0 && h('div', { class: 'sec', style: 'color:#067647' }, `온라인 · ${on.length}`), on.map(row),
@@ -438,7 +439,7 @@ function renderSide() {
 function headerSub(c) {
   if (c.kind === 'dm') {
     const p = peerOf(c);
-    return { text: p.online ? '온라인' : '오프라인 · 마지막 접속 ' + ago(p.lastSeen), on: p.online };
+    return { text: p.online ? '온라인' : (p.lastSeen ? '오프라인 · 마지막 접속 ' + ago(p.lastSeen) : '오프라인'), on: p.online };
   }
   const on = c.members.filter((id) => user(id).online).length;
   return { text: `멤버 ${c.members.length}명 · 온라인 ${on}명`, on: false };
@@ -467,7 +468,7 @@ function renderChatHeader() {
   el.chatH.replaceChildren(
     h('button', { class: 'icon-b back-m', 'aria-label': '목록으로', onclick: () => { S.active = null; renderAll(); } }, svg(IC.back, 20, '#3A3F52', 2)),
     avatar(isDm ? 'dm' : 'room', isDm ? peer.id : c.id, convName(c), 44, isDm ? peer.online : undefined),
-    h('div', { class: 'mid' }, h('h2', null, convName(c)), h('div', { class: 'sub' + (sub.on ? ' on' : '') }, sub.text)),
+    h('div', { class: 'mid' }, h('h2', null, convName(c), isDm && uidTag(peer)), h('div', { class: 'sub' + (sub.on ? ' on' : '') }, sub.text)),
     h('button', { class: 'icon-b', 'aria-label': '메시지 검색', 'aria-expanded': String(el.findBar.classList.contains('on')), onclick: () => {
       const on = el.findBar.classList.toggle('on');
       if (on) el.findInp.focus(); else { el.findInp.value = ''; S.find = ''; renderMessages(false); }
@@ -542,7 +543,7 @@ function renderMessages(scrollEnd) {
     nodes.push(h('div', { class: 'm' + (me ? ' me' : '') },
       !me && avatar('dm', u.id, u.nickname, 34),
       h('div', { class: 'col' },
-        !me && c.kind === 'room' && h('span', { class: 'who' }, u.nickname),
+        !me && c.kind === 'room' && h('span', { class: 'who' }, u.nickname, uidTag(u)),
         h('div', { class: 'bw' }, menu, body),
         h('span', { class: 't' }, me && readMark(m), fmtTime(m.at), m.editedAt && !m.deleted && ' · 수정됨', !me && readMark(m)))));
   }
@@ -641,8 +642,8 @@ function renderPeople() {
   const mem = c.members.map(user).sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
   const on = mem.filter((u) => u.online), off = mem.filter((u) => !u.online);
   const person = (u, offline) => {
-    const inner = [avatar('dm', u.id, u.nickname, 36, u.online), h('span', { class: 'nm' }, u.nickname),
-      h('span', { class: 'tg' }, u.id === S.me.id ? '나' : offline ? ago(u.lastSeen) + ' 접속' : '')];
+    const inner = [avatar('dm', u.id, u.nickname, 36, u.online), h('span', { class: 'nm' }, u.nickname, uidTag(u)),
+      h('span', { class: 'tg' }, u.id === S.me.id ? '나' : offline ? (u.lastSeen ? ago(u.lastSeen) + ' 접속' : '기록 없음') : '')];
     return u.id === S.me.id
       ? h('div', { class: 'person' + (offline ? ' offl' : '') }, ...inner)
       : h('button', { class: 'person' + (offline ? ' offl' : ''), title: `${u.nickname}님과 1:1 대화`, onclick: () => openDm(u.id) }, ...inner);
@@ -772,7 +773,7 @@ function openModal() {
     cnt.textContent = `${picked.size}명 선택`;
     chips.replaceChildren(...friends.map((u) => h('button', { type: 'button', class: 'chip' + (picked.has(u.id) ? ' act' : ''), 'aria-pressed': String(picked.has(u.id)),
       onclick: () => { picked.has(u.id) ? picked.delete(u.id) : picked.add(u.id); drawChips(); } },
-      avatar('dm', u.id, u.nickname, 28, u.online), u.nickname)));
+      avatar('dm', u.id, u.nickname, 28, u.online), u.nickname, uidTag(u))));
     if (!friends.length) chips.replaceChildren(h('div', { class: 'empty', style: 'padding:8px 0;text-align:left' }, '아직 초대할 친구가 없어요. 공개 방을 만들고 초대 코드를 공유해 보세요.'));
   };
   drawSeg(); drawChips();

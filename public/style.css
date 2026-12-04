@@ -156,7 +156,7 @@ svg{flex:none}
 button.person:hover{background:#F5F6FA}
 .person .av{width:36px;height:36px;font-size:14px}
 .person .dot{width:12px;height:12px;right:-2px;bottom:-2px}
-.person .nm{font-size:14px;font-weight:500}
+.person .nm{font-size:14px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .person.offl .nm{color:#4A5062}
 .person .tg{margin-left:auto;font-size:12px;color:#5B6172;flex:none}
 .codebox{margin:20px 8px 0;padding:14px;border-radius:14px;background:#F5F6FA;font-size:12px;color:#5B6172}
@@ -261,3 +261,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .m .t .rc{color:#4F46E5;font-weight:700;margin:0 6px;cursor:default}
 .m .t .rd{color:#5B6172;font-weight:500;margin-right:6px}
 .m.me .t .rc{margin-left:0}
+/* 아이디 표시 */
+.uid{margin-left:6px;font-size:.82em;font-weight:500;color:#8A8FA3;white-space:nowrap}
+h2 .uid{font-size:13px}
+.chip.act .uid{color:inherit;opacity:.75}

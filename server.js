@@ -225,7 +225,7 @@ async function markRead(convId, uid) {
 }
 
 // ---------- 직렬화 ----------
-const pubUser = (u) => ({ id: u.id, nickname: u.nickname, online: isOnline(u.id), lastSeen: u.last_seen });
+const pubUser = (u) => ({ id: u.id, username: u.username, nickname: u.nickname, online: isOnline(u.id), lastSeen: u.last_seen });
 const pubMsg = (m) => ({
   id: m.id, convId: m.conv_id, userId: m.user_id, at: m.created_at,
   text: m.deleted ? '' : m.text, deleted: !!m.deleted, editedAt: m.edited_at || null,
@@ -357,7 +357,7 @@ app.post('/api/signup', wrap(async (req, res) => {
     throw e;
   }
   await startSession(res, id, true);
-  broadcast({ type: 'user', user: pubUser(await get('SELECT id, nickname, last_seen FROM users WHERE id = ?', [id])) });
+  broadcast({ type: 'user', user: pubUser(await get('SELECT id, username, nickname, last_seen FROM users WHERE id = ?', [id])) });
   res.json({ ok: true });
 }));
 
@@ -434,7 +434,7 @@ app.post('/api/push/unsubscribe', auth, wrap(async (req, res) => {
 app.get('/api/state', auth, wrap(async (req, res) => {
   const me = req.user.id;
   const [users, convs] = await Promise.all([
-    all('SELECT id, nickname, last_seen FROM users ORDER BY nickname'),
+    all('SELECT id, username, nickname, last_seen FROM users ORDER BY nickname'),
     loadConvs(me)
   ]);
   res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username }, users: users.map(pubUser), convs });
