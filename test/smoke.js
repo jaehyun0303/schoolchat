@@ -85,6 +85,8 @@ function connect(cookie) {
   wsA.send(JSON.stringify({ type: 'send', convId: room.json.id, text: '단체방 첫 메시지' }));
   await sleep(150);
   const hist = await call(b.cookie, '/api/convs/' + room.json.id + '/messages');
+  assert.ok(hist.json.messages.find((m) => m.sys && m.text.includes('서연')), '입장 알림');
+  hist.json.messages = hist.json.messages.filter((m) => !m.sys);
   assert.equal(hist.json.messages.length, 1);
 
   // --- 읽음 표시 ---
@@ -105,7 +107,7 @@ function connect(cookie) {
   const late = await call('', '/api/signup', { nickname: '늦게', username: 'latejoin', password: 'password123' });
   await call(late.cookie, '/api/rooms/join', { code: roomInfo.code });
   rinfo = (await call(late.cookie, '/api/state')).json.convs.find((c) => c.id === room.json.id);
-  assert.equal(rinfo.reads[rinfo.members[rinfo.members.length - 1]], firstId, '나중에 들어온 사람은 이전 메시지를 읽은 것으로');
+  assert.ok(rinfo.reads[rinfo.members[rinfo.members.length - 1]] >= firstId, '나중에 들어온 사람은 이전 메시지를 읽은 것으로');
   assert.equal(rinfo.unread, 0, '나중에 들어오면 안 읽은 메시지 0');
 
 
@@ -117,7 +119,7 @@ function connect(cookie) {
   wsB2.send(JSON.stringify({ type: 'edit', convId: rid, id: first.id, text: '남의 글 수정' }));
   wsB2.send(JSON.stringify({ type: 'delete', convId: rid, id: first.id }));
   await sleep(150);
-  assert.equal((await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages[0].text, '단체방 첫 메시지', '남의 메시지는 수정/삭제 불가');
+  assert.equal((await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages.find((m) => m.id === first.id).text, '단체방 첫 메시지', '남의 메시지는 수정/삭제 불가');
   wsA.send(JSON.stringify({ type: 'edit', convId: rid, id: first.id, text: '수정된 메시지' }));
   await sleep(150);
   assert.ok(wsB2.events.some((e) => e.type === 'message_update' && e.message.text === '수정된 메시지' && e.message.editedAt), '수정 실시간 전달');
@@ -171,6 +173,105 @@ function connect(cookie) {
   await sleep(400);
   assert.equal(pushHits.length, 1, '구독 해제 후에는 푸시 없음');
 
+  // --- 답장 ---
+  const hist2 = (await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages;
+  const target = hist2.find((m) => m.text === '알림 테스트');
+  wsB2.send(JSON.stringify({ type: 'send', convId: rid, text: '그거 나도!', replyTo: target.id }));
+  wsB2.send(JSON.stringify({ type: 'send', convId: rid, text: '다른 방 답장', replyTo: 999999 }));
+  await sleep(200);
+  let h3 = (await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages;
+  const rep = h3.find((m) => m.text === '그거 나도!');
+  assert.equal(rep.replyTo, target.id, '답장 대상 저장');
+  assert.equal(rep.reply.text, '알림 테스트', '답장에 원문 미리보기');
+  assert.equal(h3.find((m) => m.text === '다른 방 답장').replyTo, null, '없는 메시지에는 답장 안 붙음');
+
+  // --- 침묵의 심판 (오픈채팅 방장) ---
+  const ids = (await call(a.cookie, '/api/state')).json;
+  const meA = ids.me.id;
+  const seo = ids.users.find((u) => u.nickname === '서연').id;
+  assert.equal((await call(b.cookie, `/api/convs/${rid}/judge`, { userIds: [seo], minutes: 5 })).status, 403, '방장만 침묵의 심판');
+  assert.equal((await call(a.cookie, `/api/convs/${rid}/judge`, { userIds: [minjun.id], minutes: 7 })).status, 400, '정해진 시간만');
+  assert.equal((await call(a.cookie, `/api/convs/${rid}/judge`, { userIds: [minjun.id, seo], minutes: 5 })).status, 200, '침묵의 심판');
+  await sleep(150);
+  let rc = (await call(b.cookie, '/api/state')).json.convs.find((c) => c.id === rid);
+  assert.ok(rc.mutes[minjun.id] > Date.now() && rc.mutes[seo], '침묵 상태 표시');
+  assert.ok(wsB2.events.some((e) => e.type === 'message' && e.message.sys && e.message.text.includes('침묵의 심판')), '심판 알림 메시지');
+  const n0 = (await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages.length;
+  wsB2.send(JSON.stringify({ type: 'send', convId: rid, text: '나 말할래' }));
+  await sleep(150);
+  assert.equal((await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages.length, n0, '침묵 중엔 보낼 수 없음');
+  assert.ok(wsB2.events.some((e) => e.type === 'error' && e.text.includes('침묵')), '침묵 안내');
+  assert.equal((await fetch(base + `/api/convs/${rid}/images`, { method: 'POST', headers: { cookie: b.cookie }, body: png })).status, 403, '침묵 중엔 사진도 불가');
+  assert.equal((await call(a.cookie, `/api/convs/${rid}/judge`, { userIds: [minjun.id], minutes: 0 })).status, 200, '침묵 풀기');
+  wsB2.send(JSON.stringify({ type: 'send', convId: rid, text: '풀렸다' }));
+  await sleep(150);
+  assert.ok((await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages.some((m) => m.text === '풀렸다'), '풀린 뒤엔 보낼 수 있음');
+  const sysm = (await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages.find((m) => m.sys);
+  wsA.send(JSON.stringify({ type: 'delete', convId: rid, id: sysm.id }));
+  await sleep(100);
+  assert.equal((await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages.find((m) => m.id === sysm.id).deleted, false, '알림 메시지는 삭제 불가');
+
+  // --- 오픈채팅: 내보내기 / 방장 넘기기 / 둘러보기 ---
+  const lateId = ids.users.find((u) => u.nickname === '늦게').id;
+  assert.equal((await call(b.cookie, `/api/convs/${rid}/kick`, { userId: lateId })).status, 403, '방장만 내보내기');
+  assert.equal((await call(a.cookie, `/api/convs/${rid}/kick`, { userId: lateId })).status, 200, '방장이 내보내기');
+  assert.equal((await call(late.cookie, '/api/convs/' + rid + '/messages')).status, 403, '내보내진 사람은 못 읽음');
+  assert.equal((await call(late.cookie, '/api/rooms/join', { code: roomInfo.code })).status, 403, '내보내진 사람은 다시 못 들어옴');
+  const open = (await call(outsider.cookie, '/api/rooms/open')).json.rooms;
+  assert.ok(open.some((r) => r.id === rid && !r.joined) && !open.some((r) => r.id === priv.json.id), '오픈채팅 목록에는 공개 방만');
+  assert.equal((await call(outsider.cookie, '/api/rooms/join', { id: priv.json.id })).status, 404, '일반 방은 id로 못 들어감');
+  assert.equal((await call(outsider.cookie, '/api/rooms/join', { id: rid })).status, 200, '둘러보기에서 입장');
+  assert.equal((await call(a.cookie, `/api/convs/${rid}/owner`, { userId: minjun.id })).status, 200, '방장 넘기기');
+  assert.equal((await call(a.cookie, `/api/convs/${rid}/judge`, { userIds: [seo], minutes: 1 })).status, 403, '넘긴 뒤엔 권한 없음');
+  assert.equal((await call(b.cookie, `/api/convs/${rid}/rename`, { name: '새 이름' })).status, 200, '새 방장은 이름 변경');
+  assert.equal((await call(b.cookie, `/api/convs/${rid}/leave`, {})).status, 200, '방장 나가기');
+  rc = (await call(a.cookie, '/api/state')).json.convs.find((c) => c.id === rid);
+  assert.equal(rc.name, '새 이름');
+  assert.ok(!rc.members.includes(minjun.id) && rc.ownerId === meA, '방장이 나가면 가장 오래된 멤버가 방장');
+  await call(outsider.cookie, '/api/rooms/join', { id: rid }).catch(() => {});
+  await call(b.cookie, '/api/rooms/join', { code: roomInfo.code });
+
+  // --- 일반 채팅방: 내보내기 투표 ---
+  const g = (await call(a.cookie, '/api/rooms', { name: '모둠', visibility: 'private', invite: [minjun.id, seo] })).json.id;
+  const outId = ids.users.find((u) => u.nickname === '외부').id;
+  assert.equal((await call(b.cookie, `/api/convs/${g}/invite`, { userIds: [outId] })).status, 200, '일반 방은 누구나 초대');
+  assert.equal((await call(a.cookie, `/api/convs/${g}/kick`, { userId: outId })).status, 400, '일반 방엔 방장 내보내기 없음');
+  assert.equal((await call(a.cookie, `/api/convs/${g}/vote-kick`, { userId: outId })).status, 200, '투표 시작');
+  assert.equal((await call(a.cookie, `/api/convs/${g}/vote-kick`, { userId: outId })).status, 200, '중복 투표는 무시');
+  let gc = (await call(b.cookie, '/api/state')).json.convs.find((c) => c.id === g);
+  assert.deepEqual(gc.votes[outId], [meA], '투표 현황');
+  assert.equal(gc.members.length, 4);
+  assert.equal((await call(a.cookie, `/api/convs/${g}/vote-kick`, { userId: outId, cancel: true })).status, 200, '투표 취소');
+  gc = (await call(b.cookie, '/api/state')).json.convs.find((c) => c.id === g);
+  assert.equal(gc.votes[outId], undefined, '취소하면 투표 사라짐');
+  await call(a.cookie, `/api/convs/${g}/vote-kick`, { userId: outId });
+  await call(b.cookie, `/api/convs/${g}/vote-kick`, { userId: outId });
+  gc = (await call(b.cookie, '/api/state')).json.convs.find((c) => c.id === g);
+  assert.ok(!gc.members.includes(outId), '과반 찬성이면 내보내기');
+  assert.equal((await call(a.cookie, `/api/convs/${g}/invite`, { userIds: [outId] })).status, 400, '투표로 내보내진 사람은 재초대 불가');
+
+  // --- 차단 ---
+  const dmBC = (await call(b.cookie, '/api/dm', { userId: seo })).json.id;
+  assert.deepEqual((await call(c3.cookie, '/api/blocks', { userId: minjun.id })).json.blocked, [minjun.id], '차단');
+  const nb = (await call(c3.cookie, '/api/convs/' + dmBC + '/messages')).json.messages.length;
+  wsB2.send(JSON.stringify({ type: 'send', convId: dmBC, text: '차단됐니?' }));
+  await sleep(150);
+  assert.equal((await call(c3.cookie, '/api/convs/' + dmBC + '/messages')).json.messages.length, nb, '차단한 사람의 1:1 메시지 막힘');
+  assert.equal((await call(c3.cookie, '/api/dm', { userId: minjun.id })).status, 403, '차단한 사람과는 새 대화 불가');
+  assert.deepEqual((await call(c3.cookie, '/api/state')).json.blocked, [minjun.id]);
+  assert.deepEqual((await call(c3.cookie, '/api/blocks', { userId: minjun.id, block: false })).json.blocked, [], '차단 해제');
+
+  // --- 프로필 사진 ---
+  assert.equal((await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: Buffer.from('<svg/>') })).status, 400, '사진 아니면 거부');
+  const av = await (await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: png })).json();
+  assert.match(av.user.avatar, /^\/api\/avatars\//, '프로필 사진 등록');
+  assert.ok(wsB2.events.some((e) => e.type === 'user' && e.user.avatar === av.user.avatar), '프로필 사진 실시간 반영');
+  assert.equal((await fetch(base + av.user.avatar, { headers: { cookie: c3.cookie } })).status, 200, '다른 사람도 프로필 사진 보기');
+  assert.equal((await fetch(base + av.user.avatar)).status, 401, '비로그인은 불가');
+  await call(a.cookie, '/api/me/avatar/remove', {});
+  assert.equal((await fetch(base + av.user.avatar, { headers: { cookie: c3.cookie } })).status, 404, '사진 삭제');
+  await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: png });
+
   // --- 회원 탈퇴 ---
   assert.equal((await call(outsider.cookie, '/api/me/delete', { password: 'wrong-password' })).status, 401, '탈퇴 시 비밀번호 확인');
   assert.equal((await call(a.cookie, '/api/me/delete', { password: 'password123' })).status, 200, '탈퇴 성공');
@@ -178,7 +279,8 @@ function connect(cookie) {
   st = await call(b.cookie, '/api/state');
   assert.ok(!st.json.users.some((u) => u.nickname === '제현'), '탈퇴한 사용자는 목록에서 사라짐');
   assert.ok(!st.json.convs.some((c) => c.id === dm.json.id), '탈퇴한 사용자와의 1:1 대화 삭제');
-  assert.equal((await call(b.cookie, '/api/convs/' + rid + '/messages')).json.messages.length, 0, '탈퇴한 사용자의 메시지 삭제');
+  assert.ok((await call(b.cookie, '/api/convs/' + rid + '/messages')).json.messages.every((m) => m.userId !== meA), '탈퇴한 사용자의 메시지 삭제');
+  assert.equal((await fetch(base + '/api/avatars/' + av.user.avatar.split('/').pop(), { headers: { cookie: b.cookie } })).status, 404);
   assert.equal((await call('', '/api/login', { username: 'jehyun', password: 'password123' })).status, 401, '탈퇴 후 로그인 불가');
   assert.equal((await (await fetch(base + '/api/config')).json()).operator, '', '설정 API');
   for (const pg of ['/terms.html', '/privacy.html']) assert.equal((await fetch(base + pg)).status, 200, pg);

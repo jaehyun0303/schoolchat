@@ -40,7 +40,10 @@ const IC = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.5 7.6C3.9 9.3 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  back: '<path d="M15 6l-6 6 6 6"/>'
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>',
+  reply: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/>'
 };
 
 const PALETTE = [['#E0E7FF', '#3730A3'], ['#DBF3E6', '#14633C'], ['#FDE7D9', '#8A3A12'], ['#E4E1FB', '#4B3AA8'],
@@ -50,8 +53,10 @@ const firstChar = (s) => [...(s || '?')][0];
 
 function avatar(kind, id, label, size, online) {
   const [bg, fg] = colorOf(id);
+  const pic = kind === 'dm' && S.users.get(id)?.avatar;
   const el = h('span', { class: 'av', style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px` },
-    h('span', { class: 'av-c' + (kind === 'room' ? ' sq' : ''), style: `background:${bg};color:${fg}` }, kind === 'room' ? '#' : firstChar(label)));
+    pic ? h('img', { class: 'av-c av-img', src: pic, alt: '' })
+      : h('span', { class: 'av-c' + (kind === 'room' ? ' sq' : ''), style: `background:${bg};color:${fg}` }, kind === 'room' ? '#' : firstChar(label)));
   if (online !== undefined) el.append(h('span', { class: 'dot ' + (online ? 'on' : 'off'), role: 'img', 'aria-label': online ? '온라인' : '오프라인' }));
   return el;
 }
@@ -124,6 +129,8 @@ const S = {
   q: '',
   find: '',
   drafts: new Map(),
+  reply: null,         // 답장할 메시지 { convId, id }
+  blocked: new Set(),  // 내가 차단한 사용자 id
   ws: null,
   wsTimer: null,
   retry: 0
@@ -279,6 +286,15 @@ const activeConv = () => S.convs.get(S.active);
 const sortedConvs = () => [...S.convs.values()].sort((a, b) => (b.last?.at || b.createdAt) - (a.last?.at || a.createdAt));
 const previewOf = (m) => (m.deleted ? '삭제된 메시지입니다' : m.image ? '사진을 보냈어요' : m.file ? '파일: ' + m.file.name : m.text.replace(/\s+/g, ' '));
 const totalUnread = () => [...S.convs.values()].reduce((n, c) => n + c.unread, 0);
+const isOpenRoom = (c) => c.kind === 'room' && c.visibility === 'public';
+const isOwner = (c) => isOpenRoom(c) && c.ownerId === S.me.id;
+const muteLeft = (c, uid) => { const t = c.mutes?.[uid]; return t && t > Date.now() ? t - Date.now() : 0; };
+const minsLeft = (ms) => Math.max(1, Math.ceil(ms / 60000));
+const voteNeed = (c) => Math.floor((c.members.length - 1) / 2) + 1;
+const EMOJIS = ['😀', '😂', '🤣', '😊', '😍', '🥰', '😎', '🤔', '😅', '😭', '😡', '🥺', '😴', '🤯', '😱', '🙄', '😇', '🤫', '🫡', '🥳',
+  '👍', '👎', '👏', '🙏', '💪', '🤝', '👋', '✌️', '🔥', '✨', '🎉', '💯', '❤️', '💔', '⭐', '✅', '❌', '❓', '‼️', '💤',
+  '🍕', '🍔', '🍜', '🍰', '☕', '📚', '✏️', '🏫', '⚽', '🏀', '🎮', '🎵', '📸', '🌈', '☀️', '🌧️'];
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,16}$/u;
 
 function updateTitle() {
   const n = totalUnread();
@@ -326,17 +342,26 @@ function buildApp() {
   el.input.addEventListener('input', () => {
     el.input.style.height = 'auto';
     el.input.style.height = Math.min(el.input.scrollHeight, 120) + 'px';
-    el.sendBtn.disabled = !el.input.value.trim();
+    el.sendBtn.disabled = !el.input.value.trim() || el.input.disabled;
     if (S.active) S.drafts.set(S.active, el.input.value);
   });
   el.input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
+    if (e.key === 'Escape' && S.reply) { S.reply = null; renderReplyBar(); }
   });
+  el.replyBar = h('div', { class: 'reply-bar', hidden: true });
+  el.emoPop = h('div', { class: 'emo-p', role: 'dialog', 'aria-label': '이모지', hidden: true },
+    EMOJIS.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => insertEmoji(e) }, e)));
+  el.emoPop.addEventListener('click', (e) => e.stopPropagation());
+  el.emoBtn = h('button', { type: 'button', class: 'attach', 'aria-label': '이모지', title: '이모지', 'aria-haspopup': 'true', onclick: (e) => {
+    e.stopPropagation(); el.emoPop.hidden = !el.emoPop.hidden;
+  } }, svg(IC.smile, 22, '#4A5062'));
   el.composer = h('form', { class: 'composer', onsubmit: (e) => { e.preventDefault(); sendMessage(); } },
+    el.replyBar, el.emoPop,
     h('div', { class: 'comp-box' },
       (el.attachBtn = h('button', { type: 'button', class: 'attach', 'aria-label': '사진·파일 보내기', title: '사진·파일 보내기', onclick: () => el.file.click() }, svg(IC.clip, 22, '#4A5062'))),
       (el.file = h('input', { type: 'file', hidden: true, onchange: () => { sendAttachment(el.file.files[0]); el.file.value = ''; } })),
-      h('label', { class: 'sr', for: 'msg' }, '메시지 입력'), el.input, el.sendBtn));
+      el.emoBtn, h('label', { class: 'sr', for: 'msg' }, '메시지 입력'), el.input, el.sendBtn));
   el.conn = h('div', { class: 'conn', hidden: true, role: 'status' }, '연결이 끊겼어요. 다시 연결하는 중…');
   el.chat = h('main', { class: 'chat' });
   el.people = h('aside', { class: 'people', 'aria-label': '참여자' });
@@ -367,7 +392,8 @@ function convRow(c) {
   const peer = isDm ? peerOf(c) : null;
   const last = c.last;
   let preview = '아직 대화가 없어요';
-  if (last) preview = (last.userId === S.me.id ? '나: ' : isDm ? '' : user(last.userId).nickname + ': ') + previewOf(last);
+  if (last) preview = last.sys ? last.text : S.blocked.has(last.userId) && !isDm ? '차단한 사용자의 메시지'
+    : (last.userId === S.me.id ? '나: ' : isDm ? '' : user(last.userId).nickname + ': ') + previewOf(last);
   const row = h('button', { class: 'row' + (c.id === S.active ? ' act' : ''), onclick: () => openConv(c.id), 'aria-current': c.id === S.active ? 'true' : null },
     avatar(isDm ? 'dm' : 'room', isDm ? peer.id : c.id, convName(c), 44, isDm ? peer.online : undefined),
     h('span', { class: 'mid' },
@@ -387,10 +413,12 @@ function renderSide() {
     el.newBtn.hidden = true; el.tabs.hidden = true; el.search.parentElement.hidden = true;
     el.list.replaceChildren(h('div', { class: 'settings' },
       h('div', { class: 'me-card' }, avatar('dm', S.me.id, S.me.nickname, 52, true), h('div', null, h('b', null, S.me.nickname), h('span', null, '@' + S.me.username))),
+      profilePhotoButtons(),
       h('button', { class: 'btn-out', onclick: logout }, '로그아웃'),
       pushSection(),
       installEvt && h('button', { class: 'btn-install', onclick: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderSide(); } }, '앱으로 설치하기'),
       !installEvt && !matchMedia('(display-mode: standalone)').matches && h('p', { class: 'install-hint' }, '앱으로 쓰려면 브라우저 메뉴(⋮)에서 "앱 설치" 또는 "홈 화면에 추가"를 눌러요.'),
+      blockedSection(),
       h('div', { class: 'legal-links' }, h('a', { href: '/terms.html', target: '_blank' }, '이용약관·운영정책'), h('a', { href: '/privacy.html', target: '_blank' }, '개인정보처리방침')),
       h('button', { class: 'btn-del', onclick: deleteAccount }, '회원 탈퇴')));
     return;
@@ -402,9 +430,9 @@ function renderSide() {
     el.newBtn.hidden = true; el.tabs.hidden = true;
     const others = [...S.users.values()].filter((u) => u.id !== S.me.id && (u.nickname.toLowerCase().includes(q) || (u.username || '').includes(q)));
     const on = others.filter((u) => u.online), off = others.filter((u) => !u.online);
-    const row = (u) => h('button', { class: 'row', onclick: () => openDm(u.id) },
+    const row = (u) => h('button', { class: 'row', onclick: () => openProfile(u.id) },
       avatar('dm', u.id, u.nickname, 44, u.online),
-      h('span', { class: 'mid' }, h('span', { class: 'l1' }, h('span', { class: 'nm' }, u.nickname, uidTag(u))),
+      h('span', { class: 'mid' }, h('span', { class: 'l1' }, h('span', { class: 'nm' }, u.nickname, uidTag(u)), S.blocked.has(u.id) && h('span', { class: 'tag tag-block' }, '차단')),
         h('span', { class: 'l2' }, h('span', { class: 'ls', style: u.online ? 'color:#067647;font-weight:500' : '' }, u.online ? '온라인' : u.lastSeen ? '마지막 접속 ' + ago(u.lastSeen) : '접속 기록 없음'))));
     fill(el.list,
       !others.length && h('div', { class: 'empty' }, q ? '검색 결과가 없어요.' : '아직 다른 친구가 가입하지 않았어요. 친구에게 디톡을 알려 주세요!'),
@@ -432,6 +460,7 @@ function renderSide() {
     S.tab !== 'dm' && h('div', { class: 'sec' }, '채팅방'), rooms.map(convRow),
     S.tab !== 'dm' && !rooms.length && !q && h('div', { class: 'empty', style: 'padding:12px 20px' }, '참여 중인 채팅방이 없어요.', h('br'), "'새 채팅방'으로 만들어 보세요."),
     S.tab !== 'dm' && joinForm,
+    S.tab !== 'dm' && h('button', { class: 'btn-browse', onclick: openBrowse }, '🔍 오픈채팅 둘러보기'),
     S.tab !== 'room' && h('div', { class: 'sec', style: 'padding-top:14px' }, '개인 채팅'), dms.map(convRow),
     S.tab !== 'room' && !dms.length && !q && h('div', { class: 'empty', style: 'padding:12px 20px' }, "'친구' 탭에서 친구를 눌러 1:1 대화를 시작해 보세요."));
 }
@@ -442,7 +471,7 @@ function headerSub(c) {
     return { text: p.online ? '온라인' : (p.lastSeen ? '오프라인 · 마지막 접속 ' + ago(p.lastSeen) : '오프라인'), on: p.online };
   }
   const on = c.members.filter((id) => user(id).online).length;
-  return { text: `멤버 ${c.members.length}명 · 온라인 ${on}명`, on: false };
+  return { text: `${isOpenRoom(c) ? '오픈채팅' : '일반 채팅방'} · 멤버 ${c.members.length}명 · 온라인 ${on}명`, on: false };
 }
 
 function renderChat() {
@@ -473,7 +502,10 @@ function renderChatHeader() {
       const on = el.findBar.classList.toggle('on');
       if (on) el.findInp.focus(); else { el.findInp.value = ''; S.find = ''; renderMessages(false); }
       renderChatHeader();
-    } }, svg(IC.search, 20, '#3A3F52', 2)));
+    } }, svg(IC.search, 20, '#3A3F52', 2)),
+    h('button', { class: 'icon-b', 'aria-label': isDm ? '친구 정보' : '채팅방 정보·관리', title: isDm ? '친구 정보' : '채팅방 정보·관리',
+      onclick: () => (isDm ? openProfile(peer.id) : openRoomInfo(c.id)) }, svg(IC.info, 20, '#3A3F52', 2)));
+  renderComposer();
 }
 
 function highlight(node, text, q) {
@@ -524,10 +556,13 @@ function renderMessages(scrollEnd) {
     if (S.find && !m.text.toLowerCase().includes(S.find)) continue;
     const dk = dayKey(m.at);
     if (dk !== lastDay) { nodes.push(h('div', { class: 'day' }, dayLabel(m.at))); lastDay = dk; }
+    if (m.sys) { nodes.push(h('div', { class: 'sysmsg', 'data-mid': m.id }, m.text)); continue; }
+    const hiddenByBlock = m.userId !== S.me.id && S.blocked.has(m.userId) && !m.deleted;
     const me = m.userId === S.me.id;
     const u = user(m.userId);
     let body;
     if (m.deleted) body = h('div', { class: 'b gone' }, '삭제된 메시지입니다');
+    else if (hiddenByBlock) body = h('div', { class: 'b gone' }, '차단한 사용자의 메시지예요');
     else if (S.editing === m.id) body = editBox(m);
     else if (m.image) {
       const img = h('img', { src: m.image, alt: '보낸 사진', loading: 'lazy' });
@@ -537,13 +572,14 @@ function renderMessages(scrollEnd) {
       body = h('a', { class: 'b filecard', href: m.file.url, download: m.file.name, 'aria-label': m.file.name + ' 다운로드' },
         h('span', { class: 'fic' }, svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', 22, 'currentColor', 1.8)),
         h('span', { class: 'fmeta' }, h('b', null, m.file.name), h('i', null, fmtSize(m.file.size) + ' · 눌러서 받기')));
-    } else { body = h('div', { class: 'b' }); highlight(body, m.text, S.find); }
-    const canAct = me && !m.deleted && S.editing !== m.id;
-    const menu = canAct && msgMenu(m);
-    nodes.push(h('div', { class: 'm' + (me ? ' me' : '') },
-      !me && avatar('dm', u.id, u.nickname, 34),
+    } else { body = h('div', { class: 'b' + (EMOJI_ONLY.test(m.text) && /\p{Extended_Pictographic}/u.test(m.text) ? ' emo' : '') }); highlight(body, m.text, S.find); }
+    const canAct = !m.deleted && !hiddenByBlock && S.editing !== m.id;
+    const menu = canAct && msgMenu(m, me);
+    nodes.push(h('div', { class: 'm' + (me ? ' me' : ''), 'data-mid': m.id },
+      !me && h('button', { class: 'av-btn', type: 'button', 'aria-label': u.nickname + ' 프로필', onclick: () => openProfile(u.id) }, avatar('dm', u.id, u.nickname, 34)),
       h('div', { class: 'col' },
-        !me && c.kind === 'room' && h('span', { class: 'who' }, u.nickname, uidTag(u)),
+        !me && c.kind === 'room' && h('span', { class: 'who' }, u.nickname, uidTag(u), isOpenRoom(c) && c.ownerId === u.id && h('span', { class: 'crown', title: '방장' }, '👑')),
+        m.replyTo && !m.deleted && quoteOf(m, list),
         h('div', { class: 'bw' }, menu, body),
         h('span', { class: 't' }, me && readMark(m), fmtTime(m.at), m.editedAt && !m.deleted && ' · 수정됨', !me && readMark(m)))));
   }
@@ -552,12 +588,16 @@ function renderMessages(scrollEnd) {
   else box.scrollTop = prevTop; // 위치 유지
 }
 
-function msgMenu(m) {
+function msgMenu(m, mine) {
   const wrap = h('div', { class: 'mm' });
   const btn = h('button', { class: 'mm-b', type: 'button', 'aria-label': '메시지 메뉴', 'aria-haspopup': 'true' }, svg('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>', 18, '#4A5062', 2.4));
   const pop = h('div', { class: 'mm-p', role: 'menu', hidden: true },
-    !m.image && !m.file && h('button', { role: 'menuitem', type: 'button', onclick: () => { S.editing = m.id; renderMessages(false); const t = $('.edit-in'); t && (t.focus(), t.setSelectionRange(t.value.length, t.value.length)); } }, '수정'),
-    h('button', { role: 'menuitem', type: 'button', class: 'danger', onclick: () => {
+    h('button', { role: 'menuitem', type: 'button', onclick: () => startReply(m) }, '답장'),
+    !m.image && !m.file && m.text && h('button', { role: 'menuitem', type: 'button', onclick: () => {
+      navigator.clipboard?.writeText(m.text).then(() => toast('복사했어요.'), () => toast('복사하지 못했어요.'));
+    } }, '복사'),
+    mine && !m.image && !m.file && h('button', { role: 'menuitem', type: 'button', onclick: () => { S.editing = m.id; renderMessages(false); const t = $('.edit-in'); t && (t.focus(), t.setSelectionRange(t.value.length, t.value.length)); } }, '수정'),
+    mine && h('button', { role: 'menuitem', type: 'button', class: 'danger', onclick: () => {
       if (confirm('이 메시지를 전송 취소할까요? 모두에게서 삭제돼요.')) wsSend({ type: 'delete', convId: m.convId, id: m.id });
     } }, '전송 취소'));
   btn.addEventListener('click', (e) => {
@@ -616,8 +656,9 @@ async function sendAttachment(file) {
   const id = S.active;
   el.attachBtn.disabled = true;
   try {
-    const res = await fetch(`/api/convs/${id}/files?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' }, credentials: 'same-origin' });
+    const res = await fetch(`/api/convs/${id}/files?name=${encodeURIComponent(file.name)}${replyQuery()}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' }, credentials: 'same-origin' });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '파일을 보내지 못했어요.');
+    clearReply();
   } catch (ex) { toast(ex.message); }
   el.attachBtn.disabled = false;
 }
@@ -629,8 +670,9 @@ async function sendImage(file) {
   try {
     const body = await shrinkImage(file);
     if (body.size > 2 * 1024 * 1024) throw new Error('이미지는 2MB 이하만 보낼 수 있어요.');
-    const res = await fetch(`/api/convs/${id}/images`, { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' }, credentials: 'same-origin' });
+    const res = await fetch(`/api/convs/${id}/images?x=1${replyQuery()}`, { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' }, credentials: 'same-origin' });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '사진을 보내지 못했어요.');
+    clearReply();
   } catch (ex) { toast(ex.message); }
   el.attachBtn.disabled = false;
 }
@@ -642,17 +684,18 @@ function renderPeople() {
   const mem = c.members.map(user).sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
   const on = mem.filter((u) => u.online), off = mem.filter((u) => !u.online);
   const person = (u, offline) => {
-    const inner = [avatar('dm', u.id, u.nickname, 36, u.online), h('span', { class: 'nm' }, u.nickname, uidTag(u)),
+    const inner = [avatar('dm', u.id, u.nickname, 36, u.online), h('span', { class: 'nm' }, u.nickname, uidTag(u)), memberTags(c, u.id),
       h('span', { class: 'tg' }, u.id === S.me.id ? '나' : offline ? (u.lastSeen ? ago(u.lastSeen) + ' 접속' : '기록 없음') : '')];
     return u.id === S.me.id
       ? h('div', { class: 'person' + (offline ? ' offl' : '') }, ...inner)
-      : h('button', { class: 'person' + (offline ? ' offl' : ''), title: `${u.nickname}님과 1:1 대화`, onclick: () => openDm(u.id) }, ...inner);
+      : h('button', { class: 'person' + (offline ? ' offl' : ''), title: `${u.nickname} 프로필`, onclick: () => openProfile(u.id) }, ...inner);
   };
   fill(el.people,
     h('h2', null, '참여자 ', h('span', null, `${mem.length}명`)),
     h('div', { class: 'pg on' }, `온라인 · ${on.length}`), on.map((u) => person(u, false)),
     h('div', { class: 'pg off' }, `오프라인 · ${off.length}`), off.map((u) => person(u, true)),
-    c.code && h('div', { class: 'codebox' }, '초대 코드', h('b', null, c.code)));
+    c.code && h('div', { class: 'codebox' }, '초대 코드', h('b', null, c.code)),
+    c.kind === 'room' && h('button', { class: 'btn-manage', onclick: () => openRoomInfo(c.id) }, isOwner(c) ? '👑 채팅방 관리 · 침묵의 심판' : '채팅방 정보 · 나가기'));
 }
 
 // ---------- 동작 ----------
@@ -666,6 +709,7 @@ async function openConv(id) {
   el.input.value = S.drafts.get(id) || '';
   el.input.dispatchEvent(new Event('input'));
   S.editing = null;
+  if (S.reply && S.reply.convId !== id) clearReply();
   if (!S.msgs.has(id)) await loadMessages(id);
   if (S.active === id) { markRead(id); if (matchMedia('(min-width:821px)').matches) el.input.focus(); }
 }
@@ -712,7 +756,10 @@ function wsSend(obj) {
 function sendMessage() {
   const text = el.input.value.trim();
   if (!text || !S.active) return;
-  if (!wsSend({ type: 'send', convId: S.active, text })) { toast('연결이 끊겨서 보낼 수 없어요. 잠시 후 다시 시도해 주세요.'); return; }
+  const replyTo = S.reply && S.reply.convId === S.active ? S.reply.id : undefined;
+  if (!wsSend({ type: 'send', convId: S.active, text, replyTo })) { toast('연결이 끊겨서 보낼 수 없어요. 잠시 후 다시 시도해 주세요.'); return; }
+  clearReply();
+  el.emoPop.hidden = true;
   el.input.value = '';
   S.drafts.delete(S.active);
   el.input.dispatchEvent(new Event('input'));
@@ -724,7 +771,7 @@ async function logout() {
   S.ws && (S.ws.onclose = null, S.ws.close());
   clearTimeout(S.wsTimer);
   Object.assign(S, { me: null, active: null, nav: 'chats', ws: null });
-  S.users.clear(); S.convs.clear(); S.msgs.clear(); S.more.clear(); S.drafts.clear();
+  S.users.clear(); S.convs.clear(); S.msgs.clear(); S.more.clear(); S.drafts.clear(); S.blocked.clear(); S.reply = null;
   document.title = '디톡';
   showLogin();
 }
@@ -749,6 +796,7 @@ async function refreshState() {
   S.me = st.me;
   S.users = new Map(st.users.map((u) => [u.id, u]));
   S.convs = new Map(st.convs.map((c) => [c.id, c]));
+  S.blocked = new Set(st.blocked || []);
   if (S.active && !S.convs.has(S.active)) S.active = null;
   if (el.app) renderAll();
 }
@@ -756,18 +804,21 @@ async function refreshState() {
 // ---------- 새 채팅방 모달 ----------
 function openModal() {
   const picked = new Set();
-  let vis = 'public';
+  let vis = 'private';
   const prevFocus = document.activeElement;
   const name = h('input', { id: 'rn', class: 'inp', type: 'text', placeholder: '예: 점심 같이 먹는 모임', maxlength: 30 });
   const cnt = h('em');
-  const seg = h('div', { class: 'seg' });
+  const seg = h('div', { class: 'seg seg-wrap' });
   const chips = h('div', { class: 'chips' });
   const ok = h('button', { type: 'submit', class: 'ok' }, '채팅방 만들기');
   const err = h('div', { class: 'err', role: 'alert', style: 'margin:14px 0 0' });
   const close = () => { overlay.remove(); prevFocus && prevFocus.focus && prevFocus.focus(); };
   const drawSeg = () => seg.replaceChildren(
-    h('button', { type: 'button', class: vis === 'public' ? 'act' : '', 'aria-pressed': String(vis === 'public'), onclick: () => { vis = 'public'; drawSeg(); } }, '공개 · 초대 코드로 입장'),
-    h('button', { type: 'button', class: vis === 'private' ? 'act' : '', 'aria-pressed': String(vis === 'private'), onclick: () => { vis = 'private'; drawSeg(); } }, '비공개 · 초대만'));
+    h('button', { type: 'button', class: vis === 'private' ? 'act' : '', 'aria-pressed': String(vis === 'private'), onclick: () => { vis = 'private'; drawSeg(); } }, '일반 채팅방'),
+    h('button', { type: 'button', class: vis === 'public' ? 'act' : '', 'aria-pressed': String(vis === 'public'), onclick: () => { vis = 'public'; drawSeg(); } }, '👑 오픈채팅방'),
+    h('p', { class: 'seg-hint' }, vis === 'private'
+      ? '초대한 친구끼리 쓰는 방이에요. 방장이 없고, 나쁘게 행동하는 친구는 투표로 과반수가 찬성하면 내보내요.'
+      : '누구나 둘러보고 들어올 수 있어요. 내가 방장이 되어 침묵의 심판, 내보내기 같은 관리를 할 수 있어요.'));
   const friends = [...S.users.values()].filter((u) => u.id !== S.me.id).sort((a, b) => b.online - a.online || a.nickname.localeCompare(b.nickname, 'ko'));
   const drawChips = () => {
     cnt.textContent = `${picked.size}명 선택`;
@@ -809,6 +860,336 @@ function openModal() {
   name.focus();
 }
 
+// ---------- 입력창 상태 (침묵의 심판 / 차단) ----------
+function renderComposer() {
+  const c = activeConv();
+  if (!c || !el.input) return;
+  const left = muteLeft(c, S.me.id);
+  const blockedPeer = c.kind === 'dm' && S.blocked.has(peerOf(c).id);
+  const lock = left ? `⚖️ 침묵의 심판 중이에요 · ${minsLeft(left)}분 뒤에 말할 수 있어요`
+    : blockedPeer ? '차단한 친구예요. 친구 정보(ⓘ)에서 차단을 풀 수 있어요.' : '';
+  el.input.disabled = !!lock;
+  el.emoBtn.disabled = !!lock;
+  el.attachBtn.disabled = !!lock;
+  el.input.placeholder = lock || '메시지를 입력하세요';
+  el.composer.classList.toggle('locked', !!lock);
+  el.sendBtn.disabled = !!lock || !el.input.value.trim();
+  clearTimeout(S.muteTimer);
+  if (left) S.muteTimer = setTimeout(() => { renderComposer(); renderPeople(); }, Math.min(left + 300, 30000));
+  renderReplyBar();
+}
+
+// ---------- 답장 ----------
+const replyQuery = () => (S.reply && S.reply.convId === S.active ? '&replyTo=' + S.reply.id : '');
+function startReply(m) {
+  S.reply = { convId: m.convId, id: m.id };
+  renderReplyBar();
+  el.input.focus();
+}
+function clearReply() { S.reply = null; renderReplyBar(); }
+const quotePreview = (o) => (o.deleted ? '삭제된 메시지' : o.image ? '📷 사진' : o.file ? '📎 ' + o.file : o.text.replace(/\s+/g, ' '));
+function findMsg(convId, id) { return (S.msgs.get(convId) || []).find((x) => x.id === id); }
+function renderReplyBar() {
+  if (!el.replyBar) return;
+  const r = S.reply && S.reply.convId === S.active ? findMsg(S.reply.convId, S.reply.id) : null;
+  el.replyBar.hidden = !r;
+  if (!r) return fill(el.replyBar);
+  fill(el.replyBar, svg(IC.reply, 18, '#4F46E5', 2),
+    h('div', { class: 'rb-t' }, h('b', null, (r.userId === S.me.id ? '나' : user(r.userId).nickname) + '에게 답장'),
+      h('span', null, quotePreview({ ...r, image: !!r.image, file: r.file?.name }))),
+    h('button', { type: 'button', class: 'rb-x', 'aria-label': '답장 취소', onclick: clearReply }, svg(IC.close, 16, '#4A5062', 2.2)));
+}
+function quoteOf(m, list) {
+  const live = list.find((x) => x.id === m.replyTo);
+  const o = live ? { userId: live.userId, deleted: live.deleted, text: live.text, image: !!live.image, file: live.file?.name } : m.reply;
+  if (!o) return null;
+  const blocked = o.userId !== S.me.id && S.blocked.has(o.userId);
+  return h('button', { type: 'button', class: 'quote', onclick: () => jumpTo(m.replyTo) },
+    h('b', null, '↪ ' + (o.userId === S.me.id ? '나' : user(o.userId).nickname)),
+    h('span', null, blocked ? '차단한 사용자의 메시지' : quotePreview(o)));
+}
+function jumpTo(id) {
+  const t = el.msgs.querySelector(`[data-mid="${id}"]`);
+  if (!t) return toast('예전 메시지예요. 위로 올려서 "이전 메시지 더 보기"를 눌러 주세요.');
+  t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+}
+
+// ---------- 이모지 ----------
+function insertEmoji(e) {
+  const t = el.input;
+  if (t.disabled) return;
+  const a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? t.value.length;
+  t.value = t.value.slice(0, a) + e + t.value.slice(b);
+  t.focus();
+  t.setSelectionRange(a + e.length, a + e.length);
+  t.dispatchEvent(new Event('input'));
+}
+
+// ---------- 멤버 표시 ----------
+function memberTags(c, uid) {
+  if (c.kind !== 'room') return null;
+  const left = muteLeft(c, uid);
+  const v = (c.votes || {})[uid];
+  return [
+    isOpenRoom(c) && c.ownerId === uid && h('span', { class: 'tag tag-owner' }, '👑 방장'),
+    left > 0 && h('span', { class: 'tag tag-mute', title: '침묵의 심판 중' }, `🤐 ${minsLeft(left)}분`),
+    v && v.length > 0 && h('span', { class: 'tag tag-vote', title: '내보내기 투표 찬성 수' }, `🗳️ ${v.length}/${voteNeed(c)}`),
+    S.blocked.has(uid) && h('span', { class: 'tag tag-block' }, '차단')
+  ];
+}
+
+// ---------- 프로필 사진 ----------
+function profilePhotoButtons() {
+  const me = user(S.me.id);
+  const fileIn = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const f = fileIn.files[0]; fileIn.value = ''; if (f) uploadAvatar(f); } });
+  return h('div', { class: 'pf-btns' }, fileIn,
+    h('button', { class: 'btn-sm', onclick: () => fileIn.click() }, me.avatar ? '프로필 사진 바꾸기' : '프로필 사진 올리기'),
+    me.avatar && h('button', { class: 'btn-sm ghost', onclick: async () => {
+      try { const r = await api('/api/me/avatar/remove', {}); S.users.set(r.user.id, r.user); renderAll(); toast('기본 프로필로 바꿨어요.'); } catch (ex) { toast(ex.message); }
+    } }, '사진 지우기'));
+}
+// 가운데를 정사각형으로 잘라 256px로 줄여서 올려요
+async function uploadAvatar(file) {
+  if (!file.type.startsWith('image/')) return toast('사진 파일만 올릴 수 있어요.');
+  try {
+    const bmp = await createImageBitmap(file);
+    const side = Math.min(bmp.width, bmp.height);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 256;
+    cv.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.85));
+    const res = await fetch('/api/me/avatar', { method: 'POST', body: blob, headers: { 'Content-Type': 'application/octet-stream' }, credentials: 'same-origin' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '사진을 올리지 못했어요.');
+    S.users.set(data.user.id, data.user);
+    renderAll();
+    toast('프로필 사진을 바꿨어요!');
+  } catch (ex) { toast(ex.message || '사진을 올리지 못했어요.'); }
+}
+
+// ---------- 차단 ----------
+async function setBlock(uid, block) {
+  const u = user(uid);
+  if (block && !confirm(`${u.nickname}님을 차단할까요?\n차단하면 1:1 메시지를 주고받을 수 없고, 단체방에서 이 친구의 메시지가 가려져요. 상대에게는 알리지 않아요.`)) return;
+  try {
+    const r = await api('/api/blocks', { userId: uid, block });
+    S.blocked = new Set(r.blocked);
+    toast(block ? '차단했어요.' : '차단을 풀었어요.');
+    renderSide(); renderChatHeader(); renderMessages(false); renderPeople(); refreshSheet();
+  } catch (ex) { toast(ex.message); }
+}
+function blockedSection() {
+  const list = [...S.blocked].map(user);
+  if (!list.length) return null;
+  return h('div', { class: 'blocked-box' }, h('div', { class: 'sec', style: 'padding-left:0' }, `차단한 친구 · ${list.length}`),
+    list.map((u) => h('div', { class: 'bl-row' }, avatar('dm', u.id, u.nickname, 32), h('span', { class: 'nm' }, u.nickname, uidTag(u)),
+      h('button', { class: 'btn-sm ghost', onclick: () => setBlock(u.id, false) }, '해제'))));
+}
+
+// ---------- 시트(모달) 공통 ----------
+function closeSheet() {
+  if (!S.sheet) return;
+  const { overlay, prevFocus } = S.sheet;
+  S.sheet = null;
+  overlay.remove();
+  prevFocus && prevFocus.focus && prevFocus.focus();
+}
+// 입력 중(이름 바꾸기, 검색)에는 실시간 갱신으로 글자가 지워지지 않게 건너뛰어요
+function refreshSheet(force) {
+  if (!S.sheet) return;
+  const a = document.activeElement;
+  if (!force && a && a.tagName === 'INPUT' && S.sheet.overlay.contains(a)) return;
+  S.sheet.redraw();
+}
+function openSheet(title, draw, cls = '') {
+  const prevFocus = S.sheet ? S.sheet.prevFocus : document.activeElement;
+  if (S.sheet) { S.sheet.overlay.remove(); S.sheet = null; }
+  const body = h('div', { class: 'sheet-b' });
+  const head = h('h2');
+  const box = h('div', { class: 'modal sheet ' + cls, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div', { class: 'modal-h' }, head, h('button', { type: 'button', class: 'icon-b', 'aria-label': '닫기', onclick: closeSheet }, svg(IC.close, 18, '#3A3F52', 2.2))), body);
+  const overlay = h('div', { class: 'overlay', onmousedown: (e) => { if (e.target === overlay) closeSheet(); } }, box);
+  overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+  const redraw = () => {
+    const keep = body.scrollTop;
+    const r = draw();
+    if (r === null) return closeSheet();
+    head.textContent = typeof title === 'function' ? title() : title;
+    fill(body, r);
+    body.scrollTop = keep;
+  };
+  S.sheet = { overlay, prevFocus, redraw };
+  redraw();
+  if (!S.sheet) return;
+  el.app.append(overlay);
+  box.querySelector('.icon-b').focus();
+}
+
+// ---------- 친구 프로필 ----------
+function openProfile(uid) {
+  if (uid === S.me.id) { S.nav = 'settings'; renderAll(); return; }
+  openSheet('프로필', () => {
+    const u = S.users.get(uid);
+    if (!u) return null;
+    const blocked = S.blocked.has(uid);
+    return h('div', { class: 'profile' },
+      avatar('dm', u.id, u.nickname, 96, u.online),
+      h('b', { class: 'pf-name' }, u.nickname), h('span', { class: 'pf-id' }, '@' + u.username),
+      h('span', { class: 'pf-st' + (u.online ? ' on' : '') }, u.online ? '온라인' : u.lastSeen ? '마지막 접속 ' + ago(u.lastSeen) : '접속 기록 없음'),
+      h('div', { class: 'pf-act' },
+        !blocked && h('button', { class: 'btn-install', onclick: () => { closeSheet(); openDm(uid); } }, '1:1 대화하기'),
+        h('button', { class: blocked ? 'btn-install' : 'btn-line danger-line', onclick: () => setBlock(uid, !blocked) }, blocked ? '차단 풀기' : '차단하기')));
+  }, 'sheet-sm');
+}
+
+// ---------- 채팅방 정보 · 관리 ----------
+async function roomAction(path, body, okMsg) {
+  try { await api(path, body); if (okMsg) toast(okMsg); return true; } catch (ex) { toast(ex.message); return false; }
+}
+function openRoomInfo(convId) {
+  let renaming = false;
+  openSheet(() => (isOpenRoom(S.convs.get(convId) || {}) ? '오픈채팅방 정보' : '채팅방 정보'), () => {
+    const c = S.convs.get(convId);
+    if (!c) return null;
+    const owner = isOwner(c), open = isOpenRoom(c);
+    const canRename = !open || owner;
+    const nameRow = renaming
+      ? h('form', { class: 'rename', onsubmit: async (e) => {
+        e.preventDefault();
+        const v = e.target.querySelector('input').value.trim();
+        if (await roomAction(`/api/convs/${c.id}/rename`, { name: v }, '이름을 바꿨어요.')) { renaming = false; refreshSheet(); }
+      } }, h('input', { class: 'inp', value: c.name, maxlength: 30, 'aria-label': '새 채팅방 이름' }), h('button', { class: 'btn-sm' }, '저장'),
+      h('button', { type: 'button', class: 'btn-sm ghost', onclick: () => { renaming = false; refreshSheet(); } }, '취소'))
+      : h('div', { class: 'ri-name' }, avatar('room', c.id, c.name, 52), h('div', null, h('b', null, c.name),
+        h('span', null, open ? `오픈채팅 · 방장 ${user(c.ownerId).nickname}` : '일반 채팅방 · 방장 없음, 투표로 관리')),
+      canRename && h('button', { class: 'btn-sm ghost', onclick: () => { renaming = true; refreshSheet(); setTimeout(() => $('.rename input')?.focus(), 0); } }, '이름 바꾸기'));
+    const mem = c.members.map(user).sort((a, b) => (b.id === c.ownerId && open) - (a.id === c.ownerId && open) || a.nickname.localeCompare(b.nickname, 'ko'));
+    const need = voteNeed(c);
+    const row = (u) => {
+      const me = u.id === S.me.id;
+      const votes = (c.votes || {})[u.id] || [];
+      const iVoted = votes.includes(S.me.id);
+      return h('div', { class: 'mem-row' },
+        h('button', { class: 'av-btn', type: 'button', onclick: () => !me && openProfile(u.id), 'aria-label': u.nickname + ' 프로필' }, avatar('dm', u.id, u.nickname, 40, u.online)),
+        h('div', { class: 'mem-t' }, h('span', { class: 'nm' }, u.nickname, me && ' (나)', uidTag(u)), h('span', { class: 'mem-tags' }, memberTags(c, u.id))),
+        h('div', { class: 'mem-a' },
+          owner && !me && h('button', { class: 'btn-sm ghost', onclick: async () => {
+            if (confirm(`${u.nickname}님에게 방장을 넘길까요? 넘기면 나는 일반 멤버가 돼요.`)) await roomAction(`/api/convs/${c.id}/owner`, { userId: u.id }, '방장을 넘겼어요.');
+          } }, '방장 넘기기'),
+          owner && !me && h('button', { class: 'btn-sm danger', onclick: async () => {
+            if (confirm(`${u.nickname}님을 내보낼까요? 이 방에 다시 들어올 수 없어요.`)) await roomAction(`/api/convs/${c.id}/kick`, { userId: u.id }, '내보냈어요.');
+          } }, '내보내기'),
+          !open && !me && h('button', { class: 'btn-sm ' + (iVoted ? 'ghost' : 'danger'), title: `과반수(${need}명)가 찬성하면 내보내져요`, onclick: async () => {
+            if (iVoted) return roomAction(`/api/convs/${c.id}/vote-kick`, { userId: u.id, cancel: true }, '투표를 취소했어요.');
+            if (confirm(`${u.nickname}님 내보내기에 찬성할까요?\n${c.members.length - 1}명 중 ${need}명이 찬성하면 내보내져요. 투표는 24시간 동안 유효해요.`)) {
+              await roomAction(`/api/convs/${c.id}/vote-kick`, { userId: u.id });
+            }
+          } }, iVoted ? `찬성 취소 (${votes.length}/${need})` : votes.length ? `내보내기 찬성 (${votes.length}/${need})` : '내보내기 투표')));
+    };
+    return [
+      nameRow,
+      c.code && h('div', { class: 'codebox', style: 'margin:16px 0 0' }, '초대 코드 · 친구에게 알려 주면 들어올 수 있어요', h('b', null, c.code)),
+      owner && h('button', { class: 'btn-judge', onclick: () => openJudge(c.id) }, h('span', { class: 'jg-ic' }, '⚖️'),
+        h('span', null, h('b', null, '침묵의 심판'), h('i', null, '떠드는 친구를 골라 잠시 조용히 시켜요'))),
+      (!open || owner) && h('button', { class: 'btn-line', style: 'height:46px;margin-top:12px;font-size:15px', onclick: () => openInvite(c.id) }, '+ 친구 초대하기'),
+      h('div', { class: 'lab' }, `멤버 ${c.members.length}명`),
+      !open && h('p', { class: 'seg-hint', style: 'margin:0 0 8px' }, `나쁘게 행동하는 친구는 '내보내기 투표'로 ${c.members.length - 1}명 중 ${need}명(과반수)이 찬성하면 내보내져요.`),
+      h('div', { class: 'mem-list' }, mem.map(row)),
+      h('button', { class: 'btn-out', style: 'margin-top:20px', onclick: () => leaveRoom(c.id) }, '채팅방 나가기')
+    ];
+  });
+}
+async function leaveRoom(convId) {
+  const c = S.convs.get(convId);
+  if (!c) return;
+  const msg = isOwner(c) && c.members.length > 1 ? '방장이 나가면 가장 오래된 멤버가 새 방장이 돼요. 나갈까요?' : `'${c.name}' 채팅방에서 나갈까요?`;
+  if (!confirm(msg)) return;
+  S.leaving = convId;
+  if (await roomAction(`/api/convs/${convId}/leave`, {}, '채팅방에서 나왔어요.')) {
+    S.convs.delete(convId); S.msgs.delete(convId);
+    if (S.active === convId) S.active = null;
+    closeSheet(); renderAll();
+  }
+}
+
+// ---------- 침묵의 심판 ----------
+function openJudge(convId) {
+  const picked = new Set();
+  let minutes = 5;
+  openSheet('⚖️ 침묵의 심판', () => {
+    const c = S.convs.get(convId);
+    if (!c || !isOwner(c)) return null;
+    const others = c.members.filter((id) => id !== S.me.id).map(user).sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
+    const muted = others.filter((u) => muteLeft(c, u.id));
+    for (const id of [...picked]) if (!c.members.includes(id)) picked.delete(id);
+    return [
+      h('p', { class: 'jg-lead' }, '떠드는 친구를 골라 정해진 시간 동안 메시지를 못 보내게 해요. 심판이 내려지면 방 모두에게 알림이 가요.'),
+      h('div', { class: 'lab' }, '누구를 조용히 시킬까요? ', h('em', null, `${picked.size}명`)),
+      others.length ? h('div', { class: 'chips' }, others.map((u) => h('button', { type: 'button', class: 'chip' + (picked.has(u.id) ? ' act' : ''), 'aria-pressed': String(picked.has(u.id)),
+        onclick: () => { picked.has(u.id) ? picked.delete(u.id) : picked.add(u.id); refreshSheet(); } },
+      avatar('dm', u.id, u.nickname, 28, u.online), u.nickname, muteLeft(c, u.id) > 0 && h('span', { class: 'uid' }, `🤐 ${minsLeft(muteLeft(c, u.id))}분`))))
+        : h('div', { class: 'empty', style: 'padding:8px 0;text-align:left' }, '아직 다른 멤버가 없어요.'),
+      h('div', { class: 'lab' }, '얼마 동안?'),
+      h('div', { class: 'seg seg-wrap' }, [1, 5, 10, 30, 60].map((m) => h('button', { type: 'button', class: minutes === m ? 'act' : '', 'aria-pressed': String(minutes === m),
+        onclick: () => { minutes = m; refreshSheet(); } }, m === 60 ? '1시간' : m + '분'))),
+      h('button', { class: 'btn-judge-go', disabled: !picked.size, onclick: async () => {
+        if (await roomAction(`/api/convs/${convId}/judge`, { userIds: [...picked], minutes }, '⚖️ 심판이 내려졌어요!')) { picked.clear(); refreshSheet(); }
+      } }, picked.size ? `⚖️ ${picked.size}명에게 심판 내리기` : '친구를 골라 주세요'),
+      muted.length > 0 && h('div', { class: 'lab' }, `지금 조용한 친구 · ${muted.length}명`),
+      muted.map((u) => h('div', { class: 'mem-row' }, avatar('dm', u.id, u.nickname, 36), h('div', { class: 'mem-t' }, h('span', { class: 'nm' }, u.nickname),
+        h('span', { class: 'mem-tags' }, h('span', { class: 'tag tag-mute' }, `🤐 ${minsLeft(muteLeft(c, u.id))}분 남음`))),
+      h('button', { class: 'btn-sm ghost', onclick: () => roomAction(`/api/convs/${convId}/judge`, { userIds: [u.id], minutes: 0 }, '침묵을 풀어줬어요.') }, '풀어주기'))),
+      h('button', { class: 'btn-sm ghost', style: 'margin-top:18px', onclick: () => openRoomInfo(convId) }, '← 채팅방 정보로')
+    ];
+  }, 'sheet-judge');
+}
+
+// ---------- 친구 초대 ----------
+function openInvite(convId) {
+  const picked = new Set();
+  openSheet('친구 초대하기', () => {
+    const c = S.convs.get(convId);
+    if (!c) return null;
+    const cands = [...S.users.values()].filter((u) => u.id !== S.me.id && !c.members.includes(u.id))
+      .sort((a, b) => b.online - a.online || a.nickname.localeCompare(b.nickname, 'ko'));
+    return [
+      cands.length ? h('div', { class: 'chips' }, cands.map((u) => h('button', { type: 'button', class: 'chip' + (picked.has(u.id) ? ' act' : ''), 'aria-pressed': String(picked.has(u.id)),
+        onclick: () => { picked.has(u.id) ? picked.delete(u.id) : picked.add(u.id); refreshSheet(); } }, avatar('dm', u.id, u.nickname, 28, u.online), u.nickname, uidTag(u))))
+        : h('div', { class: 'empty', style: 'padding:8px 0;text-align:left' }, '초대할 수 있는 친구가 없어요.'),
+      h('div', { class: 'modal-f' }, h('button', { type: 'button', class: 'cancel', onclick: () => openRoomInfo(convId) }, '뒤로'),
+        h('button', { type: 'button', class: 'ok', disabled: !picked.size, onclick: async () => {
+          if (await roomAction(`/api/convs/${convId}/invite`, { userIds: [...picked] }, '초대했어요!')) openRoomInfo(convId);
+        } }, picked.size ? `${picked.size}명 초대하기` : '친구를 골라 주세요'))
+    ];
+  });
+}
+
+// ---------- 오픈채팅 둘러보기 ----------
+async function openBrowse() {
+  let rooms = null;
+  const load = async () => { try { rooms = (await api('/api/rooms/open')).rooms; } catch (ex) { toast(ex.message); rooms = []; } refreshSheet(true); };
+  // 한글 입력이 끊기지 않도록 검색창은 그대로 두고 목록만 다시 그려요
+  const inp = h('input', { class: 'inp', type: 'search', placeholder: '채팅방 이름으로 찾기', 'aria-label': '오픈채팅 검색' });
+  const box = h('div', { class: 'open-list' });
+  inp.addEventListener('input', () => drawList());
+  const drawList = () => {
+    if (!rooms) return fill(box, h('div', { class: 'empty' }, '불러오는 중…'));
+    const q = inp.value.trim().toLowerCase();
+    const list = rooms.filter((r) => r.name.toLowerCase().includes(q));
+    fill(box, !list.length && h('div', { class: 'empty' }, rooms.length ? '검색 결과가 없어요.' : '아직 오픈채팅방이 없어요. 새 채팅방에서 "오픈채팅방"을 만들어 보세요!'),
+        list.map((r) => h('div', { class: 'open-row' }, avatar('room', r.id, r.name, 44),
+          h('div', { class: 'mem-t' }, h('b', null, r.name), h('span', { class: 'uid', style: 'margin:0' }, `👑 ${r.owner || '방장 없음'} · 멤버 ${r.members}명 · ${listTime(r.last)}`)),
+          r.joined ? h('button', { class: 'btn-sm ghost', onclick: () => { closeSheet(); openConv(r.id); } }, '열기')
+            : r.banned ? h('span', { class: 'tag tag-block' }, '입장 불가')
+              : h('button', { class: 'btn-sm', onclick: async () => {
+                try { const x = await api('/api/rooms/join', { id: r.id }); await refreshState(); closeSheet(); openConv(x.id); toast('채팅방에 들어왔어요!'); } catch (ex) { toast(ex.message); }
+              } }, '들어가기'))));
+  };
+  openSheet('🔍 오픈채팅 둘러보기', () => { drawList(); return [inp, box]; });
+  load();
+}
+
 // ---------- 실시간 연결 ----------
 function connectWs() {
   clearTimeout(S.wsTimer);
@@ -833,11 +1214,23 @@ function connectWs() {
       if (u) { u.online = d.online; u.lastSeen = d.lastSeen; }
       renderSide(); renderChatHeader(); renderPeople();
     } else if (d.type === 'user') {
-      S.users.set(d.user.id, d.user); renderSide();
+      S.users.set(d.user.id, d.user);
+      renderRail(); renderSide(); renderChatHeader(); renderPeople(); renderMessages(false); refreshSheet();
     } else if (d.type === 'conv') {
       const old = S.convs.get(d.conv.id);
       S.convs.set(d.conv.id, old ? { ...d.conv, unread: old.unread } : d.conv);
-      renderSide(); renderPeople(); renderChatHeader();
+      renderSide(); renderPeople(); renderChatHeader(); refreshSheet();
+    } else if (d.type === 'conv_removed') {
+      const c = S.convs.get(d.convId);
+      S.convs.delete(d.convId); S.msgs.delete(d.convId);
+      if (c && S.leaving !== d.convId) toast(`'${c.name}' 채팅방에서 내보내졌어요.`);
+      if (S.active === d.convId) { S.active = null; closeSheet(); }
+      renderAll();
+    } else if (d.type === 'blocked') {
+      S.blocked = new Set(d.blocked);
+      renderSide(); renderChatHeader(); renderMessages(false); renderPeople(); refreshSheet();
+    } else if (d.type === 'error') {
+      toast(d.text);
     } else if (d.type === 'read') {
       const c = S.convs.get(d.convId);
       if (c) {
@@ -886,7 +1279,8 @@ function onUpdate(m) {
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.active) markRead(S.active); });
 // '몇 분 전' 표시가 낡지 않도록 1분마다 갱신
-setInterval(() => { if (S.me && el.app) { renderChatHeader(); renderPeople(); if (S.nav === 'friends') renderSide(); } }, 60000);
+setInterval(() => { if (S.me && el.app) { renderChatHeader(); renderPeople(); refreshSheet(); if (S.nav === 'friends') renderSide(); } }, 30000);
+document.addEventListener('click', () => { if (el.emoPop) el.emoPop.hidden = true; });
 
 // ---------- 푸시 알림 ----------
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

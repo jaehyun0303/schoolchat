@@ -90,13 +90,26 @@ CREATE TABLE IF NOT EXISTS push_subs (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS push_user ON push_subs(user_id);
+CREATE TABLE IF NOT EXISTS bans (conv_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (conv_id, user_id));
+CREATE TABLE IF NOT EXISTS blocks (user_id INTEGER NOT NULL, target_id INTEGER NOT NULL, PRIMARY KEY (user_id, target_id));
+CREATE TABLE IF NOT EXISTS votes (
+  conv_id INTEGER NOT NULL,
+  target_id INTEGER NOT NULL,
+  voter_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (conv_id, target_id, voter_id)
+);
 `;
 
 async function initDb() {
   await client.executeMultiple(SCHEMA);
   // 예전 버전에서 만든 DB를 위한 열 추가 (이미 있으면 무시)
-  for (const col of ['edited_at INTEGER', 'deleted INTEGER NOT NULL DEFAULT 0', 'image TEXT', 'file TEXT', 'file_name TEXT', 'file_size INTEGER']) {
-    try { await client.execute('ALTER TABLE messages ADD COLUMN ' + col); } catch { /* 이미 있음 */ }
+  const cols = [['messages', 'edited_at INTEGER'], ['messages', 'deleted INTEGER NOT NULL DEFAULT 0'], ['messages', 'image TEXT'],
+    ['messages', 'file TEXT'], ['messages', 'file_name TEXT'], ['messages', 'file_size INTEGER'],
+    ['messages', 'reply_to INTEGER'], ['messages', 'sys INTEGER NOT NULL DEFAULT 0'],
+    ['users', 'avatar TEXT'], ['members', 'muted_until INTEGER NOT NULL DEFAULT 0']];
+  for (const [t, col] of cols) {
+    try { await client.execute(`ALTER TABLE ${t} ADD COLUMN ${col}`); } catch { /* 이미 있음 */ }
   }
   await initPush();
 }
@@ -225,13 +238,27 @@ async function markRead(convId, uid) {
 }
 
 // ---------- 직렬화 ----------
-const pubUser = (u) => ({ id: u.id, username: u.username, nickname: u.nickname, online: isOnline(u.id), lastSeen: u.last_seen });
+const USER_COLS = 'id, username, nickname, last_seen, avatar';
+const pubUser = (u) => ({ id: u.id, username: u.username, nickname: u.nickname, online: isOnline(u.id), lastSeen: u.last_seen,
+  avatar: u.avatar ? '/api/avatars/' + u.avatar : null });
 const pubMsg = (m) => ({
   id: m.id, convId: m.conv_id, userId: m.user_id, at: m.created_at,
   text: m.deleted ? '' : m.text, deleted: !!m.deleted, editedAt: m.edited_at || null,
   image: !m.deleted && m.image ? '/api/images/' + m.image : null,
-  file: !m.deleted && m.file ? { url: '/api/files/' + m.file, name: m.file_name, size: m.file_size } : null
+  file: !m.deleted && m.file ? { url: '/api/files/' + m.file, name: m.file_name, size: m.file_size } : null,
+  replyTo: m.reply_to || null, sys: !!m.sys
 });
+// 답장 메시지에는 원래 메시지의 짧은 미리보기를 붙여서 보내요
+async function pubMsgs(rows) {
+  const ids = [...new Set(rows.map((r) => r.reply_to).filter(Boolean))];
+  const orig = ids.length ? await all(`SELECT id, user_id, text, deleted, image, file_name FROM messages WHERE id IN (${ids.map(() => '?').join(',')})`, ids) : [];
+  return rows.map((r) => {
+    const m = pubMsg(r);
+    const o = r.reply_to && orig.find((x) => x.id === r.reply_to);
+    if (o) m.reply = { id: o.id, userId: o.user_id, deleted: !!o.deleted, text: o.deleted ? '' : o.text.slice(0, 120), image: !o.deleted && !!o.image, file: o.deleted ? null : o.file_name };
+    return m;
+  });
+}
 
 // 내가 속한 대화 목록(멤버·마지막 메시지·안 읽은 수 포함)을 쿼리 4번으로 한 번에 만든다
 async function loadConvs(me, onlyId) {
@@ -244,19 +271,26 @@ async function loadConvs(me, onlyId) {
   const ids = convs.map((c) => c.id);
   const ph = ids.map(() => '?').join(',');
   const [mem, last, unr] = await Promise.all([
-    all(`SELECT conv_id, user_id, last_read FROM members WHERE conv_id IN (${ph})`, ids),
+    all(`SELECT conv_id, user_id, last_read, muted_until FROM members WHERE conv_id IN (${ph}) ORDER BY rowid`, ids),
     all(`SELECT * FROM messages WHERE id IN (SELECT MAX(id) FROM messages WHERE conv_id IN (${ph}) GROUP BY conv_id)`, ids),
     all(`SELECT x.conv_id, COUNT(*) AS n FROM messages x JOIN members mm ON mm.conv_id = x.conv_id AND mm.user_id = ?
          WHERE x.conv_id IN (${ph}) AND x.id > mm.last_read AND x.user_id != ? AND x.deleted = 0 GROUP BY x.conv_id`, [me, ...ids, me])
   ]);
+  const vts = await all(`SELECT conv_id, target_id, voter_id FROM votes WHERE conv_id IN (${ph}) AND created_at > ?`, [...ids, Date.now() - VOTE_TTL]);
+  const now = Date.now();
   return convs.map((c) => {
+    const mm = mem.filter((x) => x.conv_id === c.id);
+    const votes = {};
+    for (const v of vts) if (v.conv_id === c.id) (votes[v.target_id] = votes[v.target_id] || []).push(v.voter_id);
     const l = last.find((x) => x.conv_id === c.id);
     return {
       id: c.id, kind: c.kind, name: c.name, visibility: c.visibility,
       code: c.kind === 'room' && c.visibility === 'public' ? c.code : null,
       ownerId: c.owner_id, createdAt: c.created_at,
-      members: mem.filter((x) => x.conv_id === c.id).map((x) => x.user_id),
-      reads: Object.fromEntries(mem.filter((x) => x.conv_id === c.id).map((x) => [x.user_id, x.last_read])),
+      members: mm.map((x) => x.user_id),
+      reads: Object.fromEntries(mm.map((x) => [x.user_id, x.last_read])),
+      mutes: Object.fromEntries(mm.filter((x) => x.muted_until > now).map((x) => [x.user_id, x.muted_until])),
+      votes,
       last: l ? pubMsg(l) : null,
       unread: unr.find((x) => x.conv_id === c.id)?.n || 0
     };
@@ -277,13 +311,14 @@ async function newCode() {
   }
 }
 async function pushMessage(convId, messageRow, type = 'message') {
-  const msg = pubMsg(messageRow);
+  const [msg] = await pubMsgs([messageRow]);
   for (const mid of await memberIds(convId)) sendTo(mid, { type, message: msg });
   if (type === 'message') notifyPush(convId, msg).catch((e) => console.error('푸시 오류:', e.message));
 }
 
 async function notifyPush(convId, msg) {
-  const targets = (await memberIds(convId)).filter((id) => id !== msg.userId);
+  const blockers = new Set((await all('SELECT user_id FROM blocks WHERE target_id = ?', [msg.userId])).map((r) => r.user_id));
+  const targets = (await memberIds(convId)).filter((id) => id !== msg.userId && (msg.sys || !blockers.has(id)));
   if (!targets.length) return;
   const subs = await all(`SELECT * FROM push_subs WHERE user_id IN (${targets.map(() => '?').join(',')})`, targets);
   if (!subs.length) return;
@@ -292,7 +327,7 @@ async function notifyPush(convId, msg) {
   const preview = msg.image ? '사진을 보냈어요' : msg.file ? '파일을 보냈어요: ' + msg.file.name : msg.text.replace(/\s+/g, ' ').slice(0, 120);
   const payload = JSON.stringify({
     title: conv.kind === 'dm' ? sender : conv.name,
-    body: conv.kind === 'dm' ? preview : sender + ': ' + preview,
+    body: msg.sys ? msg.text : conv.kind === 'dm' ? preview : sender + ': ' + preview,
     convId
   });
   await Promise.all(subs.map(async (sub) => {
@@ -357,7 +392,7 @@ app.post('/api/signup', wrap(async (req, res) => {
     throw e;
   }
   await startSession(res, id, true);
-  broadcast({ type: 'user', user: pubUser(await get('SELECT id, username, nickname, last_seen FROM users WHERE id = ?', [id])) });
+  broadcast({ type: 'user', user: pubUser(await get(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [id])) });
   res.json({ ok: true });
 }));
 
@@ -389,11 +424,16 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
   if (!checkPw(String(req.body.password || ''), u.pw_hash)) return bad(res, '비밀번호가 맞지 않아요.', 401);
   const id = u.id;
   const dms = (await all(`SELECT c.id FROM convs c JOIN members m ON m.conv_id = c.id WHERE c.kind = 'dm' AND m.user_id = ?`, [id])).map((r) => r.id);
+  const rooms = (await all(`SELECT c.id FROM convs c JOIN members m ON m.conv_id = c.id WHERE c.kind = 'room' AND m.user_id = ?`, [id])).map((r) => r.id);
   const t = await client.transaction('write');
   try {
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT image FROM messages WHERE user_id = ? AND image IS NOT NULL)', args: [id] });
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT file FROM messages WHERE user_id = ? AND file IS NOT NULL)', args: [id] });
     await t.execute({ sql: 'DELETE FROM push_subs WHERE user_id = ?', args: [id] });
+    if (u.avatar) await t.execute({ sql: 'DELETE FROM images WHERE name = ?', args: [u.avatar] });
+    await t.execute({ sql: 'DELETE FROM blocks WHERE user_id = ? OR target_id = ?', args: [id, id] });
+    await t.execute({ sql: 'DELETE FROM votes WHERE voter_id = ? OR target_id = ?', args: [id, id] });
+    await t.execute({ sql: 'DELETE FROM bans WHERE user_id = ?', args: [id] });
     for (const c of dms) {
       await t.execute({ sql: 'DELETE FROM images WHERE conv_id = ?', args: [c] });
       await t.execute({ sql: 'DELETE FROM messages WHERE conv_id = ?', args: [c] });
@@ -408,6 +448,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
   } catch (e) { await t.rollback(); throw e; } finally { t.close(); }
   for (const [k, v] of sessCache) if (v.user.id === id) sessCache.delete(k);
   memCache.clear();
+  for (const r of rooms) await afterLeave(r).catch((e) => console.error(e));
   for (const ws of sockets.get(id) || []) ws.close();
   res.setHeader('Set-Cookie', 'sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
   broadcast({ type: 'user_removed', userId: id });
@@ -434,10 +475,11 @@ app.post('/api/push/unsubscribe', auth, wrap(async (req, res) => {
 app.get('/api/state', auth, wrap(async (req, res) => {
   const me = req.user.id;
   const [users, convs] = await Promise.all([
-    all('SELECT id, username, nickname, last_seen FROM users ORDER BY nickname'),
+    all(`SELECT ${USER_COLS} FROM users ORDER BY nickname`),
     loadConvs(me)
   ]);
-  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username }, users: users.map(pubUser), convs });
+  const blocked = (await all('SELECT target_id FROM blocks WHERE user_id = ?', [me])).map((r) => r.target_id);
+  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username }, users: users.map(pubUser), convs, blocked });
 }));
 
 app.get('/api/convs/:id/messages', auth, wrap(async (req, res) => {
@@ -446,7 +488,7 @@ app.get('/api/convs/:id/messages', auth, wrap(async (req, res) => {
   const before = Number(req.query.before) || 0;
   const rows = await all(`SELECT * FROM (SELECT * FROM messages WHERE conv_id = ? AND (? = 0 OR id < ?) ORDER BY id DESC LIMIT 50) ORDER BY id`,
     [id, before, before]);
-  res.json({ messages: rows.map(pubMsg) });
+  res.json({ messages: await pubMsgs(rows) });
 }));
 
 app.post('/api/rooms', auth, wrap(async (req, res) => {
@@ -476,9 +518,13 @@ app.post('/api/rooms', auth, wrap(async (req, res) => {
 
 app.post('/api/rooms/join', auth, wrap(async (req, res) => {
   const code = String(req.body.code || '').trim().toUpperCase();
-  const c = await get('SELECT * FROM convs WHERE code = ?', [code]);
-  if (!c || c.visibility !== 'public') return bad(res, '초대 코드를 찾을 수 없어요.', 404);
+  const c = req.body.id ? await get("SELECT * FROM convs WHERE id = ? AND kind = 'room'", [Number(req.body.id)])
+    : await get('SELECT * FROM convs WHERE code = ?', [code]);
+  if (!c || c.visibility !== 'public') return bad(res, req.body.id ? '들어갈 수 없는 채팅방이에요.' : '초대 코드를 찾을 수 없어요.', 404);
+  if (await get('SELECT 1 AS x FROM bans WHERE conv_id = ? AND user_id = ?', [c.id, req.user.id])) return bad(res, '이 채팅방에서 내보내져서 다시 들어갈 수 없어요.', 403);
+  if (await isMember(c.id, req.user.id)) return res.json({ id: c.id });
   await addMember(c.id, req.user.id);
+  await sysMessage(c.id, req.user.id, `👋 ${req.user.nickname} 님이 들어왔어요.`);
   await notifyConv(c.id, await memberIds(c.id));
   res.json({ id: c.id });
 }));
@@ -488,6 +534,7 @@ app.post('/api/dm', auth, wrap(async (req, res) => {
   if (!other || other === req.user.id || !(await get('SELECT 1 AS x FROM users WHERE id = ?', [other]))) {
     return bad(res, '대화할 친구를 찾을 수 없어요.', 404);
   }
+  if (await get('SELECT 1 AS x FROM blocks WHERE user_id = ? AND target_id = ?', [req.user.id, other])) return bad(res, '차단한 친구예요. 차단을 풀면 대화할 수 있어요.', 403);
   const key = [req.user.id, other].sort((a, b) => a - b).join('-');
   let c = await get('SELECT id FROM convs WHERE dm_key = ?', [key]);
   if (!c) {
@@ -517,14 +564,17 @@ const MIME = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'ima
 app.post('/api/convs/:id/images', auth, express.raw({ type: () => true, limit: MAX_IMG }), wrap(async (req, res) => {
   const convId = Number(req.params.id);
   if (!(await isMember(convId, req.user.id))) return bad(res, '참여 중인 채팅이 아니에요.', 403);
+  const why = await cannotSend(convId, req.user.id);
+  if (why) return bad(res, why, 403);
+  const replyTo = await validReply(convId, req.query.replyTo);
   const buf = req.body;
   if (!Buffer.isBuffer(buf) || !buf.length) return bad(res, '이미지를 선택해 주세요.');
   const ext = sniffImage(buf);
   if (!ext) return bad(res, 'JPG, PNG, GIF, WEBP 이미지만 보낼 수 있어요.');
   const name = crypto.randomBytes(16).toString('hex') + '.' + ext;
   await run('INSERT INTO images (name, conv_id, mime, data) VALUES (?,?,?,?)', [name, convId, MIME[ext], buf]);
-  const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, image) VALUES (?,?,?,?,?)',
-    [convId, req.user.id, '', Date.now(), name]);
+  const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, image, reply_to) VALUES (?,?,?,?,?,?)',
+    [convId, req.user.id, '', Date.now(), name, replyTo]);
   await markRead(convId, req.user.id);
   await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [r.id]));
   res.json({ ok: true });
@@ -557,6 +607,9 @@ const cleanName = (n) => String(n || '').replace(/[\u0000-\u001f\u007f\\/:*?"<>|
 app.post('/api/convs/:id/files', auth, express.raw({ type: () => true, limit: MAX_FILE }), wrap(async (req, res) => {
   const convId = Number(req.params.id);
   if (!(await isMember(convId, req.user.id))) return bad(res, '참여 중인 채팅이 아니에요.', 403);
+  const why = await cannotSend(convId, req.user.id);
+  if (why) return bad(res, why, 403);
+  const replyTo = await validReply(convId, req.query.replyTo);
   const name = cleanName(req.query.name);
   const ext = (name.split('.').pop() || '').toLowerCase();
   if (!name || !FILE_TYPES[ext] || name.split('.').length < 2) return bad(res, '보낼 수 없는 파일 형식이에요. (문서, 압축, 음성 파일만 가능)');
@@ -564,8 +617,8 @@ app.post('/api/convs/:id/files', auth, express.raw({ type: () => true, limit: MA
   if (!Buffer.isBuffer(buf) || !buf.length) return bad(res, '파일을 선택해 주세요.');
   const blob = crypto.randomBytes(16).toString('hex') + '.' + ext;
   await run('INSERT INTO images (name, conv_id, mime, data) VALUES (?,?,?,?)', [blob, convId, FILE_TYPES[ext], buf]);
-  const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, file, file_name, file_size) VALUES (?,?,?,?,?,?,?)',
-    [convId, req.user.id, '', Date.now(), blob, name, buf.length]);
+  const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, file, file_name, file_size, reply_to) VALUES (?,?,?,?,?,?,?,?)',
+    [convId, req.user.id, '', Date.now(), blob, name, buf.length, replyTo]);
   await markRead(convId, req.user.id);
   await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [r.id]));
   res.json({ ok: true });
@@ -587,8 +640,258 @@ app.get('/api/files/:name', auth, wrap(async (req, res) => {
   res.send(Buffer.from(row.data));
 }));
 
+// ---------- 채팅방 관리 (오픈채팅 방장 / 일반 채팅방 투표) ----------
+// visibility 'public' = 오픈채팅방 (방장이 관리), 'private' = 일반 채팅방 (방장 없이 투표로 내보내기)
+const VOTE_TTL = 24 * 3600000; // 내보내기 투표는 24시간 동안 유효
+const JUDGE_MINUTES = [1, 5, 10, 30, 60];
+const nickOf = async (id) => (await get('SELECT nickname FROM users WHERE id = ?', [id]))?.nickname || '알 수 없음';
+const nickList = async (ids) => (await Promise.all(ids.map(nickOf))).join(', ');
+
+async function sysMessage(convId, uid, text) {
+  const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, sys) VALUES (?,?,?,?,1)', [convId, uid, text, Date.now()]);
+  await markRead(convId, uid);
+  await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [r.id]));
+}
+// 보낼 수 없는 이유 (침묵의 심판 중이거나, 1:1 대화에서 차단 관계일 때)
+async function cannotSend(convId, uid) {
+  const mem = await get('SELECT muted_until FROM members WHERE conv_id = ? AND user_id = ?', [convId, uid]);
+  if (mem && mem.muted_until > Date.now()) {
+    const min = Math.ceil((mem.muted_until - Date.now()) / 60000);
+    return `⚖️ 침묵의 심판 중이에요. ${min}분 뒤에 다시 말할 수 있어요.`;
+  }
+  const conv = await get('SELECT kind FROM convs WHERE id = ?', [convId]);
+  if (conv && conv.kind === 'dm') {
+    const other = (await memberIds(convId)).find((x) => x !== uid);
+    if (other && await get('SELECT 1 AS x FROM blocks WHERE user_id = ? AND target_id = ?', [uid, other])) return '차단한 친구예요. 차단을 풀면 다시 보낼 수 있어요.';
+    if (other && await get('SELECT 1 AS x FROM blocks WHERE user_id = ? AND target_id = ?', [other, uid])) return '지금은 이 친구에게 메시지를 보낼 수 없어요.';
+  }
+  return null;
+}
+async function validReply(convId, v) {
+  const id = Number(v);
+  if (!id) return null;
+  return (await get('SELECT id FROM messages WHERE id = ? AND conv_id = ? AND sys = 0', [id, convId]))?.id || null;
+}
+async function roomOf(req, res, { ownerOnly = false, kind } = {}) {
+  const c = await get("SELECT * FROM convs WHERE id = ? AND kind = 'room'", [Number(req.params.id)]);
+  if (!c || !(await isMember(c.id, req.user.id))) { bad(res, '참여 중인 채팅방이 아니에요.', 403); return null; }
+  if (kind && c.visibility !== kind) { bad(res, kind === 'public' ? '오픈채팅방에서만 할 수 있어요.' : '일반 채팅방에서만 할 수 있어요.', 400); return null; }
+  if (ownerOnly && c.owner_id !== req.user.id) { bad(res, '방장만 할 수 있어요.', 403); return null; }
+  return c;
+}
+async function targetOf(req, res, c) {
+  const t = Number(req.body.userId);
+  if (!t || t === req.user.id || !(await isMember(c.id, t))) { bad(res, '대상 친구를 찾을 수 없어요.', 404); return null; }
+  return t;
+}
+async function deleteConv(convId) {
+  for (const t of ['images', 'messages', 'members', 'bans', 'votes']) await run(`DELETE FROM ${t} WHERE conv_id = ?`, [convId]);
+  await run('DELETE FROM convs WHERE id = ?', [convId]);
+  memCache.delete(convId);
+}
+async function removeMember(convId, uid, { ban = false } = {}) {
+  await run('DELETE FROM members WHERE conv_id = ? AND user_id = ?', [convId, uid]);
+  await run('DELETE FROM votes WHERE conv_id = ? AND (target_id = ? OR voter_id = ?)', [convId, uid, uid]);
+  if (ban) await run('INSERT OR IGNORE INTO bans (conv_id, user_id) VALUES (?,?)', [convId, uid]);
+  memCache.delete(convId);
+  sendTo(uid, { type: 'conv_removed', convId });
+}
+// 누가 나간 뒤: 아무도 없으면 방을 지우고, 오픈채팅 방장이 나갔으면 가장 오래된 멤버에게 넘겨요
+async function afterLeave(convId) {
+  memCache.delete(convId);
+  const c = await get('SELECT * FROM convs WHERE id = ?', [convId]);
+  if (!c) return false;
+  const ids = await memberIds(convId);
+  if (!ids.length) { await deleteConv(convId); return false; }
+  if (c.visibility === 'public' && !ids.includes(c.owner_id)) {
+    const next = (await get('SELECT user_id FROM members WHERE conv_id = ? ORDER BY rowid LIMIT 1', [convId])).user_id;
+    await run('UPDATE convs SET owner_id = ? WHERE id = ?', [next, convId]);
+    await run('UPDATE members SET muted_until = 0 WHERE conv_id = ? AND user_id = ?', [convId, next]);
+    await sysMessage(convId, next, `👑 ${await nickOf(next)} 님이 새 방장이 되었어요.`);
+  }
+  await checkVotes(convId);
+  return true;
+}
+// 일반 채팅방: 내보내기 투표가 과반수(대상 빼고 남은 사람의 절반 초과)를 넘으면 내보내요
+async function checkVotes(convId) {
+  const ids = await memberIds(convId);
+  const rows = await all('SELECT target_id, voter_id FROM votes WHERE conv_id = ? AND created_at > ?', [convId, Date.now() - VOTE_TTL]);
+  const by = new Map();
+  for (const r of rows) if (ids.includes(r.voter_id)) by.set(r.target_id, (by.get(r.target_id) || 0) + 1);
+  for (const [target, n] of by) {
+    if (!ids.includes(target)) continue;
+    const voters = ids.length - 1;
+    if (n > voters / 2) {
+      await removeMember(convId, target, { ban: true });
+      await sysMessage(convId, ids.find((x) => x !== target), `🗳️ 투표 결과 ${await nickOf(target)} 님이 내보내졌어요. (찬성 ${n}/${voters})`);
+      return checkVotes(convId);
+    }
+  }
+}
+const finish = async (c, res) => { await notifyConv(c.id, await memberIds(c.id)); res.json({ ok: true }); };
+
+// 나가기 (모든 채팅방)
+app.post('/api/convs/:id/leave', auth, wrap(async (req, res) => {
+  const c = await roomOf(req, res);
+  if (!c) return;
+  await removeMember(c.id, req.user.id);
+  if (await afterLeave(c.id)) {
+    await sysMessage(c.id, (await memberIds(c.id))[0], `👋 ${req.user.nickname} 님이 나갔어요.`);
+    await notifyConv(c.id, await memberIds(c.id));
+  }
+  res.json({ ok: true });
+}));
+
+// 친구 초대 (일반 채팅방은 누구나, 오픈채팅방은 방장만 / 코드로도 입장 가능)
+app.post('/api/convs/:id/invite', auth, wrap(async (req, res) => {
+  const c = await roomOf(req, res);
+  if (!c) return;
+  if (c.visibility === 'public' && c.owner_id !== req.user.id) return bad(res, '오픈채팅방은 방장만 초대할 수 있어요. 초대 코드를 알려 주세요.', 403);
+  const ids = [...new Set((Array.isArray(req.body.userIds) ? req.body.userIds : []).map(Number))].filter(Boolean).slice(0, 50);
+  const added = [];
+  for (const u of ids) {
+    if (await isMember(c.id, u) || !(await get('SELECT 1 AS x FROM users WHERE id = ?', [u]))) continue;
+    if (await get('SELECT 1 AS x FROM bans WHERE conv_id = ? AND user_id = ?', [c.id, u])) continue;
+    await addMember(c.id, u); added.push(u);
+  }
+  if (!added.length) return bad(res, '초대할 수 있는 친구가 없어요. (이미 있거나 내보내진 친구)');
+  await sysMessage(c.id, req.user.id, `🙌 ${req.user.nickname} 님이 ${await nickList(added)} 님을 초대했어요.`);
+  await finish(c, res);
+}));
+
+// ----- 오픈채팅 방장 기능 -----
+// 침묵의 심판: 고른 친구들을 정해진 시간 동안 말 못 하게 해요 (minutes = 0 이면 풀어주기)
+app.post('/api/convs/:id/judge', auth, wrap(async (req, res) => {
+  const c = await roomOf(req, res, { ownerOnly: true, kind: 'public' });
+  if (!c) return;
+  const minutes = Number(req.body.minutes);
+  if (minutes !== 0 && !JUDGE_MINUTES.includes(minutes)) return bad(res, '시간을 골라 주세요.');
+  const mem = await memberIds(c.id);
+  const targets = [...new Set((Array.isArray(req.body.userIds) ? req.body.userIds : []).map(Number))]
+    .filter((u) => u !== req.user.id && mem.includes(u)).slice(0, 50);
+  if (!targets.length) return bad(res, '조용히 시킬 친구를 골라 주세요.');
+  const until = minutes ? Date.now() + minutes * 60000 : 0;
+  await run(`UPDATE members SET muted_until = ? WHERE conv_id = ? AND user_id IN (${targets.map(() => '?').join(',')})`, [until, c.id, ...targets]);
+  const names = await nickList(targets);
+  await sysMessage(c.id, req.user.id, minutes
+    ? `⚖️ 침묵의 심판! ${names} 님은 ${minutes === 60 ? '1시간' : minutes + '분'} 동안 말할 수 없어요.`
+    : `🔔 ${names} 님의 침묵이 풀렸어요.`);
+  await finish(c, res);
+}));
+app.post('/api/convs/:id/kick', auth, wrap(async (req, res) => {
+  const c = await roomOf(req, res, { ownerOnly: true, kind: 'public' });
+  if (!c) return;
+  const t = await targetOf(req, res, c);
+  if (!t) return;
+  await removeMember(c.id, t, { ban: true });
+  await sysMessage(c.id, req.user.id, `🚪 방장이 ${await nickOf(t)} 님을 내보냈어요.`);
+  await finish(c, res);
+}));
+app.post('/api/convs/:id/owner', auth, wrap(async (req, res) => {
+  const c = await roomOf(req, res, { ownerOnly: true, kind: 'public' });
+  if (!c) return;
+  const t = await targetOf(req, res, c);
+  if (!t) return;
+  await run('UPDATE convs SET owner_id = ? WHERE id = ?', [t, c.id]);
+  await run('UPDATE members SET muted_until = 0 WHERE conv_id = ? AND user_id = ?', [c.id, t]);
+  await sysMessage(c.id, req.user.id, `👑 ${await nickOf(t)} 님이 새 방장이 되었어요.`);
+  await finish(c, res);
+}));
+app.post('/api/convs/:id/rename', auth, wrap(async (req, res) => {
+  const c = await roomOf(req, res);
+  if (!c) return;
+  if (c.visibility === 'public' && c.owner_id !== req.user.id) return bad(res, '방장만 이름을 바꿀 수 있어요.', 403);
+  const name = String(req.body.name || '').trim();
+  if (!name || [...name].length > 30) return bad(res, '채팅방 이름은 1~30자로 입력해 주세요.');
+  if (name === c.name) return res.json({ ok: true });
+  await run('UPDATE convs SET name = ? WHERE id = ?', [name, c.id]);
+  await sysMessage(c.id, req.user.id, `✏️ ${req.user.nickname} 님이 채팅방 이름을 '${name}'(으)로 바꿨어요.`);
+  await finish(c, res);
+}));
+
+// ----- 일반 채팅방: 내보내기 투표 -----
+app.post('/api/convs/:id/vote-kick', auth, wrap(async (req, res) => {
+  const c = await roomOf(req, res, { kind: 'private' });
+  if (!c) return;
+  const t = await targetOf(req, res, c);
+  if (!t) return;
+  if (req.body.cancel) {
+    await run('DELETE FROM votes WHERE conv_id = ? AND target_id = ? AND voter_id = ?', [c.id, t, req.user.id]);
+    return finish(c, res);
+  }
+  await run('DELETE FROM votes WHERE conv_id = ? AND created_at <= ?', [c.id, Date.now() - VOTE_TTL]);
+  const had = (await get('SELECT COUNT(*) AS n FROM votes WHERE conv_id = ? AND target_id = ?', [c.id, t])).n;
+  const r = await run('INSERT OR IGNORE INTO votes (conv_id, target_id, voter_id, created_at) VALUES (?,?,?,?)', [c.id, t, req.user.id, Date.now()]);
+  if (r.changes) {
+    const n = had + 1, voters = (await memberIds(c.id)).length - 1;
+    const need = Math.floor(voters / 2) + 1;
+    if (n < need) await sysMessage(c.id, req.user.id, had
+      ? `🗳️ ${await nickOf(t)} 님 내보내기 투표: 찬성 ${n}명 (${need}명이 찬성하면 내보내져요)`
+      : `🗳️ ${await nickOf(t)} 님을 내보낼지 투표가 시작됐어요. 찬성 ${n}명 / ${need}명 필요 · 참여자 목록에서 투표할 수 있어요.`);
+    await checkVotes(c.id);
+  }
+  await finish(c, res);
+}));
+
+// 오픈채팅 둘러보기
+app.get('/api/rooms/open', auth, wrap(async (req, res) => {
+  const rows = await all(`SELECT c.id, c.name, c.created_at, u.nickname AS owner,
+      (SELECT COUNT(*) FROM members m WHERE m.conv_id = c.id) AS n,
+      (SELECT MAX(created_at) FROM messages x WHERE x.conv_id = c.id) AS last,
+      EXISTS(SELECT 1 FROM members m WHERE m.conv_id = c.id AND m.user_id = ?) AS joined,
+      EXISTS(SELECT 1 FROM bans b WHERE b.conv_id = c.id AND b.user_id = ?) AS banned
+    FROM convs c LEFT JOIN users u ON u.id = c.owner_id
+    WHERE c.kind = 'room' AND c.visibility = 'public' ORDER BY COALESCE(last, c.created_at) DESC LIMIT 100`, [req.user.id, req.user.id]);
+  res.json({ rooms: rows.map((r) => ({ id: r.id, name: r.name, owner: r.owner || '', members: r.n, last: r.last || r.created_at, joined: !!r.joined, banned: !!r.banned })) });
+}));
+
+// ----- 차단 -----
+app.post('/api/blocks', auth, wrap(async (req, res) => {
+  const t = Number(req.body.userId);
+  if (!t || t === req.user.id || !(await get('SELECT 1 AS x FROM users WHERE id = ?', [t]))) return bad(res, '친구를 찾을 수 없어요.', 404);
+  if (req.body.block === false) await run('DELETE FROM blocks WHERE user_id = ? AND target_id = ?', [req.user.id, t]);
+  else await run('INSERT OR IGNORE INTO blocks (user_id, target_id) VALUES (?,?)', [req.user.id, t]);
+  const blocked = (await all('SELECT target_id FROM blocks WHERE user_id = ?', [req.user.id])).map((r) => r.target_id);
+  sendTo(req.user.id, { type: 'blocked', blocked });
+  res.json({ blocked });
+}));
+
+// ----- 프로필 사진 -----
+app.post('/api/me/avatar', auth, express.raw({ type: () => true, limit: 512 * 1024 }), wrap(async (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || !buf.length) return bad(res, '사진을 선택해 주세요.');
+  const ext = sniffImage(buf);
+  if (!ext) return bad(res, 'JPG, PNG, GIF, WEBP 사진만 올릴 수 있어요.');
+  const name = crypto.randomBytes(16).toString('hex') + '.' + ext;
+  const old = (await get('SELECT avatar FROM users WHERE id = ?', [req.user.id]))?.avatar;
+  await run('INSERT INTO images (name, conv_id, mime, data) VALUES (?,0,?,?)', [name, MIME[ext], buf]);
+  await run('UPDATE users SET avatar = ? WHERE id = ?', [name, req.user.id]);
+  if (old) await run('DELETE FROM images WHERE name = ?', [old]);
+  const u = pubUser(await get(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [req.user.id]));
+  broadcast({ type: 'user', user: u });
+  res.json({ user: u });
+}));
+app.post('/api/me/avatar/remove', auth, wrap(async (req, res) => {
+  const old = (await get('SELECT avatar FROM users WHERE id = ?', [req.user.id]))?.avatar;
+  await run('UPDATE users SET avatar = NULL WHERE id = ?', [req.user.id]);
+  if (old) await run('DELETE FROM images WHERE name = ?', [old]);
+  const u = pubUser(await get(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [req.user.id]));
+  broadcast({ type: 'user', user: u });
+  res.json({ user: u });
+}));
+app.get('/api/avatars/:name', auth, wrap(async (req, res) => {
+  const name = req.params.name;
+  if (!/^[a-f0-9]{32}\.(jpg|png|gif|webp)$/.test(name)) return bad(res, '없는 사진이에요.', 404);
+  const row = await get('SELECT i.mime, i.data FROM images i JOIN users u ON u.avatar = i.name WHERE i.name = ?', [name]);
+  if (!row) return bad(res, '없는 사진이에요.', 404);
+  res.setHeader('Content-Type', row.mime);
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  res.send(Buffer.from(row.data));
+}));
+
 app.use((err, req, res, next) => {
-  if (err && err.type === 'entity.too.large') return bad(res, req.path.endsWith('/files') ? '파일은 3MB 이하만 보낼 수 있어요.' : '이미지는 2MB 이하만 보낼 수 있어요.', 413);
+  if (err && err.type === 'entity.too.large') return bad(res, req.path.endsWith('/files') ? '파일은 3MB 이하만 보낼 수 있어요.'
+    : req.path.endsWith('/avatar') ? '프로필 사진은 512KB 이하만 올릴 수 있어요.' : '이미지는 2MB 이하만 보낼 수 있어요.', 413);
   if (err) return bad(res, '요청을 처리하지 못했어요.');
   next();
 });
@@ -614,12 +917,15 @@ async function handleWs(uid, m) {
   if (m.type === 'send') {
     const text = String(m.text || '').replace(/\r\n/g, '\n').trim();
     if (!text || [...text].length > MAX_MSG) return;
-    const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at) VALUES (?,?,?,?)', [convId, uid, text, Date.now()]);
+    const why = await cannotSend(convId, uid);
+    if (why) return sendTo(uid, { type: 'error', convId, text: why });
+    const replyTo = await validReply(convId, m.replyTo);
+    const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, reply_to) VALUES (?,?,?,?,?)', [convId, uid, text, Date.now(), replyTo]);
     await markRead(convId, uid);
     await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [r.id]));
   } else if (m.type === 'edit' || m.type === 'delete') {
     const row = await get('SELECT * FROM messages WHERE id = ?', [Number(m.id)]);
-    if (!row || row.conv_id !== convId || row.user_id !== uid || row.deleted) return;
+    if (!row || row.conv_id !== convId || row.user_id !== uid || row.deleted || row.sys) return;
     if (m.type === 'edit') {
       const text = String(m.text || '').replace(/\r\n/g, '\n').trim();
       if (row.image || row.file || !text || [...text].length > MAX_MSG) return;
