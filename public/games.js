@@ -6,10 +6,11 @@ const GT = {
   omok: { name: '오목', icon: '⚫', desc: '먼저 다섯 개를 한 줄로 놓으면 승리', who: '2명' },
   chess: { name: '체스', icon: '♟️', desc: '정식 규칙(캐슬링·앙파상·프로모션)', who: '2명' },
   word: { name: '끝말잇기', icon: '🔤', desc: '두음법칙 OK, 시간 안에 못 이으면 탈락', who: '2~8명' },
-  survivor: { name: '도트 서바이버', icon: '👾', desc: '몰려오는 몬스터를 5분 동안 버텨라!', who: '1~8명' }
+  survivor: { name: '도트 서바이버', icon: '👾', desc: '몰려오는 몬스터를 5분 동안 버텨라!', who: '1~8명' },
+  spy: { name: '밤의 학교', icon: '🕵️', desc: '크루원 사이에 숨은 임포스터를 찾아라!', who: '4~10명' }
 };
-const GMIN = { omok: 2, chess: 2, word: 2, survivor: 1 };
-const GMAX = { omok: 2, chess: 2, word: 8, survivor: 8 };
+const GMIN = { omok: 2, chess: 2, word: 2, survivor: 1, spy: 4 };
+const GMAX = { omok: 2, chess: 2, word: 8, survivor: 8, spy: 10 };
 const G = { list: new Map(), stage: null };
 
 const gamesOf = (convId) => [...G.list.values()].filter((g) => g.convId === convId).sort((a, b) => a.id - b.id);
@@ -26,6 +27,7 @@ function onGameEvent(d) {
     for (const [k, g] of G.list) if (g.convId === d.convId) G.list.delete(k);
     for (const g of d.games) G.list.set(g.id, g);
   } else if (d.type === 'game_tick') return Surv.onTick(d);
+  else if (d.type.startsWith('game_spy')) return Spy.on(d);
   else if (d.type === 'game_error') return toast(d.text);
   else if (d.type === 'game_open') return openStage(d.id);
   renderGameBar();
@@ -76,7 +78,7 @@ function openStage(id) {
   const body = h('div', { class: 'stage-b' });
   const head = h('div', { class: 'stage-h' });
   const root = h('div', { class: 'stage stage-' + g.type, role: 'dialog', 'aria-label': GT[g.type].name }, head, body);
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && g.type !== 'survivor') closeStage(); });
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && g.type !== 'survivor' && g.type !== 'spy') closeStage(); });
   G.stage = { id, root, body, head, mode: '' };
   el.app.append(root);
   renderStage();
@@ -88,7 +90,12 @@ function closeStage(silent) {
     if (!confirm('나가면 쓰러진 것으로 처리돼요. 나갈까요?')) return;
     gsend(g, { action: 'resign' });
   }
+  if (!silent && g && g.type === 'spy' && g.status === 'playing' && g.players.includes(S.me.id) && Spy.alive()) {
+    if (!confirm('지금 나가면 이번 판에서 빠져요. 나갈까요?')) return;
+    gsend(g, { action: 'resign' });
+  }
   Surv.stop();
+  Spy.stop();
   G.stage.root.remove();
   G.stage = null;
 }
@@ -100,7 +107,7 @@ function renderStage() {
   fill(st.head,
     h('button', { class: 'icon-b', 'aria-label': '채팅으로 돌아가기', onclick: () => closeStage() }, svg(IC.back, 20, '#3A3F52', 2)),
     h('div', { class: 'mid' }, h('h2', null, `${t.icon} ${t.name}`), h('div', { class: 'sub' }, statusLabel(g) + ' · ' + g.players.map(nick).join(', '))),
-    g.status === 'playing' && g.players.includes(S.me.id) && g.type !== 'survivor' &&
+    g.status === 'playing' && g.players.includes(S.me.id) && g.type !== 'survivor' && g.type !== 'spy' &&
       h('button', { class: 'btn-sm danger', onclick: () => { if (confirm(g.type === 'word' ? '기권하면 탈락해요. 기권할까요?' : '기권하면 상대가 이겨요. 기권할까요?')) gsend(g, { action: 'resign' }); } }, '기권'));
   const mode = g.type + ':' + g.status;
   const first = st.mode !== mode;
@@ -110,6 +117,7 @@ function renderStage() {
   else if (g.type === 'chess') chessView(g, st.body);
   else if (g.type === 'word') wordView(g, st.body, first);
   else if (g.type === 'survivor') Surv.view(g, st.body, first);
+  else if (g.type === 'spy') return Spy.view(g, st.body, first);
   if (g.status === 'done') resultBanner(g, st.body);
 }
 function resultBanner(g, body) {
@@ -132,6 +140,7 @@ function lobbyView(g, body) {
     omok: '흑이 먼저 둬요. 가로·세로·대각선으로 5개를 먼저 이으면 승리! 두 명이 모이면 바로 시작해요.',
     chess: '정식 규칙 체스예요. 말을 누르면 갈 수 있는 칸이 보여요. 두 명이 모이면 바로 시작하고, 흑백은 랜덤이에요.',
     word: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 두음법칙(리→이, 력→역)을 쓸 수 있고, 한 번 나온 단어는 안 돼요. 제한 시간(15초부터 점점 짧아져요) 안에 못 이으면 탈락, 마지막까지 남으면 우승! (사전 검사는 없으니 양심껏!)',
+    spy: '밤의 학교에 크루원과 임포스터(4~6명이면 1명, 7명 이상이면 2명)가 섞여 있어요. 크루원은 학교 곳곳의 임무를 끝내거나, 회의에서 임포스터를 찾아 쫓아내면 이겨요. 임포스터는 몰래 크루원을 처치하고 환기구로 숨고, 정전·보일러 과열로 방해해요. 쓰러진 친구를 발견하면 신고, 급식실 비상벨로 회의를 열 수 있어요. 살아 있는 동안엔 회의 때만 대화할 수 있어요!',
     survivor: '방향키/WASD 또는 화면을 끌어서 움직여요. 연필은 자동으로 날아가요. 경험치를 모아 레벨업하면 능력을 골라요. 같이 들어온 친구들도 화면에 보여요. 오래 버틴 순서로 순위가 정해져요!'
   }[g.type];
   fill(body, h('div', { class: 'lobby' },

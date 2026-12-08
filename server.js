@@ -1024,6 +1024,7 @@ const games = createGames({
 });
 
 async function handleWs(uid, m) {
+  if (m.type === 'game' && m.action === 'mv') return games.fast(uid, m);
   const convId = Number(m.convId);
   if (!convId || !(await isMember(convId, uid))) return;
   if (m.type === 'send') {
