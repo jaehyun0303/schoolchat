@@ -831,8 +831,8 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .kt-seg button i,.kt-trk i{font-style:normal;font-size:12px;color:#6B7086}
 .kt-seg button.on,.kt-trk.on{border-color:#5B5BD6;background:#F0F0FF}
 .kt-seg button:disabled,.kt-trk:disabled{cursor:default;opacity:1}
-.kt-tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kt-trk{background:linear-gradient(180deg,var(--sky) 0 45%,var(--gr) 45%);padding:8px;min-height:96px;justify-content:flex-end}
+.kt-tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:300px;overflow:auto;padding:2px}
+.kt-trk{background:linear-gradient(180deg,var(--sky) 0 45%,var(--gr) 45%);padding:8px;min-height:88px;justify-content:flex-end}
 .kt-trk span{font-size:22px}
 .kt-trk b{background:rgba(255,255,255,.9);border-radius:6px;padding:1px 5px;font-size:12.5px;align-self:flex-start}
 .kt-trk i{background:rgba(255,255,255,.85);border-radius:6px;padding:0 5px;align-self:flex-start}

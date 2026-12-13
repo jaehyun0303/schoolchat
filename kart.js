@@ -24,7 +24,7 @@ module.exports = function createKart(d, hooks) {
 
   function start(g) {
     const opt = g.opt || {};
-    const trackK = Math.max(0, Math.min(K.TRACKS.length - 1, Number(opt.track) || 0));
+    const trackK = Number(opt.track) === -1 ? Math.floor(Math.random() * K.TRACKS.length) : Math.max(0, Math.min(K.TRACKS.length - 1, Number(opt.track) || 0));
     const Tr = K.track(trackK), now = Date.now();
     const order = g.players.slice().sort(() => Math.random() - 0.5);
     const P = {};

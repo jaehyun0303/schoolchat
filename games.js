@@ -188,7 +188,7 @@ module.exports = function createGames(d) {
       if (mine.length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
       if (m.kind === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기를 열 수 없어요.');
       const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
-      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(0, Math.min(KartMap.TRACKS.length - 1, Number(m.track) || 0)) };
+      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)) };
       games.set(g.id, g);
       await broadcast(g);
       d.sendTo(uid, { type: 'game_open', id: g.id });
@@ -212,7 +212,7 @@ module.exports = function createGames(d) {
     if (a === 'opt') {
       if (g.type !== 'kart' || g.hostId !== uid || g.status !== 'lobby') return;
       if (m.mode === 'item' || m.mode === 'speed') g.opt.mode = m.mode;
-      if (m.track != null) g.opt.track = Math.max(0, Math.min(KartMap.TRACKS.length - 1, Number(m.track) || 0));
+      if (m.track != null) g.opt.track = Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0));
       return broadcast(g);
     }
     if (a === 'start') {

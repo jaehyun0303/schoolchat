@@ -4,6 +4,23 @@
 (function (root) {
   const STEP = 2; // 중심선 점 사이 거리(m)
 
+  // 직각 모서리를 반지름 r의 둥근 모서리로 (도시 트랙)
+  function rounded(c, r) {
+    const out = [], n = c.length;
+    for (let i = 0; i < n; i++) {
+      const p = c[(i - 1 + n) % n], q = c[i], nx = c[(i + 1) % n];
+      const a = [p[0] - q[0], p[1] - q[1]], b = [nx[0] - q[0], nx[1] - q[1]];
+      const la = Math.hypot(...a), lb = Math.hypot(...b);
+      const s = [q[0] + (a[0] / la) * r, q[1] + (a[1] / la) * r], e = [q[0] + (b[0] / lb) * r, q[1] + (b[1] / lb) * r];
+      for (let k = 0; k <= 4; k++) { const t = k / 4, u = 1 - t; out.push([u * u * s[0] + 2 * u * t * q[0] + t * t * e[0], u * u * s[1] + 2 * u * t * q[1] + t * t * e[1], 0]); }
+      // 다음 모서리까지 곧은 길도 비슷한 간격으로 점을 찍어야 곡선이 튀지 않아요
+      const n2 = c[(i + 2) % n], b2 = [nx[0] - n2[0], nx[1] - n2[1]], l2 = Math.hypot(...b2);
+      const s2 = [nx[0] - (b[0] / lb) * r, nx[1] - (b[1] / lb) * r], seg = Math.hypot(s2[0] - e[0], s2[1] - e[1]), m = Math.floor(seg / 14);
+      for (let k = 1; k < m; k++) out.push([e[0] + ((s2[0] - e[0]) * k) / m, e[1] + ((s2[1] - e[1]) * k) / m, 0]);
+      void l2;
+    }
+    return out;
+  }
   // 트랙: 닫힌 곡선의 조절점 [x, z, 높이]
   const TRACKS = [
     {
@@ -21,6 +38,31 @@
       theme: { sky: '#FFC9DE', fog: '#FFE3EE', ground: '#FFFFFF', ground2: '#F4F1FF', road: '#6B6F86', wall: '#FFFFFF', wall2: '#8B5CF6', night: false, deco: 'cloud' },
       // 8자 모양: 가운데에서 위(고가)와 아래로 엇갈려 지나가요
       scale: 1, pts: Array.from({ length: 24 }, (_, i) => { const t = (i / 24) * Math.PI * 2; return [230 * Math.sin(t), 300 * Math.sin(t) * Math.cos(t), 7 + 7 * Math.cos(t)]; })
+    },
+    {
+      id: 'beach', name: '해변 드라이브', icon: '🏖️', laps: 3, w: 18, bank: true,
+      theme: { sky: '#7FD6FF', fog: '#CFF0FF', ground: '#F3DFA2', ground2: '#EAD08C', road: '#6A6E7C', wall: '#FFFFFF', wall2: '#FF8A5B', night: false, deco: 'palm' },
+      pts: [[0, 0, 0], [0, 90, 1], [-20, 140, 2], [10, 182, 3], [60, 186, 2], [92, 150, 1], [132, 160, 0], [172, 192, 1], [212, 170, 2], [216, 120, 2], [186, 80, 1], [202, 30, 0], [190, -30, 1], [140, -62, 2], [80, -50, 1], [40, -72, 0], [6, -50, 0]]
+    },
+    {
+      id: 'snow', name: '눈꽃 마을 고개', icon: '❄️', laps: 3, w: 16, bank: true,
+      theme: { sky: '#CFE3F5', fog: '#E8F1FA', ground: '#F4F8FC', ground2: '#E6EEF6', road: '#5C6577', wall: '#5AC8FA', wall2: '#FFFFFF', night: false, deco: 'pine' },
+      pts: [[0, 0, 0], [0, 80, 3], [30, 112, 6], [72, 100, 9], [84, 60, 11], [124, 44, 13], [162, 70, 15], [166, 120, 16], [132, 152, 14], [150, 192, 12], [202, 192, 10], [232, 150, 8], [226, 90, 6], [232, 30, 4], [200, -20, 2], [140, -42, 1], [80, -30, 0], [30, -42, 0]]
+    },
+    {
+      id: 'desert', name: '사막 협곡', icon: '🌵', laps: 3, w: 18, bank: true,
+      theme: { sky: '#FFD9A0', fog: '#FFE6C2', ground: '#E0A15E', ground2: '#D4944F', road: '#6E5E55', wall: '#FFFFFF', wall2: '#C8553D', night: false, deco: 'cactus' },
+      pts: [[0, 0, 0], [0, 120, 4], [40, 200, 8], [110, 222, 4], [160, 182, 0], [152, 122, 0], [202, 90, 4], [262, 122, 8], [302, 80, 6], [292, 10, 2], [242, -30, 0], [172, -20, 3], [122, -62, 5], [52, -62, 2]]
+    },
+    {
+      id: 'city', name: '네온 시티', icon: '🌃', laps: 3, w: 16,
+      theme: { sky: '#0B0F2A', fog: '#141A44', ground: '#1A1F3A', ground2: '#161B33', road: '#2E3242', wall: '#FF4FD8', wall2: '#33E1FF', night: true, deco: 'neon' },
+      scale: 1, start: 0.1, pts: rounded([[0, -60], [0, 150], [90, 150], [90, 70], [180, 70], [180, 200], [280, 200], [280, -60]], 30)
+    },
+    {
+      id: 'forest', name: '숲속 롤러코스터', icon: '🌲', laps: 2, w: 16,
+      theme: { sky: '#BDE8C4', fog: '#D7F0DA', ground: '#3F8F4E', ground2: '#378246', road: '#5B5F6B', wall: '#8A5A3C', wall2: '#F5C518', night: false, deco: 'tree' },
+      pts: [[0, 0, 0], [0, 100, 8], [-30, 170, 16], [20, 230, 22], [90, 222, 14], [110, 160, 6], [170, 150, 2], [220, 190, 8], [280, 170, 14], [290, 100, 10], [250, 50, 4], [280, -10, 0], [230, -70, 4], [150, -80, 10], [90, -40, 6], [40, -70, 2]]
     }
   ];
 
@@ -49,6 +91,7 @@
       const a = dense[j], b = dense[(j + 1) % dense.length], f = (want - cum[j]) / (cum[j + 1] - cum[j] || 1);
       S.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f });
     }
+    if (def.start) { const k = Math.round(def.start * N); S.push(...S.splice(0, k)); } // 출발선을 곧은 길로
     for (let i = 0; i < N; i++) {
       const a = S[(i - 1 + N) % N], b = S[(i + 1) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       S[i].tx = (b.x - a.x) / l; S[i].tz = (b.z - a.z) / l;
@@ -98,10 +141,17 @@
 
   // 주행 감각 (서버는 속도 검사에만 써요)
   const PHYS = {
-    max: 31, reverse: 9, boost: 41, inst: 36.5, accel: 15, brake: 28, drag: 0.5,
-    turn: 2.15, driftTurn: 1.3, grip: 11, driftGrip: 2.1, releaseGrip: 3.2, counterGrip: 7.5,
-    gaugeRate: 0.016, boostTime: 1.35, instTime: 0.55, startTime: 1.1, instWindow: 0.42,
-    kartR: 1.15, hop: 0.0
+    max: 31, reverse: 9, boost: 42, inst: 37, accel: 15, brake: 28, drag: 0.5,
+    turn: 1.75,            // 그냥 꺾을 때 도는 힘 (급커브는 드리프트가 필요해요)
+    snap: 0.3,             // 드리프트를 시작하면 카트가 확 돌아가는 각도(rad)
+    maxSlip: 0.72,         // 드리프트 최대 각도 (약 41도)
+    slipRate: 2.4, counterRate: 4.5, releaseRate: 1.5,
+    driftTurn: 2.35,       // 미끄러지면서 길이 휘는 힘
+    slipDrag: 0.11,        // 미끄러지는 각도만큼 줄어드는 속도
+    gaugeRate: 0.28, gaugeSnap: 0.05, // 짧게 한 번 ≈ 20%, 길게 ≈ 50%
+    boostTime: 1.8, instTime: 0.6, startTime: 1.1, instWindow: 0.5,
+    draftNeed: 1.1, draftTime: 1.0,
+    kartR: 1.15
   };
   const KMH = 6.4; // 화면에 보이는 속도 = m/s × 6.4
   const ITEMS = {
