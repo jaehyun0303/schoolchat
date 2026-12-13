@@ -390,9 +390,28 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy',
-    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss:; " +
+    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: blob: data:; " +
     "img-src 'self' data: blob: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; media-src 'self' blob:");
   next();
+});
+// 3D 라이브러리(three.js) — 디톡 레이서 화면을 열 때만 내려받아요.
+// examples 폴더 파일은 import 'three'를 쓰는데 브라우저는 그 이름을 몰라서, 실제 주소로 바꿔서 보내요.
+const THREE_DIR = path.join(__dirname, 'node_modules', 'three');
+const threeCache = new Map();
+app.get(/^\/vendor\/three\/(build|jsm)\/([\w\/.-]+\.js)$/, (req, res) => {
+  const kind = req.params[0], rel = req.params[1];
+  if (rel.includes('..')) return res.status(404).end();
+  const key = kind + '/' + rel;
+  let body = threeCache.get(key);
+  if (body === undefined) {
+    try {
+      body = fs.readFileSync(path.join(THREE_DIR, kind === 'build' ? 'build' : 'examples/jsm', rel), 'utf8');
+      if (kind === 'jsm') body = body.replace(/from\s*['"]three['"]/g, "from '/vendor/three/build/three.module.js'");
+    } catch { body = null; }
+    threeCache.set(key, body);
+  }
+  if (body === null) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=604800').type('application/javascript').send(body);
 });
 app.use(express.static(path.join(__dirname, 'public')));
 

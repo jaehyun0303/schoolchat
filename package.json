@@ -10,11 +10,12 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/spy.js"
+    "test": "node test/smoke.js && node test/spy.js && node test/kart.js"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
     "express": "^4.21.2",
+    "three": "^0.170.0",
     "web-push": "^4.0.0",
     "ws": "^8.18.0"
   }

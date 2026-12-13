@@ -1,15 +1,18 @@
 'use strict';
-// 오픈채팅방 미니게임 (체스, 오목, 끝말잇기, 도트 서바이버, 밤의 학교)
+// 오픈채팅방 미니게임 (체스, 오목, 끝말잇기, 도트 서바이버, 밤의 학교, 디톡 레이서)
 // 게임 상태는 서버 메모리에만 있어요 (서버가 다시 켜지면 진행 중인 게임은 사라져요).
 const Chess = require('./public/chess.js');
 const createSpy = require('./spy');
+const createKart = require('./kart');
+const KartMap = require('./public/kartmap.js');
 
 const TYPES = {
   omok: { name: '오목', icon: '⚫', min: 2, max: 2 },
   chess: { name: '체스', icon: '♟️', min: 2, max: 2 },
   word: { name: '끝말잇기', icon: '🔤', min: 2, max: 8 },
   survivor: { name: '도트 서바이버', icon: '👾', min: 1, max: 8 },
-  spy: { name: '밤의 학교', icon: '🕵️', min: Number(process.env.SPY_MIN) || 4, max: 10 }
+  spy: { name: '밤의 학교', icon: '🕵️', min: Number(process.env.SPY_MIN) || 4, max: 10 },
+  kart: { name: '디톡 레이서', icon: '🏎️', min: 1, max: 8 }
 };
 const MAX_PER_ROOM = 4;
 const OMOK = 15;
@@ -42,6 +45,7 @@ module.exports = function createGames(d) {
     if (g.type === 'survivor' && g.st) Object.assign(v, { seed: g.st.seed, startAt: g.st.startAt, endAt: g.st.endAt, stats: g.st.stats });
     // 밤의 학교는 역할이 비밀이라 공개 정보에는 단계만 넣어요 (자세한 상태는 참가자에게 따로 보내요)
     if (g.type === 'spy' && g.st) v.phase = g.st.phase;
+    if (g.type === 'kart') { v.opt = g.opt; if (g.st) v.phase = g.st.phase; }
     return v;
   }
   async function broadcast(g) {
@@ -51,6 +55,7 @@ module.exports = function createGames(d) {
   async function remove(g) {
     clearTimeout(g.timer);
     if (g.type === 'spy') spy.stop(g);
+    if (g.type === 'kart') kart.stop(g);
     games.delete(g.id);
     for (const id of await d.memberIds(g.convId)) d.sendTo(id, { type: 'game_removed', id: g.id, convId: g.convId });
   }
@@ -62,6 +67,7 @@ module.exports = function createGames(d) {
   async function finish(g, text) {
     clearTimeout(g.timer);
     if (g.type === 'spy') spy.stop(g);
+    if (g.type === 'kart') kart.stop(g);
     g.status = 'done';
     g.result = text;
     await broadcast(g);
@@ -70,6 +76,7 @@ module.exports = function createGames(d) {
   }
   const err = (uid, text) => d.sendTo(uid, { type: 'game_error', text });
   const spy = createSpy(d, { finish: (g, text) => finish(g, text) });
+  const kart = createKart(d, { finish: (g, text) => finish(g, text) });
 
   // ----- 시작 -----
   async function start(g) {
@@ -93,6 +100,10 @@ module.exports = function createGames(d) {
     } else if (g.type === 'spy') {
       spy.start(g);
       await say(g, `🕵️ 밤의 학교 시작! ${g.players.length}명 중에 임포스터가 ${g.players.length >= 7 ? 2 : 1}명 숨어 있어요.`);
+    } else if (g.type === 'kart') {
+      kart.start(g);
+      const tr = KartMap.TRACKS[g.st.trackK];
+      await say(g, `🏎️ 디톡 레이서 출발! ${tr.icon} ${tr.name} · ${g.st.mode === 'item' ? '아이템전' : '스피드전'} · ${g.players.length}명`);
     }
     await broadcast(g);
   }
@@ -177,6 +188,7 @@ module.exports = function createGames(d) {
       if (mine.length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
       if (m.kind === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기를 열 수 없어요.');
       const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
+      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(0, Math.min(KartMap.TRACKS.length - 1, Number(m.track) || 0)) };
       games.set(g.id, g);
       await broadcast(g);
       d.sendTo(uid, { type: 'game_open', id: g.id });
@@ -195,6 +207,12 @@ module.exports = function createGames(d) {
       if (g.type === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기에 참여할 수 없어요.');
       g.players.push(uid);
       if (T.min === 2 && T.max === 2) return start(g); // 1:1 게임은 두 명이 모이면 바로 시작
+      return broadcast(g);
+    }
+    if (a === 'opt') {
+      if (g.type !== 'kart' || g.hostId !== uid || g.status !== 'lobby') return;
+      if (m.mode === 'item' || m.mode === 'speed') g.opt.mode = m.mode;
+      if (m.track != null) g.opt.track = Math.max(0, Math.min(KartMap.TRACKS.length - 1, Number(m.track) || 0));
       return broadcast(g);
     }
     if (a === 'start') {
@@ -222,6 +240,7 @@ module.exports = function createGames(d) {
       }
       if (g.type === 'word') return g.st.alive.includes(uid) ? eliminate(g, uid, '기권') : undefined;
       if (g.type === 'spy') return spy.leave(g, uid);
+      if (g.type === 'kart') return kart.leave(g, uid);
       if (g.type === 'survivor') {
         const s = g.st.stats[uid];
         if (s.alive) { s.alive = false; s.time = Math.min(SURVIVE_MS, Date.now() - g.st.startAt); }
@@ -232,9 +251,11 @@ module.exports = function createGames(d) {
     }
     if (g.status !== 'playing' || !me) {
       if (g.type === 'spy' && me && a === 'sync' && g.st) return spy.action(g, uid, m);
+      if (g.type === 'kart' && me && a === 'sync' && g.st) return kart.action(g, uid, m);
       return;
     }
     if (g.type === 'spy') return spy.action(g, uid, m);
+    if (g.type === 'kart') return kart.action(g, uid, m);
 
     if (g.type === 'omok' && a === 'move') {
       const i = Number(m.i);
@@ -298,11 +319,11 @@ module.exports = function createGames(d) {
       await handle(uid, convId, { action: 'leave', id: g.id }).catch(() => {});
     }
   }
-  // 밤의 학교 이동 메시지는 1초에 열 번 넘게 와요 — DB를 거치지 않고 게임 참가자인지만 보고 바로 처리해요
+  // 밤의 학교·레이서 이동 메시지는 1초에 열 번 넘게 와요 — DB를 거치지 않고 게임 참가자인지만 보고 바로 처리해요
   function fast(uid, m) {
     const g = games.get(Number(m.id));
-    if (!g || g.type !== 'spy' || g.status !== 'playing' || g.convId !== Number(m.convId) || !g.players.includes(uid)) return;
-    spy.action(g, uid, m).catch(() => {});
+    if (!g || (g.type !== 'spy' && g.type !== 'kart') || g.status !== 'playing' || g.convId !== Number(m.convId) || !g.players.includes(uid)) return;
+    (g.type === 'spy' ? spy : kart).action(g, uid, m).catch(() => {});
   }
   return { handle, onLeave, fast, dueum, TYPES };
 };
