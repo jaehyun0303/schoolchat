@@ -30,6 +30,8 @@ const Kart = (() => {
         try {
           const mod = await import('/vendor/three/jsm/loaders/GLTFLoader.js');
           GLTF = new mod.GLTFLoader();
+          // Tripo 모델은 meshopt로 압축돼 올 때가 있어서 풀어 주는 도구를 달아 둬요
+          try { const mo = await import('/vendor/three/jsm/libs/meshopt_decoder.module.js'); await mo.MeshoptDecoder.ready; GLTF.setMeshoptDecoder(mo.MeshoptDecoder); } catch { /* 압축 안 된 모델은 그냥 읽어요 */ }
           let cfg = {};
           try { const r = await fetch('/kart/models/config.json'); if (r.ok) cfg = await r.json(); } catch { /* 없어도 돼요 */ }
           await Promise.all(MODEL_FILES.map((n, i) => (have[i] ? GLTF.loadAsync(`/kart/models/${n}.glb`).then((gl) => { MODELS[n] = fitModel(gl.scene, n, cfg[n] || {}); }).catch(() => { MODELS[n] = false; }) : null)));
@@ -274,7 +276,8 @@ const Kart = (() => {
       for (const ex of [-0.35, 0.35]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.4, 8), metal); p.rotation.x = Math.PI / 2; p.position.set(ex, 0.5, -1.4); body.add(p); }
     }
     // 운전하는 디톡 마스코트
-    const drv = new THREE.Group(); drv.position.set(0, md ? 1.0 : 1.3, md ? -0.3 : -0.3); body.add(drv);
+    const drv = new THREE.Group(); drv.position.set(0, md ? 1.3 : 1.3, md ? 0.48 : -0.3); body.add(drv);
+    if (md) drv.scale.setScalar(0.86); // 모델 속 운전자의 헬멧 자리에 마스코트 머리를 씌워요
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), paint); head.scale.y = 0.92; drv.add(head);
     const white = new THREE.MeshBasicMaterial({ color: 0xffffff }), black = new THREE.MeshBasicMaterial({ color: 0x1b1d2a }), pinkM = new THREE.MeshBasicMaterial({ color: 0xff9db8 });
     for (const sx of [-0.2, 0.2]) {
@@ -738,7 +741,7 @@ const Kart = (() => {
     }
     if (spd > maxF) spd -= (spd - maxF) * Math.min(1, 1.6 * dt) + 2 * dt;
     const spdF = clamp(Math.abs(spd) / 7, 0, 1) * (1 - 0.2 * clamp(spd / PH.boost, 0, 1));
-    // 드리프트 시작: Shift + 방향키 → 카트가 확 돌아가면서 미끄러져요
+    // 드리프트 시작: Shift + 방향키 → 카트 뒤가 살짝 빠지면서 미끄러지기 시작해요 (각도는 서서히 커져요)
     if (!me.drift && shift && Math.abs(steer) > 0.5 && spd > 11) {
       me.drift = Math.sign(steer); me.driftT = 0; me.instUsed = false; me.relAt = -1;
       slip = me.drift * Math.max(Math.abs(slip), PH.snap) * 1;
@@ -757,7 +760,7 @@ const Kart = (() => {
       else { want = 0; rate = PH.releaseRate; }
       slip += clamp(want - slip, -rate * dt, rate * dt);
       // 미끄러지는 만큼 길이 휘어요 (드리프트로 도는 힘)
-      velYaw += d * PH.driftTurn * clamp(Math.abs(slip) / 0.6, 0, 1.2) * spdF * dt + me.steerV * 0.22 * spdF * dt;
+      velYaw += d * PH.driftTurn * clamp(Math.abs(slip) / PH.maxSlip, 0, 1) * spdF * dt + me.steerV * 0.2 * spdF * dt;
       // 많이 미끄러질수록, Shift를 오래 누를수록 느려져요
       spd -= spd * (PH.slipDrag * Math.abs(slip) + (shift ? 0.03 : 0)) * dt;
       // 게이지: 미끄러지는 동안(Shift를 뗀 뒤에도) 빠르기와 각도만큼 차요
@@ -971,10 +974,11 @@ const Kart = (() => {
       cam.fov = 72; cam.updateProjectionMatrix();
       return;
     }
-    // 드리프트 중에는 카메라가 카트 방향을 살짝 늦게 따라와서 미끄러지는 각도가 보여요
-    const vYaw = Math.hypot(me.vx, me.vz) > 3 ? Math.atan2(me.vx, me.vz) : me.yaw;
-    const want = me.drift ? me.yaw + angWrap(vYaw - me.yaw) * 0.55 : me.yaw;
-    me.camYaw += angWrap(want - me.camYaw) * (1 - Math.exp(-dt * (me.drift ? 4.5 : 7)));
+    // 카메라는 '달리는 방향'을 따라가요. 차체가 옆으로 돌아가도 화면이 같이 확 돌지 않고, 미끄러지는 각도가 보여요
+    const fwd = me.vx * Math.sin(me.yaw) + me.vz * Math.cos(me.yaw);
+    const vYaw = Math.hypot(me.vx, me.vz) > 3 && fwd > 0 ? Math.atan2(me.vx, me.vz) : me.yaw;
+    const want = vYaw + angWrap(me.yaw - vYaw) * 0.3;
+    me.camYaw += angWrap(want - me.camYaw) * (1 - Math.exp(-dt * (me.drift ? 4 : 6)));
     const boost = me.boostT > 0 || me.instT > 0;
     const spd = Math.hypot(me.vx, me.vz);
     const dist = 6.2 + clamp(spd / PH.max, 0, 1.4) * 1.0 + (boost ? 0.8 : 0), hgt = 2.5;

@@ -143,12 +143,12 @@
   const PHYS = {
     max: 31, reverse: 9, boost: 42, inst: 37, accel: 15, brake: 28, drag: 0.5,
     turn: 1.75,            // 그냥 꺾을 때 도는 힘 (급커브는 드리프트가 필요해요)
-    snap: 0.3,             // 드리프트를 시작하면 카트가 확 돌아가는 각도(rad)
-    maxSlip: 0.72,         // 드리프트 최대 각도 (약 41도)
-    slipRate: 2.4, counterRate: 4.5, releaseRate: 1.5,
-    driftTurn: 2.35,       // 미끄러지면서 길이 휘는 힘
+    snap: 0.13,            // 드리프트를 시작하면 바로 빠지는 각도(rad) — 크면 '확 꺾이는' 느낌
+    maxSlip: 0.6,          // 드리프트 최대 각도 (약 34도)
+    slipRate: 1.5, counterRate: 4.0, releaseRate: 1.4,
+    driftTurn: 1.9,        // 미끄러지면서 길이 휘는 힘
     slipDrag: 0.11,        // 미끄러지는 각도만큼 줄어드는 속도
-    gaugeRate: 0.28, gaugeSnap: 0.05, // 짧게 한 번 ≈ 20%, 길게 ≈ 50%
+    gaugeRate: 0.3, gaugeSnap: 0.07, // 짧게 한 번 ≈ 20%, 길게 ≈ 50%
     boostTime: 1.8, instTime: 0.6, startTime: 1.1, instWindow: 0.5,
     draftNeed: 1.1, draftTime: 1.0,
     kartR: 1.15
