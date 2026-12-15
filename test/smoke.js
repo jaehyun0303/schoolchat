@@ -20,7 +20,7 @@ execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyo
 const PUSH_PORT = PORT + 100;
 const pushHits = [];
 const pushSrv = https.createServer({ key: fs.readFileSync(path.join(certDir, 'k.pem')), cert: fs.readFileSync(path.join(certDir, 'c.pem')) }, (req, res) => {
-  pushHits.push({ url: req.url, auth: req.headers.authorization }); req.resume(); res.statusCode = 201; res.end();
+  pushHits.push({ url: req.url, auth: req.headers.authorization, urgency: req.headers.urgency }); req.resume(); res.statusCode = 201; res.end();
 }).listen(PUSH_PORT);
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
   env: { ...process.env, PORT, DB_PATH: path.join(tmp, 't.db'), PUSH_TEST_HOST: 'localhost:' + PUSH_PORT, NODE_EXTRA_CA_CERTS: path.join(certDir, 'c.pem') }, stdio: ['ignore', 'pipe', 'inherit']
@@ -168,10 +168,30 @@ function connect(cookie) {
   await sleep(600);
   assert.equal(pushHits.length, 1, '받는 사람에게만 푸시 1건');
   assert.match(pushHits[0].auth, /^vapid /, 'VAPID 서명 포함');
+  assert.equal(pushHits[0].urgency, 'high', '잠자는 휴대폰도 바로 깨우는 높은 우선순위');
+  // 디톡 화면을 보고 있으면 휴대폰 알림은 안 보내요
+  wsB2.send(JSON.stringify({ type: 'focus', on: true }));
+  await sleep(100);
+  wsA.send(JSON.stringify({ type: 'send', convId: rid, text: '보고 있을 때' }));
+  await sleep(500);
+  assert.equal(pushHits.length, 1, '화면을 보고 있으면 푸시 없음');
+  wsB2.send(JSON.stringify({ type: 'focus', on: false }));
+  await sleep(100);
+  // 멘션: 방 사람이고 글에 '@닉네임'이 있을 때만 인정
+  const evAt = wsB2.events.length;
+  wsA.send(JSON.stringify({ type: 'send', convId: rid, text: '@민준 이거 봐', mentions: [minjun.id, 999999, 'x'] }));
+  wsA.send(JSON.stringify({ type: 'send', convId: rid, text: '그냥 글', mentions: [minjun.id] }));
+  await sleep(600);
+  const got = wsB2.events.slice(evAt).filter((e) => e.type === 'message').map((e) => e.message);
+  assert.deepEqual(got.find((m) => m.text === '@민준 이거 봐').mentions, [minjun.id], '멘션 저장');
+  assert.deepEqual(got.find((m) => m.text === '그냥 글').mentions, [], '글에 없는 멘션은 무시');
+  assert.equal(pushHits.length, 3, '멘션 메시지도 푸시');
+  const bConv = (await call(b.cookie, '/api/state')).json.convs.find((c) => c.id === rid);
+  assert.equal(bConv.mention, 1, '안 읽은 멘션 수');
   await call(b.cookie, '/api/push/unsubscribe', { endpoint: sub.endpoint });
   wsA.send(JSON.stringify({ type: 'send', convId: rid, text: '구독 해제 후' }));
   await sleep(400);
-  assert.equal(pushHits.length, 1, '구독 해제 후에는 푸시 없음');
+  assert.equal(pushHits.length, 3, '구독 해제 후에는 푸시 없음');
 
   // --- 답장 ---
   const hist2 = (await call(a.cookie, '/api/convs/' + rid + '/messages')).json.messages;

@@ -120,7 +120,7 @@ async function initDb() {
   // 예전 버전에서 만든 DB를 위한 열 추가 (이미 있으면 무시)
   const cols = [['messages', 'edited_at INTEGER'], ['messages', 'deleted INTEGER NOT NULL DEFAULT 0'], ['messages', 'image TEXT'],
     ['messages', 'file TEXT'], ['messages', 'file_name TEXT'], ['messages', 'file_size INTEGER'],
-    ['messages', 'reply_to INTEGER'], ['messages', 'sys INTEGER NOT NULL DEFAULT 0'], ['messages', 'sticker TEXT'],
+    ['messages', 'reply_to INTEGER'], ['messages', 'sys INTEGER NOT NULL DEFAULT 0'], ['messages', 'sticker TEXT'], ['messages', 'mentions TEXT'],
     ['users', 'avatar TEXT'], ['members', 'muted_until INTEGER NOT NULL DEFAULT 0']];
   for (const [t, col] of cols) {
     try { await client.execute(`ALTER TABLE ${t} ADD COLUMN ${col}`); } catch { /* 이미 있음 */ }
@@ -218,6 +218,8 @@ setInterval(() => {
 // ---------- 접속 상태 / 실시간 전송 ----------
 const sockets = new Map(); // userId -> Set<ws>
 const isOnline = (id) => (sockets.get(id)?.size || 0) > 0;
+// 디톡 화면을 지금 보고 있는지 (앱이 앞에 떠 있으면 클라이언트가 focus로 알려 줘요)
+const isActive = (id) => [...(sockets.get(id) || [])].some((w) => w.active && w.readyState === 1);
 function sendTo(userId, payload) {
   const set = sockets.get(userId);
   if (!set) return;
@@ -261,6 +263,7 @@ const pubMsg = (m) => ({
   image: !m.deleted && m.image ? '/api/images/' + m.image : null,
   file: !m.deleted && m.file ? { url: '/api/files/' + m.file, name: m.file_name, size: m.file_size } : null,
   replyTo: m.reply_to || null, sys: !!m.sys,
+  mentions: !m.deleted && m.mentions ? m.mentions.split(',').filter(Boolean).map(Number) : [],
   sticker: !m.deleted && m.sticker ? { id: m.sticker, url: stickerUrl(m.sticker) } : null
 });
 // 기본 스티커(public/stickers/b01.svg …)와 사용자가 만든 스티커
@@ -313,8 +316,9 @@ async function loadConvs(me, onlyId) {
   const [mem, last, unr] = await Promise.all([
     all(`SELECT conv_id, user_id, last_read, muted_until FROM members WHERE conv_id IN (${ph}) ORDER BY rowid`, ids),
     all(`SELECT * FROM messages WHERE id IN (SELECT MAX(id) FROM messages WHERE conv_id IN (${ph}) GROUP BY conv_id)`, ids),
-    all(`SELECT x.conv_id, COUNT(*) AS n FROM messages x JOIN members mm ON mm.conv_id = x.conv_id AND mm.user_id = ?
-         WHERE x.conv_id IN (${ph}) AND x.id > mm.last_read AND x.user_id != ? AND x.deleted = 0 GROUP BY x.conv_id`, [me, ...ids, me])
+    all(`SELECT x.conv_id, COUNT(*) AS n, SUM(CASE WHEN x.mentions LIKE ? THEN 1 ELSE 0 END) AS mn
+         FROM messages x JOIN members mm ON mm.conv_id = x.conv_id AND mm.user_id = ?
+         WHERE x.conv_id IN (${ph}) AND x.id > mm.last_read AND x.user_id != ? AND x.deleted = 0 GROUP BY x.conv_id`, [`%,${me},%`, me, ...ids, me])
   ]);
   const vts = await all(`SELECT conv_id, target_id, voter_id FROM votes WHERE conv_id IN (${ph}) AND created_at > ?`, [...ids, Date.now() - VOTE_TTL]);
   const now = Date.now();
@@ -332,7 +336,8 @@ async function loadConvs(me, onlyId) {
       mutes: Object.fromEntries(mm.filter((x) => x.muted_until > now).map((x) => [x.user_id, x.muted_until])),
       votes,
       last: l ? pubMsg(l) : null,
-      unread: unr.find((x) => x.conv_id === c.id)?.n || 0
+      unread: unr.find((x) => x.conv_id === c.id)?.n || 0,
+      mention: unr.find((x) => x.conv_id === c.id)?.mn || 0
     };
   });
 }
@@ -358,21 +363,23 @@ async function pushMessage(convId, messageRow, type = 'message') {
 
 async function notifyPush(convId, msg) {
   const blockers = new Set((await all('SELECT user_id FROM blocks WHERE target_id = ?', [msg.userId])).map((r) => r.user_id));
-  const targets = (await memberIds(convId)).filter((id) => id !== msg.userId && (msg.sys || !blockers.has(id)));
+  // 지금 디톡 화면을 보고 있는 사람은 앱 안에서 바로 보이니까 휴대폰 알림을 보내지 않아요
+  const targets = (await memberIds(convId)).filter((id) => id !== msg.userId && (msg.sys || !blockers.has(id)) && !isActive(id));
   if (!targets.length) return;
   const subs = await all(`SELECT * FROM push_subs WHERE user_id IN (${targets.map(() => '?').join(',')})`, targets);
   if (!subs.length) return;
   const conv = await get('SELECT kind, name FROM convs WHERE id = ?', [convId]);
   const sender = (await get('SELECT nickname FROM users WHERE id = ?', [msg.userId]))?.nickname || '친구';
   const preview = msg.image ? '사진을 보냈어요' : msg.file ? '파일을 보냈어요: ' + msg.file.name : msg.sticker ? '스티커를 보냈어요' : msg.text.replace(/\s+/g, ' ').slice(0, 120);
-  const payload = JSON.stringify({
-    title: conv.kind === 'dm' ? sender : conv.name,
-    body: msg.sys ? msg.text : conv.kind === 'dm' ? preview : sender + ': ' + preview,
-    convId
-  });
+  const title = conv.kind === 'dm' ? sender : conv.name;
+  const normal = JSON.stringify({ title, body: msg.sys ? msg.text : conv.kind === 'dm' ? preview : sender + ': ' + preview, convId });
+  const mentioned = JSON.stringify({ title, body: `${sender}님이 회원님을 언급했어요: ${preview}`, convId, mention: true });
+  const ment = new Set(msg.mentions || []);
   await Promise.all(subs.map(async (sub) => {
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 3600, timeout: 8000 });
+      // urgency 'high': 휴대폰이 잠자기(절전) 중이어도 바로 깨워서 알림을 띄워요. 'normal'이면 앱을 열 때까지 미뤄질 수 있어요.
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, ment.has(sub.user_id) ? mentioned : normal,
+        { TTL: 12 * 3600, urgency: 'high', timeout: 8000 });
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) await run('DELETE FROM push_subs WHERE endpoint = ?', [sub.endpoint]).catch(() => {});
     }
@@ -1042,6 +1049,20 @@ const games = createGames({
   }
 });
 
+// 멘션: 같은 방 사람이고 글에 '@닉네임'이 실제로 들어 있을 때만 인정해요. DB에는 ',3,5,' 모양으로 저장해요
+async function validMentions(convId, uid, text, ids) {
+  if (!Array.isArray(ids) || !ids.length || !text.includes('@')) return null;
+  const mem = await memberIds(convId);
+  const ok = [];
+  for (const raw of ids.slice(0, 30)) {
+    const id = Number(raw);
+    if (!Number.isInteger(id) || id === uid || !mem.includes(id) || ok.includes(id)) continue;
+    const nick = await nickOf(id);
+    if (nick && text.includes('@' + nick)) ok.push(id);
+  }
+  return ok.length ? ',' + ok.join(',') + ',' : null;
+}
+
 async function handleWs(uid, m) {
   if (m.type === 'game' && m.action === 'mv') return games.fast(uid, m);
   const convId = Number(m.convId);
@@ -1053,8 +1074,9 @@ async function handleWs(uid, m) {
     const why = await cannotSend(convId, uid);
     if (why) return sendTo(uid, { type: 'error', convId, text: why });
     const replyTo = await validReply(convId, m.replyTo);
-    const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, reply_to, sticker) VALUES (?,?,?,?,?,?)',
-      [convId, uid, sticker ? '' : text, Date.now(), replyTo, sticker]);
+    const ment = sticker ? null : await validMentions(convId, uid, text, m.mentions);
+    const r = await run('INSERT INTO messages (conv_id, user_id, text, created_at, reply_to, sticker, mentions) VALUES (?,?,?,?,?,?,?)',
+      [convId, uid, sticker ? '' : text, Date.now(), replyTo, sticker, ment]);
     await markRead(convId, uid);
     await pushMessage(convId, await get('SELECT * FROM messages WHERE id = ?', [r.id]));
   } else if (m.type === 'edit' || m.type === 'delete') {
@@ -1063,9 +1085,11 @@ async function handleWs(uid, m) {
     if (m.type === 'edit') {
       const text = String(m.text || '').replace(/\r\n/g, '\n').trim();
       if (row.image || row.file || row.sticker || !text || [...text].length > MAX_MSG) return;
-      await run('UPDATE messages SET text = ?, edited_at = ? WHERE id = ?', [text, Date.now(), row.id]);
+      // 고친 글에 남아 있는 멘션만 유지해요 (수정으로 새 알림을 보내지는 않아요)
+      const kept = await validMentions(convId, uid, text, (row.mentions || '').split(',').filter(Boolean));
+      await run('UPDATE messages SET text = ?, edited_at = ?, mentions = ? WHERE id = ?', [text, Date.now(), kept, row.id]);
     } else {
-      await run("UPDATE messages SET deleted = 1, text = '', image = NULL, file = NULL, file_name = NULL, sticker = NULL WHERE id = ?", [row.id]);
+      await run("UPDATE messages SET deleted = 1, mentions = NULL, text = '', image = NULL, file = NULL, file_name = NULL, sticker = NULL WHERE id = ?", [row.id]);
       await run('DELETE FROM reactions WHERE message_id = ?', [row.id]);
       await run('DELETE FROM msg_stickers WHERE message_id = ?', [row.id]);
       for (const b of [row.image, row.file]) if (b) await run('DELETE FROM images WHERE name = ?', [b]);
@@ -1124,6 +1148,7 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let m;
     try { m = JSON.parse(raw.toString()); } catch { return; }
+    if (m && m.type === 'focus') { ws.active = !!m.on; return; }
     queue = queue.then(() => handleWs(uid, m)).catch((e) => console.error('ws 처리 오류:', e.message));
   });
   ws.on('close', () => {

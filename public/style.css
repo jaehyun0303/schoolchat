@@ -852,3 +852,22 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
   .kt-wrap:has(.kt-padl) .kt-bc{bottom:8px}.kt-wrap:has(.kt-padl) .kt-help{display:none}
   .kt-feed{top:130px}.kt-warn{top:54px;font-size:17px}
 }
+
+/* 멘션 */
+.ment-p{position:absolute;left:24px;bottom:calc(100% - 8px);z-index:7;width:min(300px,calc(100% - 24px));max-height:280px;overflow-y:auto;background:#fff;border:1px solid #E1E4EE;border-radius:14px;padding:6px;box-shadow:0 14px 40px rgba(20,22,31,.18)}
+.ment-p[hidden]{display:none!important}
+.ment-o{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;border-radius:10px;padding:7px 8px;text-align:left;font:inherit;color:#14161F}
+.ment-o .nm{font-weight:600;font-size:14px}.ment-o .uid{color:#8A90A2;font-size:12px}
+.ment-o.on,.ment-o:hover{background:#EEF0FF}
+.mention{color:#4F46E5;font-weight:700}
+.m.me .mention{color:#fff;text-decoration:underline;text-underline-offset:2px}
+.mention.me{background:#FFE58A;color:#3A2E00;border-radius:5px;padding:0 3px}
+.m .b.ment-me{border-color:#F5C842;box-shadow:0 0 0 2px #FFF3C4}
+.ment-badge{flex:none;width:20px;height:20px;border-radius:10px;background:#F59E0B;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-right:4px}
+.inapp{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;width:min(420px,calc(100% - 24px));padding:10px 14px;border:1px solid #E1E4EE;border-radius:16px;background:#fff;box-shadow:0 12px 32px rgba(20,22,31,.2);text-align:left;font:inherit;color:#14161F;animation:inappIn .25s ease}
+.inapp.ment{border-color:#F5C842}
+.inapp .ia-t{display:flex;flex-direction:column;min-width:0}
+.inapp .ia-t b{font-size:13px}
+.inapp .ia-t span{font-size:13px;color:#4A5062;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes inappIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (max-width:760px){.ment-p{left:12px}}

@@ -1,6 +1,6 @@
 // 설치 가능한 앱(PWA)용 서비스 워커. 채팅/로그인 데이터(API)는 절대 저장하지 않고,
 // 화면 파일만 "인터넷 우선, 안 되면 저장본" 방식으로 써서 새 버전이 항상 바로 반영돼요.
-const CACHE = 'dtalk-shell-v6';
+const CACHE = 'dtalk-shell-v7';
 const SHELL = ['/', '/style.css', '/app.js', '/chess.js', '/games.js', '/extras.js', '/spymap.js', '/spy-client.js', '/kartmap.js', '/kart-client.js', '/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -16,18 +16,16 @@ self.addEventListener('fetch', (e) => {
 });
 
 // ----- 푸시 알림 -----
-// 앱 화면을 보고 있을 때는 알림을 띄우지 않아요(이미 화면에 보이니까).
+// 디톡을 보고 있는 사람에게는 서버가 처음부터 알림을 보내지 않아요.
+// 그래서 여기서는 받은 알림을 항상 띄워요. (아이폰은 알림을 받고도 안 띄우면 알림 권한을 끊어 버려요)
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { /* 무시 */ }
-  e.waitUntil((async () => {
-    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.some((c) => c.visibilityState === 'visible' && c.focused)) return;
-    await self.registration.showNotification(d.title || '디톡', {
-      body: d.body || '새 메시지가 왔어요', icon: '/icon-192.png', badge: '/icon-192.png',
-      tag: 'conv-' + d.convId, renotify: true, data: { convId: d.convId }
-    });
-  })());
+  e.waitUntil(self.registration.showNotification(d.title || '디톡', {
+    body: d.body || '새 메시지가 왔어요', icon: '/icon-192.png', badge: '/icon-192.png',
+    tag: (d.mention ? 'mention-' : 'conv-') + d.convId, renotify: true, data: { convId: d.convId },
+    vibrate: [120, 60, 120]
+  }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

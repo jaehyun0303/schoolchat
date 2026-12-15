@@ -345,12 +345,18 @@ function buildApp() {
     el.input.style.height = Math.min(el.input.scrollHeight, 120) + 'px';
     el.sendBtn.disabled = !el.input.value.trim() || el.input.disabled;
     if (S.active) S.drafts.set(S.active, el.input.value);
+    updateMention();
   });
+  el.input.addEventListener('click', updateMention);
+  el.input.addEventListener('blur', () => setTimeout(closeMention, 150));
   el.input.addEventListener('keydown', (e) => {
+    if (mentionKey(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
     if (e.key === 'Escape' && S.reply) { S.reply = null; renderReplyBar(); }
   });
   el.replyBar = h('div', { class: 'reply-bar', hidden: true });
+  el.mentPop = h('div', { class: 'ment-p', role: 'listbox', 'aria-label': '언급할 친구', hidden: true });
+  el.mentPop.addEventListener('pointerdown', (e) => e.preventDefault()); // 누르는 동안 입력창 포커스가 안 빠지게
   el.emoPop = h('div', { class: 'emo-p', role: 'dialog', 'aria-label': '이모지', hidden: true },
     EMOJIS.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => insertEmoji(e) }, e)));
   el.emoPop.addEventListener('click', (e) => e.stopPropagation());
@@ -362,7 +368,7 @@ function buildApp() {
   el.stkBtn = h('button', { type: 'button', class: 'attach', 'aria-label': '스티커', title: '스티커', 'aria-haspopup': 'true', onclick: toggleStickerPop },
     svg('<path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6.5z"/><path d="M20 12.5h-5.5a2 2 0 0 0-2 2V20"/><path d="M8.5 9.5h.01M13.5 9.5h.01"/>', 22, '#4A5062'));
   el.composer = h('form', { class: 'composer', onsubmit: (e) => { e.preventDefault(); sendMessage(); } },
-    el.replyBar, el.emoPop, el.stkPop,
+    el.replyBar, el.emoPop, el.stkPop, el.mentPop,
     h('div', { class: 'comp-box' },
       (el.attachBtn = h('button', { type: 'button', class: 'attach', 'aria-label': '사진·파일 보내기', title: '사진·파일 보내기', onclick: () => el.file.click() }, svg(IC.clip, 22, '#4A5062'))),
       (el.file = h('input', { type: 'file', hidden: true, onchange: () => { sendAttachment(el.file.files[0]); el.file.value = ''; } })),
@@ -403,7 +409,9 @@ function convRow(c) {
     avatar(isDm ? 'dm' : 'room', isDm ? peer.id : c.id, convName(c), 44, isDm ? peer.online : undefined),
     h('span', { class: 'mid' },
       h('span', { class: 'l1' }, h('span', { class: 'nm' }, convName(c)), h('span', { class: 'tm' }, last ? listTime(last.at) : '')),
-      h('span', { class: 'l2' }, h('span', { class: 'ls' }, preview), c.unread > 0 && h('span', { class: 'unread' }, c.unread > 99 ? '99+' : c.unread))));
+      h('span', { class: 'l2' }, h('span', { class: 'ls' }, preview),
+        c.mention > 0 && c.unread > 0 && h('span', { class: 'ment-badge', title: '나를 언급한 메시지가 있어요' }, '@'),
+        c.unread > 0 && h('span', { class: 'unread' }, c.unread > 99 ? '99+' : c.unread))));
   return row;
 }
 
@@ -580,7 +588,7 @@ function renderMessages(scrollEnd) {
         h('span', { class: 'fic' }, svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', 22, 'currentColor', 1.8)),
         h('span', { class: 'fmeta' }, h('b', null, m.file.name), h('i', null, fmtSize(m.file.size) + ' · 눌러서 받기')));
     } else if (m.sticker) body = stickerMsg(m);
-    else { body = h('div', { class: 'b' + (EMOJI_ONLY.test(m.text) && /\p{Extended_Pictographic}/u.test(m.text) ? ' emo' : '') }); richText(body, m.text, S.find); }
+    else { body = h('div', { class: 'b' + (EMOJI_ONLY.test(m.text) && /\p{Extended_Pictographic}/u.test(m.text) ? ' emo' : '') }); mentionText(body, m); }
     const canAct = !m.deleted && !hiddenByBlock && S.editing !== m.id;
     const menu = canAct && msgMenu(m, me);
     if (canAct) {
@@ -762,7 +770,8 @@ async function loadOlder() {
 function markRead(id) {
   const c = S.convs.get(id);
   if (!c) return;
-  if (c.unread > 0) { c.unread = 0; renderSide(); renderRail(); updateTitle(); }
+  document.querySelectorAll('.inapp').forEach((x) => x.remove());
+  if (c.unread > 0 || c.mention) { c.unread = 0; c.mention = 0; renderSide(); renderRail(); updateTitle(); }
   wsSend({ type: 'read', convId: id });
 }
 
@@ -770,6 +779,85 @@ async function openDm(userId) {
   try { const r = await api('/api/dm', { userId }); await refreshState(); S.q = ''; el.search.value = ''; openConv(r.id); }
   catch (ex) { toast(ex.message); }
 }
+
+// ---------- 멘션 (@닉네임) ----------
+// 단체방에서 '@'를 치면 방 사람 목록이 떠요. 고르면 '@닉네임 '이 들어가고, 그 사람에게 따로 알림이 가요.
+const MENTION_Q = /(^|\s)@([^\s@]{0,12})$/;
+function updateMention() {
+  const c = S.convs.get(S.active), inp = el.input;
+  const pos = inp.selectionStart;
+  const mm = c && c.kind === 'room' && pos === inp.selectionEnd && inp.value.slice(0, pos).match(MENTION_Q);
+  if (!mm) return closeMention();
+  const q = mm[2].toLowerCase();
+  const list = c.members.filter((id) => id !== S.me.id && S.users.has(id)).map(user)
+    .filter((u) => !q || u.nickname.toLowerCase().includes(q))
+    .sort((a, b) => (a.nickname.toLowerCase().startsWith(q) ? 0 : 1) - (b.nickname.toLowerCase().startsWith(q) ? 0 : 1) || a.nickname.localeCompare(b.nickname, 'ko'))
+    .slice(0, 6);
+  if (!list.length) return closeMention();
+  const keep = S.ment && S.ment.list[S.ment.i];
+  S.ment = { list, i: Math.max(0, keep ? list.findIndex((u) => u.id === keep.id) : 0), start: pos - mm[2].length - 1 };
+  drawMention();
+}
+function drawMention() {
+  fill(el.mentPop, S.ment.list.map((u, i) => h('button', { type: 'button', role: 'option', class: 'ment-o' + (i === S.ment.i ? ' on' : ''), 'aria-selected': i === S.ment.i ? 'true' : 'false',
+    onclick: () => pickMention(u) }, avatar('dm', u.id, u.nickname, 28), h('span', { class: 'nm' }, u.nickname), u.username && h('span', { class: 'uid' }, '@' + u.username))));
+  el.mentPop.hidden = false;
+}
+function closeMention() { S.ment = null; if (el.mentPop) el.mentPop.hidden = true; }
+function pickMention(u) {
+  if (!S.ment) return;
+  const inp = el.input, v = inp.value, end = inp.selectionStart, ins = '@' + u.nickname + ' ';
+  inp.value = v.slice(0, S.ment.start) + ins + v.slice(end);
+  const at = S.ment.start + ins.length;
+  closeMention();
+  inp.focus(); inp.setSelectionRange(at, at);
+  inp.dispatchEvent(new Event('input'));
+}
+function mentionKey(e) {
+  if (!S.ment || el.mentPop.hidden || e.isComposing) return false;
+  const n = S.ment.list.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { S.ment.i = (S.ment.i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; drawMention(); }
+  else if (e.key === 'Enter' || e.key === 'Tab') pickMention(S.ment.list[S.ment.i]);
+  else if (e.key === 'Escape') closeMention();
+  else return false;
+  e.preventDefault();
+  return true;
+}
+// 메시지 속 '@닉네임'을 강조해요. 나를 부른 거면 더 눈에 띄게.
+function mentionText(node, m) {
+  const toks = (m.mentions || []).filter((id) => S.users.has(id)).map((id) => ({ id, t: '@' + user(id).nickname })).sort((a, b) => b.t.length - a.t.length);
+  if (toks.some((k) => k.id === S.me.id)) node.classList.add('ment-me');
+  let rest = m.text;
+  while (rest) {
+    let best = null;
+    for (const k of toks) { const i = rest.indexOf(k.t); if (i >= 0 && (!best || i < best.i)) best = { i, k }; }
+    if (!best) { richText(node, rest, S.find); break; }
+    if (best.i) richText(node, rest.slice(0, best.i), S.find);
+    node.append(h('span', { class: 'mention' + (best.k.id === S.me.id ? ' me' : '') }, best.k.t));
+    rest = rest.slice(best.i + best.k.t.length);
+  }
+}
+// 디톡을 보고 있는 동안 다른 방에 온 메시지는 화면 위에 잠깐 띄워요 (휴대폰 알림은 안 와요)
+function inAppNotice(c, m) {
+  if (document.hidden || m.sys || S.blocked.has(m.userId)) return;
+  const mentioned = (m.mentions || []).includes(S.me.id);
+  if (typeof G !== 'undefined' && G.stage && !mentioned) return; // 게임 중에는 나를 부른 것만
+  document.querySelectorAll('.inapp').forEach((x) => x.remove());
+  const who = user(m.userId).nickname;
+  const text = (mentioned ? '나를 언급했어요 · ' : '') + (c.kind === 'dm' ? '' : who + ': ') + previewOf(m);
+  const b = h('button', { type: 'button', class: 'inapp' + (mentioned ? ' ment' : ''), role: 'status', onclick: () => {
+    b.remove();
+    if (typeof G !== 'undefined' && G.stage) return;
+    openConv(c.id);
+  } }, avatar(c.kind === 'dm' ? 'dm' : 'room', c.kind === 'dm' ? m.userId : c.id, convName(c), 36),
+  h('span', { class: 'ia-t' }, h('b', {}, convName(c)), h('span', {}, text)));
+  document.body.append(b);
+  setTimeout(() => b.remove(), 4000);
+}
+// 지금 디톡 화면을 보고 있는지 서버에 알려요. 안 보고 있을 때만 휴대폰 알림이 와요.
+function reportFocus() { wsSend({ type: 'focus', on: document.visibilityState === 'visible' && document.hasFocus() }); }
+document.addEventListener('visibilitychange', reportFocus);
+for (const ev of ['focus', 'blur', 'pageshow', 'pagehide']) window.addEventListener(ev, () => setTimeout(reportFocus, 0));
 
 function wsSend(obj) {
   if (S.ws && S.ws.readyState === 1) { S.ws.send(JSON.stringify(obj)); return true; }
@@ -780,7 +868,10 @@ function sendMessage() {
   const text = el.input.value.trim();
   if (!text || !S.active) return;
   const replyTo = S.reply && S.reply.convId === S.active ? S.reply.id : undefined;
-  if (!wsSend({ type: 'send', convId: S.active, text, replyTo })) { toast('연결이 끊겨서 보낼 수 없어요. 잠시 후 다시 시도해 주세요.'); return; }
+  const c = S.convs.get(S.active);
+  const mentions = c && c.kind === 'room' && text.includes('@') ? c.members.filter((id) => id !== S.me.id && text.includes('@' + user(id).nickname)) : undefined;
+  closeMention();
+  if (!wsSend({ type: 'send', convId: S.active, text, replyTo, mentions })) { toast('연결이 끊겨서 보낼 수 없어요. 잠시 후 다시 시도해 주세요.'); return; }
   clearReply();
   el.emoPop.hidden = true;
   el.input.value = '';
@@ -1222,6 +1313,7 @@ function connectWs() {
   const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   S.ws = ws;
   ws.onopen = async () => {
+    reportFocus();
     const reconnected = S.retry > 0;
     S.retry = 0;
     el.conn.hidden = true;
@@ -1244,7 +1336,7 @@ function connectWs() {
       renderRail(); renderSide(); renderChatHeader(); renderPeople(); renderMessages(false); refreshSheet();
     } else if (d.type === 'conv') {
       const old = S.convs.get(d.conv.id);
-      S.convs.set(d.conv.id, old ? { ...d.conv, unread: old.unread } : d.conv);
+      S.convs.set(d.conv.id, old ? { ...d.conv, unread: old.unread, mention: old.mention } : d.conv);
       renderSide(); renderPeople(); renderChatHeader(); refreshSheet();
     } else if (d.type === 'conv_removed') {
       const c = S.convs.get(d.convId);
@@ -1289,7 +1381,11 @@ function onMessage(m) {
   if (list && !list.some((x) => x.id === m.id)) list.push(m);
   c.last = m;
   const viewing = S.active === m.convId && !document.hidden;
-  if (m.userId !== S.me.id && !viewing) c.unread++;
+  if (m.userId !== S.me.id && !viewing) {
+    c.unread++;
+    if ((m.mentions || []).includes(S.me.id)) c.mention = (c.mention || 0) + 1;
+    inAppNotice(c, m);
+  }
   if (viewing && m.userId !== S.me.id) wsSend({ type: 'read', convId: m.convId });
   renderSide(); renderRail(); updateTitle();
   if (S.active === m.convId) renderMessages(m.userId === S.me.id);
