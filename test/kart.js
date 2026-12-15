@@ -53,18 +53,19 @@ const has = (u, f) => u.ws.events.some(f);
   await sleep(200);
   const gid = U[0].ws.events.find((e) => e.type === 'game_open').id;
   const pub = () => U[1].ws.events.filter((e) => e.type === 'game' && e.game.id === gid).pop().game;
-  assert.deepEqual(pub().opt, { mode: 'speed', track: 2 });
+  assert.deepEqual(pub().opt, { mode: 'speed', track: 2, ranked: false });
   for (const u of U.slice(1)) send(u, { action: 'join', id: gid });
   send(U[1], { action: 'opt', id: gid, mode: 'item' });
   await sleep(150);
   assert.equal(pub().opt.mode, 'speed', '방 연 사람만 모드를 바꿔요');
   send(U[0], { action: 'opt', id: gid, mode: 'item', track: 0 });
   await sleep(150);
-  assert.deepEqual(pub().opt, { mode: 'item', track: 0 });
+  assert.deepEqual(pub().opt, { mode: 'item', track: 0, ranked: false });
   send(U[0], { action: 'start', id: gid });
   await sleep(250);
   const init = U[0].ws.events.find((e) => e.type === 'game_kart');
   assert.ok(init && init.phase === 'count' && init.players.length === 3 && init.mode === 'item' && init.laps === 1, '시작하면 카운트다운');
+  assert.ok(init.players.every((p) => p.kart === 'basic') && init.ranked === false, '처음엔 기본 카트 · 일반전');
   const T = K.track(0), N = T.N;
   const [A, B, C] = U;
   const me = (u) => init.players.find((p) => p.uid === u.id);
@@ -165,6 +166,55 @@ const has = (u, f) => u.ws.events.some(f);
   const msgs = (await call(A.cookie, `/api/convs/${room}/messages`)).json;
   const list = Array.isArray(msgs) ? msgs : msgs.messages || [];
   assert.ok(list.some((m) => String(m.text || m.body || '').includes('디톡 레이서') && String(m.text || m.body || '').includes('1등 가온')), '결과가 채팅방에 남아요');
+
+  // --- 보상 · 재화 ---
+  const rwA = end.rewards[A.id], rwB = end.rewards[B.id], rwC = end.rewards[C.id];
+  assert.equal(rwA.coins, 90, '3명 중 1등 코인 (30 + 15×2 + 우승 30)');
+  assert.equal(rwA.gems, 5, '오늘의 첫 레이스 젬');
+  assert.equal(rwB.coins, 15, '리타이어도 조금 받아요');
+  assert.equal(rwC.coins, 0, '나간 사람은 보상 없음');
+  let meA = (await call(A.cookie, '/api/kart/me')).json;
+  assert.equal(meA.coins, 590); assert.equal(meA.gems, 35); assert.equal(meA.equipped, 'basic'); assert.deepEqual(meA.owned, ['basic']);
+  assert.equal((await call(A.cookie, '/api/kart/buy', { kart: 'bolt' })).status, 400, '코인이 모자라면 못 사요');
+  assert.equal((await call(A.cookie, '/api/kart/buy', { kart: 'phantom' })).status, 400, '젬이 모자라면 못 사요');
+  assert.equal((await call(A.cookie, '/api/kart/buy', { kart: 'basic' })).status, 400, '기본 카트는 안 팔아요');
+  assert.equal((await call(A.cookie, '/api/kart/equip', { kart: 'comet' })).status, 400, '없는 카트는 장착 못 해요');
+  assert.equal((await call(A.cookie, '/api/kart/ranking')).json.list.length, 0, '랭킹전 전에는 순위 없음');
+
+  // --- 랭킹전 (2명 이상) ---
+  const lastGame = () => [...A.ws.events].reverse().find((e) => e.type === 'game_open').id;
+  send(A, { action: 'create', kind: 'kart', mode: 'speed', track: 0, ranked: true });
+  await sleep(200);
+  const rg = lastGame();
+  const errN = A.ws.events.length;
+  send(A, { action: 'start', id: rg });
+  await sleep(150);
+  assert.ok(A.ws.events.slice(errN).some((e) => e.type === 'game_error' && e.text.includes('랭킹전')), '랭킹전은 혼자 시작 못 해요');
+  send(B, { action: 'join', id: rg });
+  await sleep(100);
+  send(A, { action: 'start', id: rg });
+  await sleep(250);
+  const rinit = [...A.ws.events].reverse().find((e) => e.type === 'game_kart' && e.id === rg);
+  assert.equal(rinit.ranked, true, '랭킹전 시작');
+  const rs = rinit.players.find((p) => p.uid === A.id);
+  A.fi = N + rs.dist; A.lat = K.nearest(T, rs.x, rs.z, A.fi % N).lat;
+  await sleep(800);
+  while (A.fi < N * 2 + 3) {
+    A.fi = Math.min(N * 2 + 3, A.fi + 1.5); A.lat += Math.max(-0.8, Math.min(0.8, -A.lat));
+    const p = K.at(T, A.fi, A.lat);
+    send(A, { action: 'mv', id: rg, x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 45, f: 0 });
+    await sleep(66);
+  }
+  await sleep(3000);
+  const rend = A.ws.events.find((e) => e.type === 'game_kartend' && e.id === rg);
+  assert.ok(rend && rend.ranked, '랭킹전 끝');
+  assert.equal(rend.results[0].uid, A.id);
+  assert.ok(rend.rewards[A.id].drp > 0 && rend.rewards[B.id].drp < 0, 'RP: 이긴 사람 +, 진 사람 -');
+  assert.equal(rend.rewards[A.id].coins, Math.round((30 + 15 + 30) * 1.5), '랭킹전 코인 1.5배');
+  assert.equal(rend.rewards[A.id].gems, 3, '랭킹전 1등 젬 (오늘 첫 레이스 보상은 이미 받음)');
+  const rk = (await call(B.cookie, '/api/kart/ranking')).json;
+  assert.equal(rk.list.length, 2); assert.equal(rk.list[0].userId, A.id, '랭킹 1위');
+  assert.equal(rk.me.rank, 2);
 
   console.log('디톡 레이서 테스트 통과');
   srv.kill(); process.exit(0);

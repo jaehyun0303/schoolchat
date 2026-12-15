@@ -177,7 +177,40 @@
   const cache = {};
   const track = (k) => cache[k] || (cache[k] = build(TRACKS[k] || TRACKS[0]));
 
-  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, track, nearest, at, grid, wrap, rollItem };
+  // ----- 카트 -----
+  // 성능 차이는 작게(최고 카트도 기본보다 몇 % 빠른 정도) 둬요. 실력이 카트보다 중요하게.
+  // spd: 최고 속도·부스터 속도, acc: 가속, turn: 핸들·드리프트 회전, gauge: 게이지 차는 속도
+  // price: { coin } 은 레이스로 버는 코인, { gem } 은 젬(유료 재화)으로 사요.
+  // 가장 좋은 젬 카트(팬텀)와 가장 좋은 코인 카트(레전드)는 성능이 같아요 — 돈을 안 써도 같은 성능을 얻을 수 있게.
+  const KARTS = [
+    { id: 'basic', name: '디톡 기본 카트', desc: '처음 받는 카트. 무난하고 다루기 쉬워요.', price: null, tint: null, flame: 0x66ccff, spd: 1, acc: 1, turn: 1, gauge: 1 },
+    { id: 'bolt', name: '번개 스쿠터', desc: '출발과 가속이 빨라요.', price: { coin: 1500 }, tint: 0xFFD23F, flame: 0xFFE066, spd: 1.01, acc: 1.05, turn: 1, gauge: 1 },
+    { id: 'drift', name: '드리프트 킹', desc: '잘 돌고 게이지가 빨리 차요.', price: { coin: 3000 }, tint: 0x3DDC97, flame: 0x7CFFB2, spd: 1.01, acc: 1, turn: 1.04, gauge: 1.06 },
+    { id: 'comet', name: '혜성', desc: '최고 속도가 높아요.', price: { coin: 6000 }, tint: 0x5B8CFF, flame: 0x9DB8FF, spd: 1.03, acc: 1.02, turn: 1.01, gauge: 1.02 },
+    { id: 'thunder', name: '썬더 R', desc: '모든 성능이 고르게 좋아요. 골드 티어부터 살 수 있어요.', price: { coin: 12000 }, need: 1200, tint: 0xFF7A1A, flame: 0xFFB26B, spd: 1.04, acc: 1.03, turn: 1.02, gauge: 1.03 },
+    { id: 'legend', name: '레전드', desc: '코인으로 살 수 있는 최고 카트. 다이아몬드 티어부터.', price: { coin: 25000 }, need: 1500, tint: 0xE8E8F0, flame: 0xFFFFFF, spd: 1.05, acc: 1.04, turn: 1.03, gauge: 1.05 },
+    { id: 'nova', name: '노바 ✨', desc: '무지개 불꽃 부스터. 젬 카트.', price: { gem: 300 }, tint: 0xFF5FD2, flame: 'rainbow', spd: 1.04, acc: 1.03, turn: 1.02, gauge: 1.04 },
+    { id: 'phantom', name: '팬텀 👑', desc: '보랏빛 불꽃과 빛나는 몸체. 젬 카트.', price: { gem: 600 }, tint: 0x7B3FFF, flame: 0xB57BFF, glow: true, spd: 1.05, acc: 1.04, turn: 1.03, gauge: 1.05 }
+  ];
+  const kartOf = (id) => KARTS.find((k) => k.id === id) || KARTS[0];
+  const physCache = {};
+  function physFor(id) {
+    const k = kartOf(id);
+    if (physCache[k.id]) return physCache[k.id];
+    return (physCache[k.id] = Object.assign({}, PHYS, {
+      max: PHYS.max * k.spd, boost: PHYS.boost * k.spd, inst: PHYS.inst * k.spd, accel: PHYS.accel * k.acc,
+      turn: PHYS.turn * k.turn, driftTurn: PHYS.driftTurn * k.turn, gaugeRate: PHYS.gaugeRate * k.gauge
+    }));
+  }
+  // ----- 랭킹전 티어 (RP 기준) -----
+  const TIERS = [
+    { name: '루키', icon: '🌱', rp: 0, c: '#9CA3AF' }, { name: '브론즈', icon: '🥉', rp: 900, c: '#B8743A' }, { name: '실버', icon: '🥈', rp: 1050, c: '#94A3B8' },
+    { name: '골드', icon: '🥇', rp: 1200, c: '#EAB308' }, { name: '플래티넘', icon: '💠', rp: 1350, c: '#14B8A6' }, { name: '다이아몬드', icon: '💎', rp: 1500, c: '#3B82F6' },
+    { name: '마스터', icon: '👑', rp: 1700, c: '#A855F7' }
+  ];
+  const tierOf = (rp) => { let t = TIERS[0]; for (const x of TIERS) if (rp >= x.rp) t = x; return t; };
+
+  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, kartOf, physFor, tierOf, track, nearest, at, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

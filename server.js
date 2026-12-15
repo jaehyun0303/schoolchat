@@ -8,6 +8,7 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const webpush = require('web-push');
 const createGames = require('./games');
+const createKartShop = require('./kartshop');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -34,6 +35,7 @@ const run = async (sql, args = []) => {
   const r = await client.execute({ sql, args });
   return { id: Number(r.lastInsertRowid), changes: r.rowsAffected };
 };
+const kartShop = createKartShop({ client, get, run, all });
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -126,6 +128,7 @@ async function initDb() {
     try { await client.execute(`ALTER TABLE ${t} ADD COLUMN ${col}`); } catch { /* 이미 있음 */ }
   }
   await initPush();
+  await kartShop.init();
 }
 
 // ---------- 푸시 알림 (Web Push) ----------
@@ -497,6 +500,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT image FROM messages WHERE user_id = ? AND image IS NOT NULL)', args: [id] });
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT file FROM messages WHERE user_id = ? AND file IS NOT NULL)', args: [id] });
     await t.execute({ sql: 'DELETE FROM push_subs WHERE user_id = ?', args: [id] });
+    await kartShop.removeUser(t, id);
     if (u.avatar) await t.execute({ sql: 'DELETE FROM images WHERE name = ?', args: [u.avatar] });
     await t.execute({ sql: 'DELETE FROM blocks WHERE user_id = ? OR target_id = ?', args: [id, id] });
     await t.execute({ sql: 'DELETE FROM votes WHERE voter_id = ? OR target_id = ?', args: [id, id] });
@@ -526,6 +530,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+kartShop.routes(app, auth, wrap, bad);
 app.get('/api/push/key', auth, (req, res) => res.json({ key: VAPID_PUBLIC }));
 app.post('/api/push/subscribe', auth, wrap(async (req, res) => {
   const { endpoint, keys } = req.body.subscription || {};
@@ -1041,7 +1046,7 @@ server.on('upgrade', async (req, socket, head) => {
 
 // ---------- 미니게임 ----------
 const games = createGames({
-  memberIds, sendTo, sysMessage, nickOf,
+  memberIds, sendTo, sysMessage, nickOf, kartShop,
   convOf: (id) => get('SELECT * FROM convs WHERE id = ?', [id]),
   mutedLeft: async (convId, uid) => {
     const r = await get('SELECT muted_until FROM members WHERE conv_id = ? AND user_id = ?', [convId, uid]);

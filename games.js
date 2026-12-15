@@ -76,7 +76,7 @@ module.exports = function createGames(d) {
   }
   const err = (uid, text) => d.sendTo(uid, { type: 'game_error', text });
   const spy = createSpy(d, { finish: (g, text) => finish(g, text) });
-  const kart = createKart(d, { finish: (g, text) => finish(g, text) });
+  const kart = createKart(d, { finish: (g, text) => finish(g, text), reward: (results, ranked) => d.kartShop.reward(results, ranked) });
 
   // ----- 시작 -----
   async function start(g) {
@@ -101,9 +101,10 @@ module.exports = function createGames(d) {
       spy.start(g);
       await say(g, `🕵️ 밤의 학교 시작! ${g.players.length}명 중에 임포스터가 ${g.players.length >= 7 ? 2 : 1}명 숨어 있어요.`);
     } else if (g.type === 'kart') {
+      try { g.karts = await d.kartShop.equipped(g.players); } catch { g.karts = {}; }
       kart.start(g);
       const tr = KartMap.TRACKS[g.st.trackK];
-      await say(g, `🏎️ 디톡 레이서 출발! ${tr.icon} ${tr.name} · ${g.st.mode === 'item' ? '아이템전' : '스피드전'} · ${g.players.length}명`);
+      await say(g, `🏎️ 디톡 레이서 출발! ${g.st.ranked ? '🏆 랭킹전 · ' : ''}${tr.icon} ${tr.name} · ${g.st.mode === 'item' ? '아이템전' : '스피드전'} · ${g.players.length}명`);
     }
     await broadcast(g);
   }
@@ -188,7 +189,7 @@ module.exports = function createGames(d) {
       if (mine.length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
       if (m.kind === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기를 열 수 없어요.');
       const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
-      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)) };
+      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)), ranked: !!m.ranked };
       games.set(g.id, g);
       await broadcast(g);
       d.sendTo(uid, { type: 'game_open', id: g.id });
@@ -213,11 +214,13 @@ module.exports = function createGames(d) {
       if (g.type !== 'kart' || g.hostId !== uid || g.status !== 'lobby') return;
       if (m.mode === 'item' || m.mode === 'speed') g.opt.mode = m.mode;
       if (m.track != null) g.opt.track = Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0));
+      if (m.ranked != null) g.opt.ranked = !!m.ranked;
       return broadcast(g);
     }
     if (a === 'start') {
       if (g.hostId !== uid || g.status !== 'lobby') return;
       if (g.players.length < T.min) return err(uid, `${T.min}명 이상 모여야 시작할 수 있어요.`);
+      if (g.type === 'kart' && g.opt.ranked && g.players.length < 2) return err(uid, '랭킹전은 2명 이상 모여야 시작할 수 있어요.');
       return start(g);
     }
     if (a === 'cancel') {

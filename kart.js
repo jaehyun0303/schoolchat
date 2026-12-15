@@ -30,10 +30,10 @@ module.exports = function createKart(d, hooks) {
     const P = {};
     g.players.forEach((uid, k) => {
       const slot = order.indexOf(uid), s = K.grid(Tr, slot);
-      P[uid] = { k, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: [], shield: 0, stun: null, fin: 0, left: false };
+      P[uid] = { k, kart: K.kartOf((g.karts || {})[uid]).id, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: [], shield: 0, stun: null, fin: 0, left: false };
     });
     g.st = {
-      phase: 'count', trackK, mode: opt.mode === 'speed' ? 'speed' : 'item', laps: FAST ? 1 : Tr.def.laps,
+      phase: 'count', trackK, mode: opt.mode === 'speed' ? 'speed' : 'item', ranked: !!opt.ranked && g.players.length >= 2, rewards: null, laps: FAST ? 1 : Tr.def.laps,
       goAt: now + T.intro, endAt: 0, P, boxes: Tr.boxes.map(() => 0), hz: new Map(), hzSeq: 1, timers: [], results: null
     };
     g.st.tick = setInterval(() => tick(g), 66);
@@ -58,9 +58,9 @@ module.exports = function createKart(d, hooks) {
     const st = g.st, now = Date.now();
     ranks(g);
     return {
-      type: 'game_kart', id: g.id, phase: st.phase, track: st.trackK, mode: st.mode, laps: st.laps,
+      type: 'game_kart', id: g.id, phase: st.phase, track: st.trackK, mode: st.mode, ranked: st.ranked, rewards: st.rewards, laps: st.laps,
       goIn: st.goAt - now, endIn: st.endAt ? st.endAt - now : 0, me: uid,
-      players: g.players.map((u) => { const p = st.P[u]; return { uid: u, k: p.k, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dist: p.dist, rank: p.rank, fin: p.fin, left: p.left }; }),
+      players: g.players.map((u) => { const p = st.P[u]; return { uid: u, k: p.k, kart: p.kart, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dist: p.dist, rank: p.rank, fin: p.fin, left: p.left }; }),
       items: st.P[uid] ? st.P[uid].items : [], boxes: st.boxes.map((t) => Math.max(0, t - now)),
       hz: [...st.hz.values()].map(hzView), results: st.results
     };
@@ -89,11 +89,12 @@ module.exports = function createKart(d, hooks) {
     stop(g);
     const list = ranks(g);
     st.results = list.map(({ uid, p }) => ({ uid, rank: p.rank, time: p.fin || null, left: p.left }));
-    sendP(g, { type: 'game_kartend', id: g.id, results: st.results });
+    try { st.rewards = await hooks.reward(st.results.map((r) => ({ ...r })), st.ranked); } catch (e) { console.error('카트 보상 오류:', e.message); st.rewards = null; }
+    sendP(g, { type: 'game_kartend', id: g.id, results: st.results, rewards: st.rewards, ranked: st.ranked });
     const parts = [];
     for (const r of st.results) parts.push(r.time ? `${r.rank}등 ${await d.nickOf(r.uid)} (${fmt(r.time)})` : `${await d.nickOf(r.uid)} ${r.left ? '나감' : '리타이어'}`);
     const tr = K.TRACKS[st.trackK];
-    await hooks.finish(g, `🏎️ 디톡 레이서 · ${tr.icon} ${tr.name} (${st.mode === 'item' ? '아이템전' : '스피드전'}): ${parts.join(' / ')}`);
+    await hooks.finish(g, `🏎️ 디톡 레이서 · ${tr.icon} ${tr.name} (${st.ranked ? '랭킹전 · ' : ''}${st.mode === 'item' ? '아이템전' : '스피드전'}): ${parts.join(' / ')}`);
   }
 
   // ----- 아이템 효과 -----
@@ -168,7 +169,7 @@ module.exports = function createKart(d, hooks) {
       const moved = Math.hypot(x - p.x, z - p.z);
       const near = K.nearest(Tr, x, z, p.idx, 40);
       const back = K.wrap(near.i - p.idx, Tr.N);
-      const ok = m.rs ? near.d < 4 && back <= 6 && back >= -50 : moved <= K.PHYS.boost * 1.3 * dt + 2.5 && Math.abs(near.lat) <= Tr.half + 1.6;
+      const ok = m.rs ? near.d < 4 && back <= 6 && back >= -50 : moved <= K.physFor(p.kart).boost * 1.3 * dt + 2.5 && Math.abs(near.lat) <= Tr.half + 1.6;
       if (!ok) { d.sendTo(uid, { type: 'game_kartpos', id: g.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw }); p.lastAt = now; return; }
       p.x = x; p.z = z; p.y = y; p.yaw = yaw; p.lastAt = now;
       p.spd = num(m.spd, -50, 80) || 0;
