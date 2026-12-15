@@ -178,20 +178,32 @@
   const track = (k) => cache[k] || (cache[k] = build(TRACKS[k] || TRACKS[0]));
 
   // ----- 카트 -----
-  // 성능 차이는 작게(최고 카트도 기본보다 몇 % 빠른 정도) 둬요. 실력이 카트보다 중요하게.
-  // spd: 최고 속도·부스터 속도, acc: 가속, turn: 핸들·드리프트 회전, gauge: 게이지 차는 속도
-  // price: { coin } 은 레이스로 버는 코인, { gem } 은 젬(유료 재화)으로 사요.
-  // 가장 좋은 젬 카트(팬텀)와 가장 좋은 코인 카트(레전드)는 성능이 같아요 — 돈을 안 써도 같은 성능을 얻을 수 있게.
+  // 카트마다 성격이 달라요. 한쪽이 좋으면 다른 쪽이 아쉬워요(장단점). 차이는 몇 % 정도라 실력이 더 중요해요.
+  //  spd 최고 속도·부스터 속도, acc 가속, turn 핸들, gauge 게이지 차는 속도,
+  //  weight 몸싸움(무거울수록 부딪혀도 덜 밀리고 상대를 더 밀어내요),
+  //  drift 드리프트 성격(1보다 크면 날카롭게 확 꺾이고 금방 펴져요, 작으면 묵직하게 천천히 돌고 길게 미끄러져요)
+  // price: { coin } 레이스로 버는 코인, { gem } 젬(유료 재화). need: 살 수 있는 최소 RP(티어)
   const KARTS = [
-    { id: 'basic', name: '디톡 기본 카트', desc: '처음 받는 카트. 무난하고 다루기 쉬워요.', price: null, tint: null, flame: 0x66ccff, spd: 1, acc: 1, turn: 1, gauge: 1 },
-    { id: 'bolt', name: '번개 스쿠터', desc: '출발과 가속이 빨라요.', price: { coin: 1500 }, tint: 0xFFD23F, flame: 0xFFE066, spd: 1.01, acc: 1.05, turn: 1, gauge: 1 },
-    { id: 'drift', name: '드리프트 킹', desc: '잘 돌고 게이지가 빨리 차요.', price: { coin: 3000 }, tint: 0x3DDC97, flame: 0x7CFFB2, spd: 1.01, acc: 1, turn: 1.04, gauge: 1.06 },
-    { id: 'comet', name: '혜성', desc: '최고 속도가 높아요.', price: { coin: 6000 }, tint: 0x5B8CFF, flame: 0x9DB8FF, spd: 1.03, acc: 1.02, turn: 1.01, gauge: 1.02 },
-    { id: 'thunder', name: '썬더 R', desc: '모든 성능이 고르게 좋아요. 골드 티어부터 살 수 있어요.', price: { coin: 12000 }, need: 1200, tint: 0xFF7A1A, flame: 0xFFB26B, spd: 1.04, acc: 1.03, turn: 1.02, gauge: 1.03 },
-    { id: 'legend', name: '레전드', desc: '코인으로 살 수 있는 최고 카트. 다이아몬드 티어부터.', price: { coin: 25000 }, need: 1500, tint: 0xE8E8F0, flame: 0xFFFFFF, spd: 1.05, acc: 1.04, turn: 1.03, gauge: 1.05 },
-    { id: 'nova', name: '노바 ✨', desc: '무지개 불꽃 부스터. 젬 카트.', price: { gem: 300 }, tint: 0xFF5FD2, flame: 'rainbow', spd: 1.04, acc: 1.03, turn: 1.02, gauge: 1.04 },
-    { id: 'phantom', name: '팬텀 👑', desc: '보랏빛 불꽃과 빛나는 몸체. 젬 카트.', price: { gem: 600 }, tint: 0x7B3FFF, flame: 0xB57BFF, glow: true, spd: 1.05, acc: 1.04, turn: 1.03, gauge: 1.05 }
+    { id: 'basic', name: '디톡 기본 카트', desc: '처음 받는 카트. 모든 게 보통이라 연습하기 좋아요.', price: null, tint: null, flame: 0x66ccff,
+      spd: 1, acc: 1, turn: 1, gauge: 1, weight: 1, drift: 1 },
+    { id: 'bolt', name: '번개 스쿠터', desc: '가볍고 출발이 빨라요. 대신 몸싸움에 약해서 잘 튕겨 나가요.', price: { coin: 1500 }, tint: 0xFFD23F, flame: 0xFFE066,
+      spd: 1.01, acc: 1.06, turn: 1.02, gauge: 1, weight: 0.78, drift: 1.12 },
+    { id: 'drift', name: '드리프트 킹', desc: '드리프트가 아주 날카롭게 꺾이고 게이지가 빨리 차요. 최고 속도는 보통.', price: { coin: 3000 }, tint: 0x3DDC97, flame: 0x7CFFB2,
+      spd: 1, acc: 1.01, turn: 1.05, gauge: 1.07, weight: 0.9, drift: 1.28 },
+    { id: 'comet', name: '혜성', desc: '직선에서 제일 빨라요. 드리프트는 묵직해서 일찍 꺾어야 해요.', price: { coin: 6000 }, tint: 0x5B8CFF, flame: 0x9DB8FF,
+      spd: 1.04, acc: 1.01, turn: 0.97, gauge: 1.01, weight: 1.05, drift: 0.86 },
+    { id: 'thunder', name: '썬더 R', desc: '몸싸움 최강 탱크. 부딪히면 상대를 밀어내요. 가속과 드리프트는 둔해요. 골드 티어부터.', price: { coin: 12000 }, need: 1200, tint: 0xFF7A1A, flame: 0xFFB26B,
+      spd: 1.03, acc: 0.98, turn: 0.99, gauge: 1.03, weight: 1.4, drift: 0.8 },
+    { id: 'legend', name: '레전드', desc: '빈틈없는 올라운더. 모든 성능이 고르게 높아요. 다이아몬드 티어부터.', price: { coin: 25000 }, need: 1500, tint: 0xE8E8F0, flame: 0xFFFFFF,
+      spd: 1.04, acc: 1.04, turn: 1.03, gauge: 1.04, weight: 1.12, drift: 1.05 },
+    { id: 'nova', name: '노바 ✨', desc: '무지개 불꽃. 날렵한 드리프트와 빠른 게이지, 대신 가벼워서 몸싸움은 약해요.', price: { gem: 300 }, tint: 0xFF5FD2, flame: 'rainbow',
+      spd: 1.03, acc: 1.04, turn: 1.04, gauge: 1.06, weight: 0.85, drift: 1.2 },
+    { id: 'phantom', name: '팬텀 👑', desc: '보랏빛 몸체. 빠르고 묵직한 몸싸움형, 드리프트는 길게 미끄러지는 편이에요.', price: { gem: 600 }, tint: 0x7B3FFF, flame: 0xB57BFF, glow: true,
+      spd: 1.045, acc: 1.02, turn: 1.01, gauge: 1.03, weight: 1.28, drift: 0.92 }
   ];
+  // 화면에 보여 줄 말
+  const driftWord = (v) => (v >= 1.25 ? '아주 날카로움' : v >= 1.15 ? '날카로움' : v >= 1.06 ? '약간 날카로움' : v > 0.95 ? '보통' : v > 0.89 ? '약간 묵직함' : v > 0.83 ? '묵직함' : '아주 묵직함');
+  const weightWord = (v) => (v >= 1.3 ? '아주 강함' : v >= 1.1 ? '강함' : v > 0.92 ? '보통' : v > 0.82 ? '약함' : '아주 약함');
   const kartOf = (id) => KARTS.find((k) => k.id === id) || KARTS[0];
   const physCache = {};
   function physFor(id) {
@@ -199,7 +211,11 @@
     if (physCache[k.id]) return physCache[k.id];
     return (physCache[k.id] = Object.assign({}, PHYS, {
       max: PHYS.max * k.spd, boost: PHYS.boost * k.spd, inst: PHYS.inst * k.spd, accel: PHYS.accel * k.acc,
-      turn: PHYS.turn * k.turn, driftTurn: PHYS.driftTurn * k.turn, gaugeRate: PHYS.gaugeRate * k.gauge
+      turn: PHYS.turn * k.turn, driftTurn: PHYS.driftTurn * k.turn, gaugeRate: PHYS.gaugeRate * k.gauge,
+      // 날카로운 카트: 확 꺾이고(snap·slipRate↑) 금방 펴져요(release·counter↑). 묵직한 카트: 천천히 돌고 오래 미끄러져요
+      snap: PHYS.snap * k.drift, slipRate: PHYS.slipRate * k.drift, counterRate: PHYS.counterRate * k.drift,
+      releaseRate: PHYS.releaseRate * k.drift, maxSlip: PHYS.maxSlip * (0.82 + 0.18 * k.drift),
+      slipDrag: PHYS.slipDrag * (1.25 - 0.25 * k.drift), weight: k.weight
     }));
   }
   // ----- 랭킹전 티어 (RP 기준) -----
@@ -210,7 +226,7 @@
   ];
   const tierOf = (rp) => { let t = TIERS[0]; for (const x of TIERS) if (rp >= x.rp) t = x; return t; };
 
-  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, kartOf, physFor, tierOf, track, nearest, at, grid, wrap, rollItem };
+  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

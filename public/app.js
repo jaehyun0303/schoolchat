@@ -431,6 +431,7 @@ function renderSide() {
       profilePhotoButtons(),
       h('button', { class: 'btn-out', onclick: logout }, '로그아웃'),
       pushSection(),
+      h('button', { class: 'btn-line btn-notes', onclick: () => showPatchNotes(true) }, '📢 업데이트 소식'),
       installEvt && h('button', { class: 'btn-install', onclick: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderSide(); } }, '앱으로 설치하기'),
       !installEvt && !matchMedia('(display-mode: standalone)').matches && h('p', { class: 'install-hint' }, '앱으로 쓰려면 브라우저 메뉴(⋮)에서 "앱 설치" 또는 "홈 화면에 추가"를 눌러요.'),
       blockedSection(),
@@ -861,6 +862,26 @@ function inAppNotice(c, m) {
 function reportFocus() { wsSend({ type: 'focus', on: document.visibilityState === 'visible' && document.hasFocus() }); }
 document.addEventListener('visibilitychange', reportFocus);
 for (const ev of ['focus', 'blur', 'pageshow', 'pagehide']) window.addEventListener(ev, () => setTimeout(reportFocus, 0));
+
+// ---------- 패치노트 ----------
+// 아직 안 본 업데이트가 있으면 들어올 때 한 번 보여 줘요. all=true면 설정에서 전체 보기.
+function showPatchNotes(all) {
+  if (typeof PATCH_NOTES === 'undefined' || !PATCH_NOTES.length) return;
+  const key = 'patch-seen', latest = PATCH_NOTES[0].v;
+  let seen = '';
+  try { seen = localStorage.getItem(key) || ''; } catch { /* 무시 */ }
+  // 처음 보는 사람에게는 지난 기록 말고 가장 최근 업데이트 하나만 보여 줘요
+  const fresh = seen ? PATCH_NOTES.filter((n) => n.v > seen) : [PATCH_NOTES[0]];
+  const list = all ? PATCH_NOTES : fresh;
+  if (!list.length) return;
+  try { localStorage.setItem(key, latest); } catch { /* 무시 */ }
+  openSheet(all ? '📢 업데이트 소식' : '📢 새 업데이트가 있어요!', () => [
+    h('div', { class: 'pn' }, list.map((n, i) => h('section', { class: 'pn-i' + (!all || i === 0 ? ' new' : '') },
+      h('div', { class: 'pn-h' }, h('b', null, n.title), h('span', null, n.date.replace(/-/g, '.'))),
+      h('ul', null, n.items.map((t) => h('li', null, t)))))),
+    h('button', { class: 'btn-install', onclick: closeSheet }, '확인')
+  ], 'sheet-sm');
+}
 
 function wsSend(obj) {
   if (S.ws && S.ws.readyState === 1) { S.ws.send(JSON.stringify(obj)); return true; }
@@ -1493,6 +1514,7 @@ async function boot() {
   connectWs();
   restorePush();
   refreshPush();
+  showPatchNotes(false);
   const wanted = Number(new URLSearchParams(location.search).get('conv'));
   if (wanted && S.convs.has(wanted)) { history.replaceState(null, '', '/'); openConv(wanted); }
   let join = null;

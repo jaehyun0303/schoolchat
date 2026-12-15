@@ -444,7 +444,7 @@ const Kart = (() => {
     const km = kartMesh(colorOf(p.k), p.kart);
     const lab = labelSprite(nick(p.uid), colorOf(p.k)); lab.position.y = 2.6; km.g.add(lab);
     V.scene.add(km.g);
-    V.others.set(p.uid, { km, k: p.k, buf: [{ t: now(), x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 0, f: 0 }], rank: p.rank, dist: p.dist, fin: p.fin, left: p.left, stun: null, shieldT: 0, shrinkT: 0 });
+    V.others.set(p.uid, { km, k: p.k, kart: p.kart, buf: [{ t: now(), x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 0, f: 0 }], rank: p.rank, dist: p.dist, fin: p.fin, left: p.left, stun: null, shieldT: 0, shrinkT: 0 });
   }
   function addHz(hz) {
     if (!V.scene || V.hz.has(hz.id)) return;
@@ -813,16 +813,24 @@ const Kart = (() => {
       me.vx *= Math.exp(-1.2 * dt); me.vz *= Math.exp(-1.2 * dt);
       n = KM.nearest(T, me.x, me.z, n.i, 4);
     }
-    // 다른 카트와 부딪힘
+    // 다른 카트와 부딪힘 (몸싸움): 무거운 카트일수록 덜 밀리고, 가벼운 카트는 많이 튕겨 나가요
     for (const [, o] of V.others) {
       if (o.left) continue;
       const p = o.km.g.position, dx = me.x - p.x, dz = me.z - p.z, dd = Math.hypot(dx, dz);
       if (dd < 2.3 && dd > 0.01 && Math.abs(me.y - p.y) < 2.5) {
+        const wMe = PH.weight || 1, wO = KM.physFor(o.kart).weight || 1;
+        const share = wO / (wMe + wO); // 내가 밀리는 몫 (0.5면 똑같이 밀려요)
         const nx = dx / dd, nz = dz / dd, push = 2.3 - dd;
-        me.x += nx * push * 0.6; me.z += nz * push * 0.6;
-        const vin = me.vx * nx + me.vz * nz;
-        if (vin < 0) { me.vx -= nx * vin * 1.4; me.vz -= nz * vin * 1.4; }
-        me.vx += nx * 2; me.vz += nz * 2;
+        me.x += nx * push * share * 1.2; me.z += nz * push * share * 1.2;
+        // 상대 속도는 마지막으로 받은 위치의 방향·빠르기로 어림해요
+        const lb = o.buf[o.buf.length - 1] || {}, ovx = Math.sin(lb.yaw || 0) * (lb.spd || 0), ovz = Math.cos(lb.yaw || 0) * (lb.spd || 0);
+        const vin = (me.vx - ovx) * nx + (me.vz - ovz) * nz; // 서로 다가가는 빠르기 (음수)
+        if (vin < 0) {
+          const k = 2.6 * share;
+          me.vx -= nx * vin * k; me.vz -= nz * vin * k;
+          if (-vin > 9) { me.shake = Math.max(me.shake || 0, Math.min(0.5, -vin * share / 25)); if (me.drift && share > 0.55) { me.drift = 0; me.instUsed = true; me.endAt = t; } }
+        }
+        me.vx += nx * 2 * share * 2; me.vz += nz * 2 * share * 2;
       }
     }
     // 높이와 진행
@@ -1120,7 +1128,10 @@ const Kart = (() => {
       r.tierUp && h('p', { class: 'kt-rw-up' }, `🎉 ${r.tierUp} 티어 달성!`),
       (r.notes || []).map((n) => h('p', null, n)));
   }
-  const statBar = (label, v) => h('div', { class: 'kt-st' }, h('span', null, label), h('i', null, h('u', { style: `width:${Math.round(40 + (v - 1) * 1000)}%` })));
+  // 막대 길이: 카트들 사이에서 어느 정도인지 (lo~hi 범위를 15~100%로)
+  const RANGE = { spd: [0.99, 1.05], acc: [0.97, 1.07], turn: [0.96, 1.06], gauge: [0.99, 1.08], weight: [0.75, 1.42], drift: [0.78, 1.3] };
+  const statBar = (label, key, v, word) => h('div', { class: 'kt-st' }, h('span', null, label),
+    h('i', null, h('u', { style: `width:${Math.round(15 + 85 * clamp((v - RANGE[key][0]) / (RANGE[key][1] - RANGE[key][0]), 0, 1))}%` })), h('em', null, word || ''));
   async function openGarage() {
     await loadMe(true);
     const draw = () => {
@@ -1146,7 +1157,8 @@ const Kart = (() => {
           return h('div', { class: 'kt-gc' + (on ? ' on' : '') + (k.price && k.price.gem ? ' premium' : '') },
             h('div', { class: 'kt-gsw', style: `--sw:${sw}` }, h('span', null, '🏎️')),
             h('div', { class: 'kt-gi' }, h('b', null, k.name), h('i', null, k.desc),
-              statBar('속도', k.spd), statBar('가속', k.acc), statBar('핸들', k.turn), statBar('게이지', k.gauge)),
+              statBar('속도', 'spd', k.spd), statBar('가속', 'acc', k.acc), statBar('핸들', 'turn', k.turn), statBar('게이지', 'gauge', k.gauge),
+              statBar('몸싸움', 'weight', k.weight, KM.weightWord(k.weight)), statBar('드리프트', 'drift', k.drift, KM.driftWord(k.drift))),
             btn);
         }))
       ];
