@@ -74,6 +74,15 @@ function fetchPreview(url) {
   return LPwait.get(url);
 }
 const PLAY = '<path d="M8 5.5v13l11-6.5z" fill="#fff" stroke="none"/>';
+// 인스타그램 게시물·릴스 주소 → { kind, id }
+function igOf(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  if (!/^(www\.|m\.)?instagram\.com$/.test(u.hostname)) return null;
+  const m = /^\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]{5,40})/.exec(u.pathname);
+  if (!m) return null;
+  return { kind: m[1] === 'reels' ? 'reel' : m[1], id: m[2] };
+}
 function linkCard(m) {
   if (!m.text || m.deleted) return null;
   const first = findUrls(m.text)[0];
@@ -81,6 +90,16 @@ function linkCard(m) {
   const url = first.url;
   const yt = ytOf(url);
   const keepBottom = () => { const b = el.msgs; if (b.scrollHeight - b.scrollTop - b.clientHeight < 260) b.scrollTop = b.scrollHeight; };
+  const ig = !yt && igOf(url);
+  if (ig) {
+    const t0 = LP.get(url)?.title;
+    const title = h('b', null, (t0 && !/^instagram$/i.test(t0.trim()) && t0) || (ig.kind === 'reel' ? 'Instagram 릴스' : 'Instagram 게시물'));
+    const card = h('button', { type: 'button', class: 'igc', 'aria-label': '인스타그램 게시물 보기', onclick: () => openInstagram(ig, url) },
+      h('span', { class: 'igc-logo' }, svg(IG_ICON, 22, '#fff', 2)),
+      h('span', { class: 'ytc-m' }, title, h('i', null, 'Instagram · 눌러서 디톡에서 보기')));
+    if (!LP.has(url)) fetchPreview(url).then((d) => { if (d && d.title && !/^instagram$/i.test(d.title.trim())) title.textContent = d.title; });
+    return card;
+  }
   if (yt) {
     const title = h('b', null, LP.get(url)?.title || 'YouTube 영상');
     const by = h('i', null, LP.get(url)?.author ? LP.get(url).author + ' · YouTube' : 'YouTube · 눌러서 디톡에서 보기');
@@ -111,23 +130,34 @@ function linkCard(m) {
 // ----- 디톡 안 유튜브 플레이어 (크게 보기 ↔ 작게 띄워 놓고 채팅) -----
 const YT = { box: null, frame: null };
 function openYouTube(yt, title) {
+  openPlayer({
+    src: `https://www.youtube-nocookie.com/embed/${yt.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1` + (yt.start ? '&start=' + yt.start : ''),
+    title: title || 'YouTube', ext: `https://www.youtube.com/watch?v=${yt.id}` + (yt.start ? '&t=' + yt.start + 's' : ''), site: '유튜브', tall: yt.shorts
+  });
+}
+const IG_ICON = '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/>';
+// 인스타그램 공개 게시물은 인스타가 허락한 '퍼가기(embed)' 화면으로 디톡 안에서 볼 수 있어요
+function openInstagram(ig, url) {
+  openPlayer({ src: `https://www.instagram.com/${ig.kind}/${ig.id}/embed/captioned/`, title: ig.kind === 'reel' ? 'Instagram 릴스' : 'Instagram 게시물',
+    ext: url || `https://www.instagram.com/${ig.kind}/${ig.id}/`, site: '인스타그램', tall: true, ig: true });
+}
+function openPlayer({ src, title, ext, site, tall, ig }) {
   closeYouTube();
-  const src = `https://www.youtube-nocookie.com/embed/${yt.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1` + (yt.start ? '&start=' + yt.start : '');
-  YT.frame = h('iframe', { src, title: title || 'YouTube 영상', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '',
+  YT.frame = h('iframe', { src, title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '',
     referrerpolicy: 'strict-origin-when-cross-origin' });
-  const watchUrl = `https://www.youtube.com/watch?v=${yt.id}` + (yt.start ? '&t=' + yt.start + 's' : '');
+  const watchUrl = ext;
   const miniBtn = h('button', { type: 'button', class: 'yt-b', 'aria-label': '작게 보기', title: '작게 띄워 놓고 채팅하기', onclick: () => setYtMini(!YT.box.classList.contains('mini')) },
     svg('<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor"/>', 18, 'currentColor', 2));
   YT.mini = miniBtn;
   const head = h('div', { class: 'yt-h' },
-    h('span', { class: 'yt-logo' }, svg(PLAY, 12, '#fff', 0)),
-    h('b', { class: 'yt-t' }, title || 'YouTube'),
+    ig ? h('span', { class: 'yt-logo ig' }, svg(IG_ICON, 13, '#fff', 2.2)) : h('span', { class: 'yt-logo' }, svg(PLAY, 12, '#fff', 0)),
+    h('b', { class: 'yt-t' }, title),
     miniBtn,
-    h('a', { class: 'yt-b', href: watchUrl, target: '_blank', rel: 'noopener noreferrer', 'aria-label': '유튜브에서 열기', title: '유튜브에서 열기',
+    h('a', { class: 'yt-b', href: watchUrl, target: '_blank', rel: 'noopener noreferrer', 'aria-label': site + '에서 열기', title: site + '에서 열기',
       onclick: () => setTimeout(closeYouTube, 100) },
       svg('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', 18, 'currentColor', 2)),
     h('button', { type: 'button', class: 'yt-b', 'aria-label': '닫기', title: '닫기', onclick: closeYouTube }, svg(IC.close, 18, 'currentColor', 2.2)));
-  const panel = h('div', { class: 'yt-p' + (yt.shorts ? ' tall' : ''), role: 'dialog', 'aria-label': '유튜브 플레이어' }, head, h('div', { class: 'yt-v' }, YT.frame));
+  const panel = h('div', { class: 'yt-p' + (tall ? ' tall' : '') + (ig ? ' igp' : ''), role: 'dialog', 'aria-label': site + ' 보기' }, head, h('div', { class: 'yt-v' }, YT.frame));
   YT.box = h('div', { class: 'yt', onmousedown: (e) => { if (e.target === YT.box) setYtMini(true); } }, panel);
   YT.box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !YT.box.classList.contains('mini')) setYtMini(true); });
   document.body.append(YT.box);
@@ -500,4 +530,49 @@ function openStickerMaker(after) {
     ];
   }, 'sheet-stk');
   if (S.sheet) S.sheet.static = true;
+}
+
+// ================= 다른 앱 바로가기 (카카오톡 · 인스타그램 · 유튜브) =================
+// 카톡·인스타·유튜브 사이트는 보안 때문에 다른 사이트 안에 통째로 띄울 수 없어요(그쪽에서 막아 둠).
+// 그래서 앱(또는 새 탭)으로 열고, 유튜브 영상과 인스타 게시물은 링크를 붙여 넣으면 디톡 안에서 바로 봐요.
+const isAndroid = () => /Android/i.test(navigator.userAgent);
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function openKakao() {
+  const url = isAndroid() ? 'intent://launch#Intent;scheme=kakaotalk;package=com.kakao.talk;end' : 'kakaotalk://launch';
+  const t = setTimeout(() => { if (!document.hidden) toast('카카오톡이 안 열리면 앱이 설치돼 있는지 확인해 주세요. (카카오톡은 웹 버전이 없어요)'); }, 1600);
+  document.addEventListener('visibilitychange', () => clearTimeout(t), { once: true });
+  location.href = url;
+}
+function openApps() {
+  openSheet('다른 앱 열기', () => {
+    const inp = h('input', { class: 'inp', type: 'url', placeholder: '유튜브·인스타그램 링크 붙여넣기', 'aria-label': '유튜브 또는 인스타그램 링크' });
+    const go = () => {
+      const v = inp.value.trim(), yt = ytOf(v), ig = igOf(v);
+      if (yt) { closeSheet(); openYouTube(yt, ''); } else if (ig) { closeSheet(); openInstagram(ig, v); }
+      else toast('유튜브 영상이나 인스타그램 게시물·릴스 링크를 넣어 주세요.');
+    };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    const tile = (cls, name, sub, icon, onclick, href) => h(href ? 'a' : 'button', href ? { class: 'app-t ' + cls, href, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button', class: 'app-t ' + cls, onclick },
+      h('span', { class: 'app-ic' }, icon), h('b', null, name), h('i', null, sub));
+    return [
+      h('div', { class: 'app-grid' },
+        tile('app-kk', '카카오톡', '앱 열기', h('span', { class: 'kk-txt' }, 'TALK'), openKakao),
+        tile('app-ig', '인스타그램', isAndroid() || isIOS() ? '앱 열기' : '새 탭에서 열기', svg(IG_ICON, 26, '#fff', 2), null, 'https://www.instagram.com/'),
+        tile('app-yt', '유튜브', isAndroid() || isIOS() ? '앱 열기' : '새 탭에서 열기', svg(PLAY, 24, '#fff', 0), null, 'https://www.youtube.com/')),
+      h('div', { class: 'app-in' }, h('b', null, '디톡 안에서 보기'),
+        h('span', null, '유튜브 영상·쇼츠, 인스타 게시물·릴스 링크를 붙여 넣으면 디톡을 떠나지 않고 볼 수 있어요. 채팅방에 보낸 링크도 누르면 바로 열려요.'),
+        h('div', { class: 'app-row' }, inp, h('button', { type: 'button', class: 'btn-install', onclick: go }, '열기'))),
+      h('p', { class: 'app-note' }, '카카오톡과 인스타그램은 보안 정책 때문에 다른 사이트 안에 통째로 띄울 수 없어서 앱으로 열려요.')
+    ];
+  }, 'sheet-sm');
+}
+// 채팅방 초대 링크를 카카오톡 등으로 보내기 (휴대폰 공유 창 → 카카오톡 선택)
+async function shareInvite(c) {
+  const url = location.origin + '/?join=' + c.code;
+  const text = `디톡 '${c.name}' 채팅방에 들어와! 초대 코드: ${c.code}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: '디톡 초대', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text + '\n' + url); toast('초대 링크를 복사했어요. 카톡에 붙여 넣어 보내세요!'); }
+  catch { toast('초대 링크: ' + url); }
 }

@@ -316,6 +316,8 @@ function buildApp() {
   el.rail = h('nav', { class: 'rail', 'aria-label': '메인 메뉴' },
     h('div', { class: 'logo-mark' }, svg(IC.chat, 24, '#fff', 2)),
     chatBtn, railBtn('friends', '친구', IC.friends), railBtn('settings', '설정', IC.settings),
+    h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
+      svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
     h('div', { style: 'flex:1' }),
     (el.meAv = h('span')));
 
@@ -725,6 +727,7 @@ function renderPeople() {
     h('div', { class: 'pg on' }, `온라인 · ${on.length}`), on.map((u) => person(u, false)),
     h('div', { class: 'pg off' }, `오프라인 · ${off.length}`), off.map((u) => person(u, true)),
     c.code && h('div', { class: 'codebox' }, '초대 코드', h('b', null, c.code)),
+    c.code && h('button', { type: 'button', class: 'btn-kakao sm', onclick: () => shareInvite(c) }, h('span', { class: 'kk-txt' }, 'TALK'), '카톡으로 초대'),
     c.kind === 'room' && h('button', { class: 'btn-manage', onclick: () => openRoomInfo(c.id) }, isOwner(c) ? '👑 채팅방 관리 · 침묵의 심판' : '채팅방 정보 · 나가기'));
 }
 
@@ -1207,6 +1210,7 @@ function openRoomInfo(convId) {
     return [
       nameRow,
       c.code && h('div', { class: 'codebox', style: 'margin:16px 0 0' }, '초대 코드 · 친구에게 알려 주면 들어올 수 있어요', h('b', null, c.code)),
+      c.code && h('button', { type: 'button', class: 'btn-kakao', onclick: () => shareInvite(c) }, h('span', { class: 'kk-txt' }, 'TALK'), '카톡으로 초대 링크 보내기'),
       owner && h('button', { class: 'btn-judge', onclick: () => openJudge(c.id) }, h('span', { class: 'jg-ic' }, '⚖️'),
         h('span', null, h('b', null, '침묵의 심판'), h('i', null, '떠드는 친구를 골라 잠시 조용히 시켜요'))),
       (!open || owner) && h('button', { class: 'btn-line', style: 'height:46px;margin-top:12px;font-size:15px', onclick: () => openInvite(c.id) }, '+ 친구 초대하기'),
@@ -1476,6 +1480,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 
 // ---------- 시작 ----------
 async function boot() {
+  // 초대 링크(/?join=코드)로 들어오면 로그인한 뒤에 그 방으로 들어가요
+  const jc = new URLSearchParams(location.search).get('join');
+  if (jc) { try { sessionStorage.setItem('join', jc); } catch { /* 무시 */ } history.replaceState(null, '', '/'); }
   try {
     await api('/api/state'); // 로그인 여부 확인
   } catch (ex) { return showLogin(); }
@@ -1488,6 +1495,12 @@ async function boot() {
   refreshPush();
   const wanted = Number(new URLSearchParams(location.search).get('conv'));
   if (wanted && S.convs.has(wanted)) { history.replaceState(null, '', '/'); openConv(wanted); }
+  let join = null;
+  try { join = sessionStorage.getItem('join'); sessionStorage.removeItem('join'); } catch { /* 무시 */ }
+  if (join && /^[A-Za-z0-9]{4,8}$/.test(join)) {
+    try { const r = await api('/api/rooms/join', { code: join }); await refreshState(); openConv(r.id); toast('초대받은 채팅방에 들어왔어요!'); }
+    catch (ex) { toast(ex.message); }
+  }
 }
 
 boot();
