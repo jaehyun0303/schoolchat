@@ -140,16 +140,28 @@
   }
 
   // 주행 감각 (서버는 속도 검사에만 써요)
+  // 숫자는 '디톡 레이서 게임 디자인 참고서' 기준이에요. (m/s, 초)
   const PHYS = {
-    max: 31, reverse: 9, boost: 42, inst: 37, accel: 15, brake: 28, drag: 0.5,
+    max: 31, reverse: 9, brake: 28, drag: 0.5,
+    accel: 12.6,           // 0 → 최고 속도까지 약 3초
+    boost: 31 * 1.35,      // 부스터: 최고 속도 +35%
+    inst: 31 * 1.15,       // 순간 부스터: +15%
+    start: 31 * 1.3,       // 출발 부스터: +30%
     turn: 1.75,            // 그냥 꺾을 때 도는 힘 (급커브는 드리프트가 필요해요)
     snap: 0.13,            // 드리프트를 시작하면 바로 빠지는 각도(rad) — 크면 '확 꺾이는' 느낌
     maxSlip: 0.6,          // 드리프트 최대 각도 (약 34도)
     slipRate: 1.5, counterRate: 4.0, releaseRate: 1.4,
     driftTurn: 1.9,        // 미끄러지면서 길이 휘는 힘
-    slipDrag: 0.11,        // 미끄러지는 각도만큼 줄어드는 속도
-    gaugeRate: 0.3, gaugeSnap: 0.07, // 짧게 한 번 ≈ 20%, 길게 ≈ 50%
-    boostTime: 1.8, instTime: 0.6, startTime: 1.1, instWindow: 0.5,
+    driftDrag: 0.08,       // 드리프트 중 1초마다 최고 속도의 8%씩 느려져요
+    gaugeRate: 0.35,       // 1초 미끄러질 때 (지금 속도/최고 속도) × 35% 차요
+    comboGauge: 1.5,       // 숏 드리프트 뒤 0.5초 안에 풀 드리프트 → 게이지가 1.5배 빨리 차요
+    comboGap: 0.5, shortDrift: 0.35,
+    boostTime: 2.5,        // 부스터 2.5초 (연달아 쓰면 시간이 더해져요)
+    boostStack: 5,         // 부스터 시간이 쌓일 수 있는 최대치
+    instTime: 0.6, instWindow: 0.5, instComboAdd: 0.1, instComboMax: 0.8,
+    startTime: 1.5,        // 출발 부스터 최대 1.5초 (타이밍이 어긋날수록 짧아요)
+    wallLoss: 0.4,         // 벽에 부딪히면 지금 속도의 40%를 잃어요 (정면일수록 더)
+    catchItem: 0.1, catchSpeed: 0.05, catchGap: 160, // 1등과 멀수록 최고 속도가 조금 올라가요
     draftNeed: 1.1, draftTime: 1.0,
     kartR: 1.15
   };
@@ -180,7 +192,7 @@
   // ----- 카트 -----
   // 카트마다 성격이 달라요. 한쪽이 좋으면 다른 쪽이 아쉬워요(장단점). 차이는 몇 % 정도라 실력이 더 중요해요.
   //  spd 최고 속도·부스터 속도, acc 가속, turn 핸들, gauge 게이지 차는 속도,
-  //  weight 몸싸움(무거울수록 부딪혀도 덜 밀리고 상대를 더 밀어내요),
+  //  boost 부스터 지속 시간, weight 몸싸움(무거울수록 부딪혀도 덜 밀리고 상대를 더 밀어내요),
   //  drift 드리프트 성격(1보다 크면 날카롭게 확 꺾이고 금방 펴져요, 작으면 묵직하게 천천히 돌고 길게 미끄러져요)
   // price: { coin } 레이스로 버는 코인, { gem } 젬(유료 재화). need: 살 수 있는 최소 RP(티어)
   const KARTS = [
@@ -194,12 +206,12 @@
       spd: 1.04, acc: 1.01, turn: 0.97, gauge: 1.01, weight: 1.05, drift: 0.86 },
     { id: 'thunder', name: '썬더 R', desc: '몸싸움 최강 탱크. 부딪히면 상대를 밀어내요. 가속과 드리프트는 둔해요. 골드 티어부터.', price: { coin: 12000 }, need: 1200, tint: 0xFF7A1A, flame: 0xFFB26B,
       spd: 1.03, acc: 0.98, turn: 0.99, gauge: 1.03, weight: 1.4, drift: 0.8 },
-    { id: 'legend', name: '레전드', desc: '빈틈없는 올라운더. 모든 성능이 고르게 높아요. 다이아몬드 티어부터.', price: { coin: 25000 }, need: 1500, tint: 0xE8E8F0, flame: 0xFFFFFF,
-      spd: 1.04, acc: 1.04, turn: 1.03, gauge: 1.04, weight: 1.12, drift: 1.05 },
+    { id: 'legend', name: '레전드', desc: '빈틈없는 올라운더. 코인으로 살 수 있는 카트 중 제일 좋아요. 다이아몬드 티어부터.', price: { coin: 25000 }, need: 1500, tint: 0xE8E8F0, flame: 0xFFFFFF,
+      spd: 1.04, acc: 1.04, turn: 1.03, gauge: 1.04, boost: 1.03, weight: 1.12, drift: 1.05 },
     { id: 'nova', name: '노바 ✨', desc: '무지개 불꽃. 날렵한 드리프트와 빠른 게이지, 대신 가벼워서 몸싸움은 약해요.', price: { gem: 300 }, tint: 0xFF5FD2, flame: 'rainbow',
-      spd: 1.03, acc: 1.04, turn: 1.04, gauge: 1.06, weight: 0.85, drift: 1.2 },
-    { id: 'phantom', name: '팬텀 👑', desc: '보랏빛 몸체. 빠르고 묵직한 몸싸움형, 드리프트는 길게 미끄러지는 편이에요.', price: { gem: 600 }, tint: 0x7B3FFF, flame: 0xB57BFF, glow: true,
-      spd: 1.045, acc: 1.02, turn: 1.01, gauge: 1.03, weight: 1.28, drift: 0.92 }
+      spd: 1.03, acc: 1.04, turn: 1.04, gauge: 1.06, boost: 1.04, weight: 0.85, drift: 1.2 },
+    { id: 'phantom', name: '팬텀 👑', desc: '최고의 카트. 속도·가속·게이지·부스터가 모두 제일 높고 몸싸움도 강해요. 드리프트는 살짝 날카로워요.', price: { gem: 600 }, tint: 0x7B3FFF, flame: 0xB57BFF, glow: true,
+      spd: 1.06, acc: 1.06, turn: 1.05, gauge: 1.08, boost: 1.08, weight: 1.25, drift: 1.08 }
   ];
   // 화면에 보여 줄 말
   const driftWord = (v) => (v >= 1.25 ? '아주 날카로움' : v >= 1.15 ? '날카로움' : v >= 1.06 ? '약간 날카로움' : v > 0.95 ? '보통' : v > 0.89 ? '약간 묵직함' : v > 0.83 ? '묵직함' : '아주 묵직함');
@@ -210,12 +222,12 @@
     const k = kartOf(id);
     if (physCache[k.id]) return physCache[k.id];
     return (physCache[k.id] = Object.assign({}, PHYS, {
-      max: PHYS.max * k.spd, boost: PHYS.boost * k.spd, inst: PHYS.inst * k.spd, accel: PHYS.accel * k.acc,
+      max: PHYS.max * k.spd, boost: PHYS.boost * k.spd, inst: PHYS.inst * k.spd, start: PHYS.start * k.spd, accel: PHYS.accel * k.acc,
       turn: PHYS.turn * k.turn, driftTurn: PHYS.driftTurn * k.turn, gaugeRate: PHYS.gaugeRate * k.gauge,
       // 날카로운 카트: 확 꺾이고(snap·slipRate↑) 금방 펴져요(release·counter↑). 묵직한 카트: 천천히 돌고 오래 미끄러져요
       snap: PHYS.snap * k.drift, slipRate: PHYS.slipRate * k.drift, counterRate: PHYS.counterRate * k.drift,
       releaseRate: PHYS.releaseRate * k.drift, maxSlip: PHYS.maxSlip * (0.82 + 0.18 * k.drift),
-      slipDrag: PHYS.slipDrag * (1.25 - 0.25 * k.drift), weight: k.weight
+      driftDrag: PHYS.driftDrag * (1.25 - 0.25 * k.drift), boostTime: PHYS.boostTime * (k.boost || 1), weight: k.weight
     }));
   }
   // ----- 랭킹전 티어 (RP 기준) -----

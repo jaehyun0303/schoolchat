@@ -316,6 +316,7 @@ function buildApp() {
   el.rail = h('nav', { class: 'rail', 'aria-label': '메인 메뉴' },
     h('div', { class: 'logo-mark' }, svg(IC.chat, 24, '#fff', 2)),
     chatBtn, railBtn('friends', '친구', IC.friends), railBtn('settings', '설정', IC.settings),
+    h('button', { class: 'rail-b rail-racer', 'aria-label': '디톡 레이서 로비로 가기', title: '디톡 레이서 로비로 가기', onclick: openRacerLobby }, h('span', { style: 'font-size:22px' }, '🏎️')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
     h('div', { style: 'flex:1' }),
@@ -327,11 +328,13 @@ function buildApp() {
   el.search.addEventListener('input', () => { S.q = el.search.value.trim().toLowerCase(); renderSide(); });
   el.tabs = h('div', { class: 'tabs' });
   el.banner = h('div', { class: 'online-banner' });
+  el.racer = h('button', { type: 'button', class: 'racer-go', onclick: openRacerLobby }, h('span', { class: 'rg-ic' }, '🏎️'),
+    h('span', { class: 'rg-t' }, h('b', null, '디톡 레이서 로비로 가기'), h('i', null, '친구들과 바로 레이스 한 판!')), h('span', { class: 'rg-ar' }, '›'));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
     h('div', { class: 'search' }, svg(IC.search, 18, '#5B6172', 2), h('label', { class: 'sr', for: 'q' }, '채팅방, 친구 검색'), el.search),
-    el.tabs, el.banner, el.list);
+    el.tabs, el.banner, el.racer, el.list);
 
   el.chatH = h('header', { class: 'chat-h' });
   el.findBar = h('div', { class: 'find' });
@@ -421,6 +424,7 @@ function renderSide() {
   const q = S.q;
   const onlineCount = [...S.users.values()].filter((u) => u.online && u.id !== S.me.id).length;
   el.banner.hidden = S.nav === 'settings';
+  el.racer.hidden = S.nav !== 'chats';
   el.banner.replaceChildren(h('i'), `지금 온라인인 친구 ${onlineCount}명`);
 
   if (S.nav === 'settings') {

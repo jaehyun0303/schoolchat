@@ -605,6 +605,25 @@ app.post('/api/rooms/join', auth, wrap(async (req, res) => {
   res.json({ id: c.id });
 }));
 
+// 디톡 레이서 로비: 모두가 같이 쓰는 오픈채팅방 하나 (없으면 만들어요). 초대 코드는 RACERS로 고정
+const RACER_CODE = 'RACERS';
+app.post('/api/kart/lobby', auth, wrap(async (req, res) => {
+  let c = await get('SELECT * FROM convs WHERE code = ?', [RACER_CODE]);
+  if (!c) {
+    const admin = await get("SELECT id FROM users WHERE username = 'leegen'");
+    await run('INSERT OR IGNORE INTO convs (kind, name, visibility, code, owner_id, created_at) VALUES (?,?,?,?,?,?)',
+      ['room', '🏎️ 디톡 레이서 로비', 'public', RACER_CODE, admin ? admin.id : req.user.id, Date.now()]);
+    c = await get('SELECT * FROM convs WHERE code = ?', [RACER_CODE]);
+  }
+  if (await get('SELECT 1 AS x FROM bans WHERE conv_id = ? AND user_id = ?', [c.id, req.user.id])) return bad(res, '레이서 로비에서 내보내져서 들어갈 수 없어요.', 403);
+  if (!(await isMember(c.id, req.user.id))) {
+    await addMember(c.id, req.user.id);
+    await sysMessage(c.id, req.user.id, `🏎️ ${req.user.nickname} 님이 레이서 로비에 들어왔어요.`);
+    await notifyConv(c.id, await memberIds(c.id));
+  }
+  res.json({ id: c.id });
+}));
+
 app.post('/api/dm', auth, wrap(async (req, res) => {
   const other = Number(req.body.userId);
   if (!other || other === req.user.id || !(await get('SELECT 1 AS x FROM users WHERE id = ?', [other]))) {

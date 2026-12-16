@@ -422,7 +422,7 @@ const Kart = (() => {
     for (const hz of st0.hz) addHz(hz);
     // 내 카트 물리 상태
     const mp = st0.players.find((p) => p.uid === S.me.id);
-    V.me = { x: mp.x, y: mp.y, z: mp.z, yaw: mp.yaw, vx: 0, vz: 0, idx: KM.nearest(T, mp.x, mp.z).i, dist: mp.dist, gauge: 0, boostT: 0, instT: 0, drift: 0, driftT: 0, relAt: -1, endAt: -9, instUsed: true, stun: null, shrinkT: 0, inkT: 0, shieldT: 0, wrongT: 0, resetT: 0, lapShown: 1, fin: !!mp.fin, steerV: 0, camYaw: mp.yaw, shake: 0, upAt: -1e9, startBoost: false, spinVis: 0 };
+    V.me = { x: mp.x, y: mp.y, z: mp.z, yaw: mp.yaw, vx: 0, vz: 0, idx: KM.nearest(T, mp.x, mp.z).i, dist: mp.dist, gauge: 0, boostT: 0, instT: 0, drift: 0, driftT: 0, relAt: -1, endAt: -9, instUsed: true, stun: null, shrinkT: 0, inkT: 0, shieldT: 0, wrongT: 0, resetT: 0, lapShown: 1, fin: !!mp.fin, steerV: 0, camYaw: mp.yaw, shake: 0, upAt: -1e9, startBoost: false, spinVis: 0, startT: 0, instCombo: 0, instLast: -1e9, shortEnd: -1e9, combo: false, catchF: 0 };
     V.items = st0.mode === 'item' ? (st0.items || []) : [];
     hud();
     V.ready = true;
@@ -488,7 +488,7 @@ const Kart = (() => {
     H.lines = h('div', { class: 'kt-lines' });
     H.warn = h('div', { class: 'kt-warn' });
     H.help = h('div', { class: 'kt-help' }, isTouch() ? '왼쪽 ◀ ▶ 방향 · 오른쪽 드리프트/아이템 · 가속은 자동, ⬆을 톡 누르면 순간부스터'
-      : '↑ 가속 · ↓ 브레이크 · ← → 방향 · Shift 드리프트 · Ctrl ' + (st.mode === 'item' ? '아이템' : '부스터') + ' · R 트랙 복귀');
+      : '↑ 가속 · ↓ 브레이크 · ← → 방향 · Shift 드리프트 · Ctrl ' + (st.mode === 'item' ? '아이템 · Alt 버리기' : '부스터') + ' · R 복귀');
     H.tools = h('div', { class: 'kt-tools' },
       h('button', { type: 'button', class: 'kt-tb', title: '소리', onclick: (e) => { muted = !muted; try { localStorage.setItem('kart-mute', muted ? '1' : '0'); } catch { /* */ } if (V.au) V.au.master.gain.value = muted ? 0 : 0.35; else audioInit(); e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); } }, muted ? '🔇' : '🔊'),
       h('button', { type: 'button', class: 'kt-tb', title: '저사양 모드', onclick: (e) => { V.low = !V.low; try { localStorage.setItem('kart-low', V.low ? '1' : '0'); } catch { /* */ } V.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, V.low ? 1 : 1.75)); V.resize(); e.currentTarget.classList.toggle('on', V.low); e.currentTarget.blur(); } }, '🐢'));
@@ -511,7 +511,7 @@ const Kart = (() => {
     };
     V.autoGas = true;
     V.wrap.append(h('div', { class: 'kt-padl' }, btn('◀', 'ArrowLeft'), btn('▶', 'ArrowRight')),
-      h('div', { class: 'kt-padr' }, btn('⬇', 'ArrowDown', 'sm'), btn('⬆', 'TapUp', 'sm'), btn('드리프트', 'Shift', 'drift'), btn(V.st.mode === 'item' ? '아이템' : '부스터', 'Control', 'item')));
+      h('div', { class: 'kt-padr' }, btn('⬇', 'ArrowDown', 'sm'), btn('⬆', 'TapUp', 'sm'), btn('드리프트', 'Shift', 'drift'), btn(V.st.mode === 'item' ? '아이템' : '부스터', 'Control', 'item'), V.st.mode === 'item' && btn('버리기', 'Alt', 'sm')));
   }
   function renderItems() {
     if (!V.H) return;
@@ -544,11 +544,11 @@ const Kart = (() => {
   }
 
   // ---------- 입력 ----------
-  const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift', 'Control', 'KeyR']);
+  const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift', 'Control', 'Alt', 'KeyR']);
   function onKey(e, down) {
     if (!V || !V.ready) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    const k = e.key === 'Shift' || e.key === 'Control' ? e.key : e.code && e.code.startsWith('Key') ? e.code : e.key;
+    const k = e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' ? e.key : e.code && e.code.startsWith('Key') ? e.code : e.key;
     if (!GAME_KEYS.has(k)) return;
     e.preventDefault();
     if (down) audioInit();
@@ -562,25 +562,35 @@ const Kart = (() => {
     if (down && !V.keys[k]) {
       if (k === 'ArrowUp') onUpPress(t);
       if (k === 'Control') useItem();
+      if (k === 'Alt') dropItem();
+      // 물풍선에 갇혔을 때 ←→를 번갈아 연타하면 빨리 빠져나와요
+      if ((k === 'ArrowLeft' || k === 'ArrowRight') && V.me.stun && V.me.stun.eff === 'trap' && V.me.lastMash !== k) {
+        V.me.lastMash = k; V.me.stun.t = Math.max(0.05, V.me.stun.t - 0.14); gsend(V.g, { action: 'esc' });
+      }
       if (k === 'KeyR') V.me.resetT = 0.35;
     }
     V.keys[k] = down;
   }
   function onUpPress(t) {
     const me = V.me, goAt = V.goAt;
-    // 출발 부스터: 출발 신호 바로 직전~직후에 ↑
+    // 출발 부스터: 출발 신호(GO)에 맞춰 ↑ — ±0.1초 안이면 1.5초(+30%), 어긋날수록 짧아져요. ↑를 떼면 끝나요
     if (!me.startTried && goAt && t > goAt - 2000 && t < goAt + 600) {
       me.startTried = true;
-      if (t >= goAt - 450 && t <= goAt + 160) { me.instT = PH.startTime; me.boostKind = 'start'; sfx('boost'); flash('출발 부스터!', 'blue'); }
+      const off = Math.abs(t - goAt) / 1000;
+      const dur = off <= 0.1 ? PH.startTime : off <= 0.5 ? PH.startTime * (1 - (off - 0.1) / 0.4) * 0.8 : 0;
+      if (dur > 0.15) { me.startT = dur; sfx('boost'); flash(off <= 0.1 ? '퍼펙트 출발 부스터!' : '출발 부스터!', 'blue'); }
       return;
     }
     if (V.phase !== 'race') return;
-    // 순간 부스터: 드리프트를 풀고 카트가 다시 똑바로 서는 순간 ↑
     // 순간 부스터: 드리프트 중에 ↑를 뗐다가, 카트가 다시 똑바로 서는 순간(드리프트가 끝나기 직전~끝나고 0.5초) ↑를 다시 눌러요
+    // 연달아 성공하면(콤보) 타이밍 창이 조금씩 넓어져요
     if (me.instUsed || me.driftT < 0.12) return;
+    const win = Math.min(PH.instComboMax, PH.instWindow + PH.instComboAdd * me.instCombo);
     const nearEnd = me.drift && me.relAt > 0 && Math.abs(me.slip || 0) < 0.3;
-    if (nearEnd || (!me.drift && t - me.endAt <= PH.instWindow * 1000)) {
-      me.instUsed = true; me.instT = Math.max(me.instT, PH.instTime); sfx('inst'); flash('순간 부스터!', 'cyan', 600);
+    if (nearEnd || (!me.drift && t - me.endAt <= win * 1000)) {
+      me.instCombo = t - me.instLast < 4000 ? me.instCombo + 1 : 0; me.instLast = t;
+      me.instUsed = true; me.instT = Math.max(me.instT, PH.instTime); sfx('inst');
+      flash(me.instCombo ? `순간 부스터 x${me.instCombo + 1}` : '순간 부스터!', 'cyan', 600);
     }
   }
   function useItem() {
@@ -590,14 +600,21 @@ const Kart = (() => {
     if (st.mode === 'speed') {
       if (!V.items.length) return;
       V.items.shift(); renderItems();
-      me.boostT = PH.boostTime + Math.max(0, me.boostT) * 0.35; sfx('boost');
+      useBoost();
       return;
     }
     const it = V.items[0];
     if (!it) return;
-    if (it === 'boost') { me.boostT = PH.boostTime + Math.max(0, me.boostT) * 0.35; sfx('boost'); }
+    if (it === 'boost') useBoost();
     V.items.shift(); renderItems();
     gsend(V.g, { action: 'use' });
+  }
+  // 부스터 2.5초. 쓰는 중에 또 쓰면 시간이 더해져요
+  function useBoost() { const me = V.me; me.boostT = Math.min(PH.boostStack, Math.max(0, me.boostT) + PH.boostTime); sfx('boost'); }
+  // Alt: 맨 앞 아이템 버리기 (아이템전)
+  function dropItem() {
+    if (V.phase !== 'race' || V.me.fin || V.st.mode !== 'item' || !V.items.length) return;
+    V.items.shift(); renderItems(); gsend(V.g, { action: 'drop' });
   }
   function addGauge(v) {
     const me = V.me;
@@ -664,7 +681,7 @@ const Kart = (() => {
       if (d.uid === S.me.id) {
         if (d.eff === 'ink') { me.inkT = d.ms / 1000; renderInk(); }
         else if (d.eff === 'shrink') { me.shrinkT = d.ms / 1000; sfx('hit'); }
-        else { me.stun = { eff: d.eff, t: d.ms / 1000, max: d.ms / 1000 }; me.drift = 0; me.boostT = 0; me.instT = 0; sfx('hit'); me.shake = 0.5; }
+        else { if (d.eff === 'trap') flash('←→ 번갈아 연타해서 탈출!', 'blue', 1600); me.stun = { eff: d.eff, t: d.ms / 1000, max: d.ms / 1000 }; me.drift = 0; me.boostT = 0; me.instT = 0; me.startT = 0; sfx('hit'); me.shake = 0.5; }
         if (d.eff === 'flip') V.lockT = 0;
       } else {
         const o = V.others.get(d.uid);
@@ -722,8 +739,14 @@ const Kart = (() => {
       const ah = KM.at(T, me.idx + 6, 0), want = Math.atan2(ah.x - me.x, ah.z - me.z);
       steer = clamp(angWrap(want - me.yaw) * 2, -1, 1); up = Math.hypot(me.vx, me.vz) < 16; down = false; shift = false;
     }
+    // 1등과의 거리 (따라잡기 부스트에 써요)
+    let lead = -1e9;
+    for (const [, o] of V.others) if (!o.left && o.dist != null) lead = Math.max(lead, o.dist);
+    me.catchF = racing && !me.fin && lead > -1e9 && V.srvDist != null ? clamp(((lead - V.srvDist) * KM.STEP) / PH.catchGap, 0, 1) : 0;
     if (me.stun) { me.stun.t -= dt; if (me.stun.t <= 0) me.stun = null; else { up = false; down = false; steer = 0; shift = false; } }
-    me.boostT = Math.max(0, me.boostT - dt); me.instT = Math.max(0, me.instT - dt); me.shrinkT = Math.max(0, me.shrinkT - dt); me.shieldT = Math.max(0, me.shieldT - dt);
+    me.boostT = Math.max(0, me.boostT - dt); me.instT = Math.max(0, me.instT - dt); me.startT = Math.max(0, me.startT - dt);
+    me.shrinkT = Math.max(0, me.shrinkT - dt); me.shieldT = Math.max(0, me.shieldT - dt);
+    if (me.startT > 0 && racing && !up) me.startT = 0; // 출발 부스터는 ↑를 떼면 끝나요
     if (me.inkT > 0) { me.inkT -= dt; if (me.inkT <= 0) V.H.ink.classList.remove('on'); }
     // 부드러운 핸들
     me.steerV = lerp(me.steerV, steer, 1 - Math.exp(-dt * 16));
@@ -733,8 +756,10 @@ const Kart = (() => {
     if (hv > 0.3 && (me.vx * yfx + me.vz * yfz) >= 0) { velYaw = Math.atan2(me.vx, me.vz); spd = hv; slip = clamp(angWrap(me.yaw - velYaw), -1.1, 1.1); }
     else { velYaw = me.yaw; spd = hv > 0.3 ? -hv : 0; slip = 0; }
     const shrink = me.shrinkT > 0 ? 0.72 : 1;
-    const boosting = me.boostT > 0, inst = me.instT > 0;
-    const maxF = (boosting ? PH.boost : inst ? PH.inst : PH.max) * shrink;
+    const boosting = me.boostT > 0, inst = me.instT > 0 || me.startT > 0;
+    // 따라잡기: 1등과 멀리 떨어질수록 최고 속도가 조금 올라가요 (아이템전 최대 +10%, 스피드전 최대 +5%)
+    const catchUp = 1 + (me.catchF || 0) * (V.st.mode === 'item' ? PH.catchItem : PH.catchSpeed);
+    const maxF = (boosting ? PH.boost : Math.max(PH.max * catchUp, me.startT > 0 ? PH.start : 0, me.instT > 0 ? PH.inst : 0)) * shrink;
     // 가속·브레이크 (드리프트 중엔 가속이 약해요)
     if (up) {
       if (spd < maxF) {
@@ -754,7 +779,9 @@ const Kart = (() => {
     if (!me.drift && shift && Math.abs(steer) > 0.5 && spd > 11) {
       me.drift = Math.sign(steer); me.driftT = 0; me.instUsed = false; me.relAt = -1;
       slip = me.drift * Math.max(Math.abs(slip), PH.snap) * 1;
-      if (V.st.mode === 'speed') addGauge(PH.gaugeSnap);
+      // 숏-풀 콤보: 짧은 드리프트 뒤 0.5초 안에 다시 드리프트하면 게이지가 더 빨리 차요
+      me.combo = t - me.shortEnd <= PH.comboGap * 1000;
+      if (me.combo) flash('숏-풀 콤보!', 'cyan', 600);
     }
     if (me.drift) {
       const d = me.drift;
@@ -771,10 +798,14 @@ const Kart = (() => {
       // 미끄러지는 만큼 길이 휘어요 (드리프트로 도는 힘)
       velYaw += d * PH.driftTurn * clamp(Math.abs(slip) / PH.maxSlip, 0, 1) * spdF * dt + me.steerV * 0.2 * spdF * dt;
       // 많이 미끄러질수록, Shift를 오래 누를수록 느려져요
-      spd -= spd * (PH.slipDrag * Math.abs(slip) + (shift ? 0.03 : 0)) * dt;
-      // 게이지: 미끄러지는 동안(Shift를 뗀 뒤에도) 빠르기와 각도만큼 차요
-      if (V.st.mode === 'speed' && Math.abs(slip) > 0.05) addGauge(PH.gaugeRate * clamp(spd / PH.max, 0, 1.25) * (0.7 + 0.4 * Math.min(Math.abs(slip) / PH.maxSlip, 1)) * dt);
-      if ((!shift && Math.abs(slip) < 0.04) || spd < 4) { me.drift = 0; me.endAt = t; if (me.relAt < 0) me.relAt = t; if (spd < 4) me.instUsed = true; }
+      // 드리프트 중엔 1초마다 최고 속도의 8%씩 느려져요 (각도가 작으면 덜)
+      if (Math.abs(slip) > 0.05) spd -= PH.max * PH.driftDrag * (0.6 + 0.4 * Math.min(Math.abs(slip) / PH.maxSlip, 1)) * dt;
+      // 게이지: 미끄러지는 동안 1초마다 (지금 속도/최고 속도) × 35%
+      if (V.st.mode === 'speed' && Math.abs(slip) > 0.05) addGauge(PH.gaugeRate * clamp(spd / PH.max, 0, 1.35) * (me.combo ? PH.comboGauge : 1) * dt);
+      if ((!shift && Math.abs(slip) < 0.04) || spd < 4) {
+        me.drift = 0; me.endAt = t; if (me.relAt < 0) me.relAt = t; if (spd < 4) me.instUsed = true;
+        me.shortEnd = me.driftT <= PH.shortDrift ? t : -1e9;
+      }
     } else {
       velYaw += me.steerV * PH.turn * spdF * Math.sign(spd || 1) * dt;
       slip *= Math.exp(-12 * dt);
@@ -808,7 +839,8 @@ const Kart = (() => {
       const out = me.vx * nx + me.vz * nz;
       if (out > 0) {
         me.vx -= nx * out * 1.35; me.vz -= nz * out * 1.35;
-        if (out > 5) { const sp = 0.72; me.vx *= sp; me.vz *= sp; me.shake = Math.min(0.6, out / 20); sfx('wall'); if (me.drift) { me.drift = 0; me.instUsed = true; me.endAt = t; } me.boostT *= 0.5; }
+        // 벽에 세게 부딪히면 지금 속도의 40%를 잃어요. 정면으로 박을수록 더 많이 (최대 70%)
+        if (out > 5) { const head = clamp(out / Math.max(1, Math.abs(spd)), 0, 1), sp = 1 - Math.min(0.7, PH.wallLoss + 0.3 * head); me.vx *= sp; me.vz *= sp; me.shake = Math.min(0.6, out / 20); sfx('wall'); if (me.drift) { me.drift = 0; me.instUsed = true; me.endAt = t; } me.boostT *= 0.5; me.startT = 0; me.instCombo = 0; }
       }
       me.vx *= Math.exp(-1.2 * dt); me.vz *= Math.exp(-1.2 * dt);
       n = KM.nearest(T, me.x, me.z, n.i, 4);
@@ -843,7 +875,7 @@ const Kart = (() => {
       me.resetT -= dt;
       if (me.resetT <= 0 && racing && !me.stun) {
         const p = KM.at(T, me.idx - 2, 0);
-        Object.assign(me, { x: p.x, z: p.z, y: p.y, yaw: p.yaw, vx: 0, vz: 0, drift: 0, boostT: 0, instT: 0 });
+        Object.assign(me, { x: p.x, z: p.z, y: p.y, yaw: p.yaw, vx: 0, vz: 0, drift: 0, boostT: 0, instT: 0, startT: 0 });
         me.idx = KM.nearest(T, me.x, me.z, me.idx).i; me.rs = true; me.camYaw = me.yaw;
       }
     }
@@ -907,12 +939,12 @@ const Kart = (() => {
     // 서버로 위치 보내기
     if (V.phase === 'race' && t - V.sent > 66 && !V.results) {
       V.sent = t;
-      const f = (me.drift ? 1 : 0) | (me.boostT > 0 || me.instT > 0 ? 2 : 0);
+      const f = (me.drift ? 1 : 0) | (me.boostT > 0 || me.instT > 0 || me.startT > 0 ? 2 : 0);
       gsend(V.g, { action: 'mv', x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(3), spd: +(Math.hypot(me.vx, me.vz)).toFixed(1), f, rs: me.rs ? 1 : 0 });
       me.rs = false;
     }
     // 내 카트 그리기
-    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: me.boostT > 0 || me.instT > 0, inst: me.instT > 0 && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt });
+    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: me.boostT > 0 || me.instT > 0 || me.startT > 0, inst: (me.instT > 0 || me.startT > 0) && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt });
     // 다른 카트 (0.12초 늦게 부드럽게)
     const rt = t - 120;
     for (const [, o] of V.others) {
@@ -996,7 +1028,7 @@ const Kart = (() => {
     const vYaw = Math.hypot(me.vx, me.vz) > 3 && fwd > 0 ? Math.atan2(me.vx, me.vz) : me.yaw;
     const want = vYaw + angWrap(me.yaw - vYaw) * 0.3;
     me.camYaw += angWrap(want - me.camYaw) * (1 - Math.exp(-dt * (me.drift ? 4 : 6)));
-    const boost = me.boostT > 0 || me.instT > 0;
+    const boost = me.boostT > 0 || me.instT > 0 || me.startT > 0;
     const spd = Math.hypot(me.vx, me.vz);
     const dist = 6.2 + clamp(spd / PH.max, 0, 1.4) * 1.0 + (boost ? 0.8 : 0), hgt = 2.5;
     const fx = Math.sin(me.camYaw), fz = Math.cos(me.camYaw);
@@ -1031,9 +1063,9 @@ const Kart = (() => {
     H.lap.textContent = `LAP ${lap}/${st.laps}`;
     H.time.textContent = me.fin ? '🏁' : V.phase === 'race' ? fmtT(t - V.goAt) : '0:00.00';
     H.spd.innerHTML = `<b>${Math.round(Math.hypot(me.vx, me.vz) * KM.KMH)}</b><i>km/h</i>`;
-    H.spd.classList.toggle('boost', me.boostT > 0 || me.instT > 0);
+    H.spd.classList.toggle('boost', me.boostT > 0 || me.instT > 0 || me.startT > 0);
     if (st.mode === 'speed') H.gauge.firstChild.style.width = Math.round(me.gauge * 100) + '%';
-    H.lines.classList.toggle('on', me.boostT > 0 || me.instT > 0);
+    H.lines.classList.toggle('on', me.boostT > 0 || me.instT > 0 || me.startT > 0);
     H.warn.textContent = V.lockT > 0 ? '🎯 미사일이 날아와요!' : me.wrongT > 1 ? '⛔ 역주행!' : '';
     H.warn.className = 'kt-warn' + (H.warn.textContent ? ' on' : '');
     if (V.lockT > 0) V.lockT -= 0.09;
@@ -1052,7 +1084,7 @@ const Kart = (() => {
   }
   function audioTick() {
     const au = V.au; if (!au || muted) return;
-    const me = V.me, spd = Math.hypot(me.vx, me.vz), boost = me.boostT > 0 || me.instT > 0;
+    const me = V.me, spd = Math.hypot(me.vx, me.vz), boost = me.boostT > 0 || me.instT > 0 || me.startT > 0;
     const t = au.ac.currentTime;
     au.o1.frequency.setTargetAtTime(48 + spd * 3.4 + (boost ? 30 : 0), t, 0.05);
     au.o2.frequency.setTargetAtTime(49 + spd * 3.4 + (boost ? 30 : 0), t, 0.05);
@@ -1129,7 +1161,7 @@ const Kart = (() => {
       (r.notes || []).map((n) => h('p', null, n)));
   }
   // 막대 길이: 카트들 사이에서 어느 정도인지 (lo~hi 범위를 15~100%로)
-  const RANGE = { spd: [0.99, 1.05], acc: [0.97, 1.07], turn: [0.96, 1.06], gauge: [0.99, 1.08], weight: [0.75, 1.42], drift: [0.78, 1.3] };
+  const RANGE = { spd: [0.99, 1.06], acc: [0.97, 1.07], turn: [0.96, 1.06], gauge: [0.99, 1.08], boost: [0.99, 1.08], weight: [0.75, 1.42], drift: [0.78, 1.3] };
   const statBar = (label, key, v, word) => h('div', { class: 'kt-st' }, h('span', null, label),
     h('i', null, h('u', { style: `width:${Math.round(15 + 85 * clamp((v - RANGE[key][0]) / (RANGE[key][1] - RANGE[key][0]), 0, 1))}%` })), h('em', null, word || ''));
   async function openGarage() {
@@ -1157,7 +1189,7 @@ const Kart = (() => {
           return h('div', { class: 'kt-gc' + (on ? ' on' : '') + (k.price && k.price.gem ? ' premium' : '') },
             h('div', { class: 'kt-gsw', style: `--sw:${sw}` }, h('span', null, '🏎️')),
             h('div', { class: 'kt-gi' }, h('b', null, k.name), h('i', null, k.desc),
-              statBar('속도', 'spd', k.spd), statBar('가속', 'acc', k.acc), statBar('핸들', 'turn', k.turn), statBar('게이지', 'gauge', k.gauge),
+              statBar('속도', 'spd', k.spd), statBar('가속', 'acc', k.acc), statBar('핸들', 'turn', k.turn), statBar('게이지', 'gauge', k.gauge), statBar('부스터', 'boost', k.boost || 1),
               statBar('몸싸움', 'weight', k.weight, KM.weightWord(k.weight)), statBar('드리프트', 'drift', k.drift, KM.driftWord(k.drift))),
             btn);
         }))

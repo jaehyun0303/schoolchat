@@ -8,10 +8,11 @@ const T = {
   intro: FAST ? 600 : 4200, // 트랙을 한 바퀴 비추고 3·2·1
   retire: FAST ? 2500 : 10000, // 1등이 들어온 뒤 남은 시간
   limit: 8 * 60000,
-  boxBack: 2500,
+  boxBack: 5000, // 아이템 상자는 5초 뒤 다시 생겨요
   banana: 40000, puddle: 9000,
   shield: 4000, ink: 3500, shrink: 3000,
-  spin: 1300, trap: 1700, flip: 1500
+  // 멈추는 시간 (참고서 기준): 바나나(함정) 1초, 추적 미사일 1.5초, 물풍선(범위 함정) 2초 — 연타로 빨리 탈출, 번개(전체 공격) 1.5초
+  spin: 1000, flip: 1500, trap: 2000, zap: 1500
 };
 // 테스트용: KART_ITEM=banana,missile 이면 그 순서대로 아이템이 나와요
 const FORCE = (process.env.KART_ITEM || '').split(',').filter(Boolean);
@@ -146,7 +147,7 @@ module.exports = function createKart(d, hooks) {
     }
     if (it === 'ink' || it === 'zap') {
       fx({ k: it });
-      for (const x of list) if (x.uid !== uid && (it === 'zap' || x.p.rank < p.rank)) hit(g, x.uid, it === 'ink' ? 'ink' : 'shrink', uid);
+      for (const x of list) if (x.uid !== uid && (it === 'zap' || x.p.rank < p.rank)) hit(g, x.uid, it === 'ink' ? 'ink' : 'zap', uid);
     }
   }
 
@@ -200,6 +201,15 @@ module.exports = function createKart(d, hooks) {
     if (a === 'use') {
       if (st.mode !== 'item' || (p.stun && p.stun.until > now && p.stun.eff !== 'ink')) return;
       return useItem(g, uid);
+    }
+    if (a === 'drop') { // Alt: 맨 앞 아이템 버리기
+      if (st.mode !== 'item' || !p.items.length) return;
+      p.items.shift();
+      return d.sendTo(uid, { type: 'game_kartitems', id: g.id, items: p.items });
+    }
+    if (a === 'esc') { // 물풍선 연타 탈출
+      if (p.stun && p.stun.eff === 'trap' && p.stun.until > now) p.stun.until = Math.max(now + 50, p.stun.until - 140);
+      return;
     }
     if (a === 'hz') {
       const h = st.hz.get(Number(m.h));

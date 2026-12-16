@@ -216,6 +216,19 @@ const has = (u, f) => u.ws.events.some(f);
   assert.equal(rk.list.length, 2); assert.equal(rk.list[0].userId, A.id, '랭킹 1위');
   assert.equal(rk.me.rank, 2);
 
+  // 관리자(leegen)는 모든 카트를 가지고 있어요
+  const adm = await call('', '/api/signup', { nickname: '관리', username: 'leegen', password: 'password123' });
+  const am = (await call(adm.cookie, '/api/kart/me')).json;
+  assert.equal(am.owned.length, K.KARTS.length, '관리자는 모든 카트 보유');
+  assert.equal((await call(adm.cookie, '/api/kart/equip', { kart: 'phantom' })).json.equipped, 'phantom', '관리자는 팬텀 장착 가능');
+  assert.ok(!(await call(A.cookie, '/api/kart/me')).json.admin, '일반 사용자는 관리자가 아님');
+  // 레이서 로비: 누구나 같은 방으로 들어가요
+  const l1 = (await call(A.cookie, '/api/kart/lobby', {})).json.id, l2 = (await call(adm.cookie, '/api/kart/lobby', {})).json.id;
+  assert.ok(l1 && l1 === l2, '레이서 로비는 하나');
+  // 팬텀이 제일 좋은 카트이고 유료(젬)
+  const best = K.KARTS.slice().sort((x, y) => (y.spd + y.acc + y.gauge + (y.boost || 1)) - (x.spd + x.acc + x.gauge + (x.boost || 1)))[0];
+  assert.equal(best.id, 'phantom'); assert.ok(best.price.gem, '최고 카트는 젬 카트');
+
   console.log('디톡 레이서 테스트 통과');
   srv.kill(); process.exit(0);
 })().catch((e) => { console.error(e); srv.kill(); process.exit(1); });

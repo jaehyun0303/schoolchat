@@ -70,6 +70,31 @@ function openGameLobby(convId) {
   });
 }
 
+// ---------- 디톡 레이서 로비 ----------
+// 모두가 같이 쓰는 '🏎️ 디톡 레이서 로비' 방으로 가서, 열린 레이스에 참여하거나 새 레이스를 열어요
+async function openRacerLobby() {
+  let convId;
+  try { convId = (await api('/api/kart/lobby', {})).id; await refreshState(); } catch (ex) { return toast(ex.message); }
+  if (S.convs.has(convId)) openConv(convId);
+  requestGames(convId);
+  openSheet('🏎️ 디톡 레이서 로비', () => {
+    const list = gamesOf(convId).filter((g) => g.type === 'kart' && g.status !== 'done');
+    return [
+      h('p', { class: 'seg-hint', style: 'margin:0 0 12px' }, '디톡 친구들 누구나 모이는 레이스 대기실이에요. 열린 레이스에 참여하거나 새 레이스를 열어 보세요!'),
+      h('button', { class: 'g-tile g-kart', style: 'width:100%;margin-bottom:12px', onclick: () => { closeSheet(); wsSend({ type: 'game', convId, action: 'create', kind: 'kart' }); } },
+        h('span', { class: 'gt-ic' }, '🏁'), h('b', null, '새 레이스 열기'), h('i', null, '아이템전 · 스피드전 · 랭킹전'), h('em', null, '최대 8명')),
+      h('div', { class: 'lab' }, list.length ? `열린 레이스 · ${list.length}` : '아직 열린 레이스가 없어요'),
+      list.map((g) => h('button', { class: 'g-card', onclick: () => { closeSheet(); if (g.status === 'lobby' && !g.players.includes(S.me.id)) wsSend({ type: 'game', convId, action: 'join', id: g.id }); openStage(g.id); } },
+        h('span', { class: 'gt-ic sm' }, '🏎️'),
+        h('span', { class: 'mem-t' }, h('b', null, (g.opt && g.opt.ranked ? '랭킹전' : '레이스') + ' · ' + (g.opt && g.opt.mode === 'speed' ? '스피드전' : '아이템전'),
+          h('span', { class: 'tag ' + (g.status === 'lobby' ? 'tag-owner' : 'tag-vote') }, statusLabel(g))),
+          h('span', { class: 'uid', style: 'margin:0;white-space:normal' }, g.players.map(nick).join(', '))),
+        h('span', { class: 'btn-sm ' + (g.status === 'lobby' && !g.players.includes(S.me.id) ? '' : 'ghost') },
+          g.status === 'lobby' && !g.players.includes(S.me.id) ? '참여' : g.players.includes(S.me.id) ? '열기' : '구경')))
+    ];
+  });
+}
+
 // ---------- 게임 화면(스테이지) ----------
 function openStage(id) {
   const g = G.list.get(id);

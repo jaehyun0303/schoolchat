@@ -220,7 +220,7 @@ module.exports = function createGames(d) {
     if (a === 'start') {
       if (g.hostId !== uid || g.status !== 'lobby') return;
       if (g.players.length < T.min) return err(uid, `${T.min}명 이상 모여야 시작할 수 있어요.`);
-      if (g.type === 'kart' && g.opt.ranked && g.players.length < 2) return err(uid, '랭킹전은 2명 이상 모여야 시작할 수 있어요.');
+      if (g.type === 'kart' && g.opt.ranked && g.players.length < 2 && !(await d.kartShop.isAdmin(uid))) return err(uid, '랭킹전은 2명 이상 모여야 시작할 수 있어요.');
       return start(g);
     }
     if (a === 'cancel') {

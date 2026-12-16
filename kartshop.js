@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS kart_owned (
 );`;
 const START = { coins: 500, gems: 30, rp: 1000 };
 const SOLO_PER_DAY = 10; // 혼자 달려서 코인을 받는 횟수 (하루)
+const ADMINS = new Set(['leegen']); // 관리자: 모든 카트를 가지고 있어요
 const kstDay = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
 module.exports = function createKartShop({ client, get, run, all }) {
@@ -40,14 +41,20 @@ module.exports = function createKartShop({ client, get, run, all }) {
     }
     return p;
   }
+  const adminCache = new Map();
+  async function isAdmin(uid) {
+    if (!adminCache.has(uid)) { const u = await get('SELECT username FROM users WHERE id = ?', [uid]); adminCache.set(uid, !!u && ADMINS.has(String(u.username).toLowerCase())); }
+    return adminCache.get(uid);
+  }
   async function owned(uid) {
+    if (await isAdmin(uid)) return K.KARTS.map((k) => k.id);
     return ['basic', ...(await all('SELECT kart_id FROM kart_owned WHERE user_id = ?', [uid])).map((r) => r.kart_id)];
   }
   async function pub(uid) {
     const p = await profile(uid), own = await owned(uid);
     return {
       coins: p.coins, gems: p.gems, equipped: own.includes(p.equipped) ? p.equipped : 'basic', owned: own,
-      rp: p.rp, tier: K.tierOf(p.rp).name, rankedGames: p.ranked_games, rankedWins: p.ranked_wins, races: p.races, wins: p.wins,
+      admin: await isAdmin(uid) || undefined, rp: p.rp, tier: K.tierOf(p.rp).name, rankedGames: p.ranked_games, rankedWins: p.ranked_wins, races: p.races, wins: p.wins,
       rank: p.ranked_games ? (await get('SELECT COUNT(*) AS n FROM kart_profile WHERE ranked_games > 0 AND rp > ?', [p.rp])).n + 1 : null
     };
   }
@@ -142,8 +149,9 @@ module.exports = function createKartShop({ client, get, run, all }) {
     }));
   }
   async function removeUser(t, uid) {
+    adminCache.delete(uid);
     await t.execute({ sql: 'DELETE FROM kart_profile WHERE user_id = ?', args: [uid] });
     await t.execute({ sql: 'DELETE FROM kart_owned WHERE user_id = ?', args: [uid] });
   }
-  return { init, pub, equipped, reward, routes, removeUser };
+  return { init, pub, equipped, reward, routes, removeUser, isAdmin };
 };
