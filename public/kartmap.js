@@ -230,7 +230,70 @@
       driftDrag: PHYS.driftDrag * (1.25 - 0.25 * k.drift), boostTime: PHYS.boostTime * (k.boost || 1), weight: k.weight
     }));
   }
-  // ----- 랭킹전 티어 (RP 기준) -----
+  // ----- 카트 꾸미기 (모양만 바뀌어요) -----
+  // slot: paint 몸체 색, wheel 휠 커버, sticker 스티커, flame 부스터 불꽃 색
+  const DECOS = [
+    { id: 'p_red', slot: 'paint', name: '불꽃 빨강', v: 0xE5484D, price: { coin: 400 } },
+    { id: 'p_orange', slot: 'paint', name: '귤 주황', v: 0xF97316, price: { coin: 400 } },
+    { id: 'p_lemon', slot: 'paint', name: '레몬 노랑', v: 0xF5D63D, price: { coin: 400 } },
+    { id: 'p_mint', slot: 'paint', name: '민트', v: 0x3DDCB4, price: { coin: 400 } },
+    { id: 'p_sky', slot: 'paint', name: '하늘', v: 0x5AB8FF, price: { coin: 400 } },
+    { id: 'p_navy', slot: 'paint', name: '밤하늘 남색', v: 0x2A3A8C, price: { coin: 600 } },
+    { id: 'p_pink', slot: 'paint', name: '벚꽃 분홍', v: 0xFF8FC8, price: { coin: 600 } },
+    { id: 'p_black', slot: 'paint', name: '매트 블랙', v: 0x24262E, price: { coin: 800 } },
+    { id: 'p_white', slot: 'paint', name: '눈꽃 화이트', v: 0xF2F4F8, price: { coin: 800 } },
+    { id: 'p_gold', slot: 'paint', name: '반짝 황금', v: 0xF5C518, glow: true, price: { gem: 80 } },
+    { id: 'w_chrome', slot: 'wheel', name: '크롬 휠', v: 0xDDE3EE, price: { coin: 500 } },
+    { id: 'w_red', slot: 'wheel', name: '레드 휠', v: 0xE5484D, price: { coin: 500 } },
+    { id: 'w_pink', slot: 'wheel', name: '핑크 휠', v: 0xFF8FC8, price: { coin: 500 } },
+    { id: 'w_gold', slot: 'wheel', name: '골드 휠', v: 0xF5C518, price: { coin: 1200 } },
+    { id: 'w_neon', slot: 'wheel', name: '네온 휠', v: 0x22D3EE, glow: true, price: { gem: 50 } },
+    { id: 's_star', slot: 'sticker', name: '별', v: '⭐', price: { coin: 300 } },
+    { id: 's_fire', slot: 'sticker', name: '불꽃', v: '🔥', price: { coin: 300 } },
+    { id: 's_bolt', slot: 'sticker', name: '번개', v: '⚡', price: { coin: 300 } },
+    { id: 's_heart', slot: 'sticker', name: '하트', v: '💖', price: { coin: 300 } },
+    { id: 's_clover', slot: 'sticker', name: '네잎클로버', v: '🍀', price: { coin: 300 } },
+    { id: 's_music', slot: 'sticker', name: '음표', v: '🎵', price: { coin: 300 } },
+    { id: 's_tiger', slot: 'sticker', name: '호랑이', v: '🐯', price: { coin: 500 } },
+    { id: 's_crown', slot: 'sticker', name: '왕관', v: '👑', price: { gem: 40 } },
+    { id: 'f_red', slot: 'flame', name: '빨간 불꽃', v: 0xFF4D4D, price: { coin: 600 } },
+    { id: 'f_green', slot: 'flame', name: '초록 불꽃', v: 0x4DFF88, price: { coin: 600 } },
+    { id: 'f_purple', slot: 'flame', name: '보라 불꽃', v: 0xB57BFF, price: { coin: 600 } },
+    { id: 'f_gold', slot: 'flame', name: '황금 불꽃', v: 0xFFD34D, price: { coin: 1000 } },
+    { id: 'f_rainbow', slot: 'flame', name: '무지개 불꽃', v: 'rainbow', price: { gem: 120 } }
+  ];
+  // ----- 펫(땅에서 따라와요)과 플라잉펫(카트 위에 떠서 따라와요) -----
+  // 효과는 아주 작아요. 랭킹전에서는 성능 효과(block·start·inst·boost)가 꺼지고, 코인 보너스(coin)만 남아요.
+  //  block: 아이템전에서 공격을 막을 확률, coin: 레이스 코인 보너스, start/inst/boost: 출발·순간·부스터 시간 +초
+  const PETS = [
+    { id: 'puppy', slot: 'pet', name: '강아지 콩이', icon: '🐶', desc: '아이템전에서 공격을 10% 확률로 막아 줘요.', eff: { block: 0.1 }, price: { coin: 2000 }, c: 0xE8B57A },
+    { id: 'cat', slot: 'pet', name: '고양이 나비', icon: '🐱', desc: '아이템전에서 공격을 12% 확률로 막아 줘요.', eff: { block: 0.12 }, price: { coin: 4000 }, c: 0x9A9FB0 },
+    { id: 'hamster', slot: 'pet', name: '햄스터 도토리', icon: '🐹', desc: '레이스 코인 보상이 15% 늘어요.', eff: { coin: 0.15 }, price: { coin: 3000 }, c: 0xF2C48D },
+    { id: 'dino', slot: 'pet', name: '아기 공룡 뿌뿌', icon: '🦖', desc: '최고의 펫. 공격을 15% 확률로 막고, 코인도 10% 더 받아요.', eff: { block: 0.15, coin: 0.1 }, price: { gem: 200 }, c: 0x5FCF6A },
+    { id: 'star', slot: 'fly', name: '꼬마 별', icon: '⭐', desc: '출발 부스터가 0.1초 길어져요.', eff: { start: 0.1 }, price: { coin: 2500 }, c: 0xFFD34D },
+    { id: 'plane', slot: 'fly', name: '종이비행기', icon: '✈️', desc: '순간 부스터가 0.05초 길어져요.', eff: { inst: 0.05 }, price: { coin: 3500 }, c: 0xF4F6FB },
+    { id: 'cloud', slot: 'fly', name: '아기 구름', icon: '☁️', desc: '부스터가 0.1초 길어져요.', eff: { boost: 0.1 }, price: { coin: 5000 }, c: 0xFFFFFF },
+    { id: 'owl', slot: 'fly', name: '황금 부엉이', icon: '🦉', desc: '최고의 플라잉펫. 부스터 0.15초 + 출발 부스터 0.1초 길어지고, 코인도 20% 더 받아요.', eff: { boost: 0.15, start: 0.1, coin: 0.2 }, price: { gem: 250 }, c: 0xF5C518 }
+  ];
+  const SLOTS = ['paint', 'wheel', 'sticker', 'flame', 'pet', 'fly'];
+  const shopItem = (id) => DECOS.find((d) => d.id === id) || PETS.find((d) => d.id === id) || null;
+  // 서버·화면에서 같이 쓰는 '겉모습' — 모르는 값은 버려요
+  function lookOf(raw) {
+    if (typeof raw === 'string') raw = { kart: raw };
+    raw = raw || {};
+    const out = { kart: kartOf(raw.kart).id };
+    for (const sl of SLOTS) { const it = shopItem(raw[sl]); if (it && it.slot === sl) out[sl] = it.id; }
+    return out;
+  }
+  // 펫·플라잉펫 효과 합계 (ranked면 성능 효과는 빼요)
+  function petEff(look, ranked) {
+    const e = { block: 0, coin: 0, start: 0, inst: 0, boost: 0 };
+    for (const sl of ['pet', 'fly']) { const it = look && shopItem(look[sl]); if (it) for (const k in it.eff) e[k] += it.eff[k]; }
+    if (ranked) { e.block = 0; e.start = 0; e.inst = 0; e.boost = 0; }
+    return e;
+  }
+
+
   const TIERS = [
     { name: '루키', icon: '🌱', rp: 0, c: '#9CA3AF' }, { name: '브론즈', icon: '🥉', rp: 900, c: '#B8743A' }, { name: '실버', icon: '🥈', rp: 1050, c: '#94A3B8' },
     { name: '골드', icon: '🥇', rp: 1200, c: '#EAB308' }, { name: '플래티넘', icon: '💠', rp: 1350, c: '#14B8A6' }, { name: '다이아몬드', icon: '💎', rp: 1500, c: '#3B82F6' },
@@ -238,7 +301,7 @@
   ];
   const tierOf = (rp) => { let t = TIERS[0]; for (const x of TIERS) if (rp >= x.rp) t = x; return t; };
 
-  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, grid, wrap, rollItem };
+  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

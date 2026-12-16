@@ -15,6 +15,8 @@ const T = {
   spin: 1000, flip: 1500, trap: 2000, zap: 1500
 };
 // 테스트용: KART_ITEM=banana,missile 이면 그 순서대로 아이템이 나와요
+// 테스트용: KART_PETBLOCK=1 이면 펫이 공격을 항상 막아요
+const PET_ALWAYS = process.env.KART_PETBLOCK === '1';
 const FORCE = (process.env.KART_ITEM || '').split(',').filter(Boolean);
 let forceI = 0;
 const fmt = (ms) => { const s = ms / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`; };
@@ -31,7 +33,8 @@ module.exports = function createKart(d, hooks) {
     const P = {};
     g.players.forEach((uid, k) => {
       const slot = order.indexOf(uid), s = K.grid(Tr, slot);
-      P[uid] = { k, kart: K.kartOf((g.karts || {})[uid]).id, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: [], shield: 0, stun: null, fin: 0, left: false };
+      const look = K.lookOf((g.karts || {})[uid]);
+      P[uid] = { k, kart: look.kart, look, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: [], shield: 0, stun: null, fin: 0, left: false };
     });
     g.st = {
       phase: 'count', trackK, mode: opt.mode === 'speed' ? 'speed' : 'item', ranked: !!opt.ranked && g.players.length >= 2, rewards: null, laps: FAST ? 1 : Tr.def.laps,
@@ -61,7 +64,7 @@ module.exports = function createKart(d, hooks) {
     return {
       type: 'game_kart', id: g.id, phase: st.phase, track: st.trackK, mode: st.mode, ranked: st.ranked, rewards: st.rewards, laps: st.laps,
       goIn: st.goAt - now, endIn: st.endAt ? st.endAt - now : 0, me: uid,
-      players: g.players.map((u) => { const p = st.P[u]; return { uid: u, k: p.k, kart: p.kart, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dist: p.dist, rank: p.rank, fin: p.fin, left: p.left }; }),
+      players: g.players.map((u) => { const p = st.P[u]; return { uid: u, k: p.k, kart: p.kart, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dist: p.dist, rank: p.rank, fin: p.fin, left: p.left }; }),
       items: st.P[uid] ? st.P[uid].items : [], boxes: st.boxes.map((t) => Math.max(0, t - now)),
       hz: [...st.hz.values()].map(hzView), results: st.results
     };
@@ -103,6 +106,9 @@ module.exports = function createKart(d, hooks) {
     const st = g.st, p = st.P[uid], now = Date.now();
     if (!p || p.fin || p.left) return;
     if (p.shield > now) { p.shield = 0; sendP(g, { type: 'game_kartfx', id: g.id, k: 'block', uid }); return; }
+    // 펫이 확률로 공격을 막아 줘요 (아이템전, 랭킹전 제외)
+    const blk = st.mode === 'item' ? K.petEff(p.look, st.ranked).block : 0;
+    if (blk > 0 && (PET_ALWAYS || Math.random() < blk)) { sendP(g, { type: 'game_kartfx', id: g.id, k: 'petblock', uid, pet: p.look.pet }); return; }
     const ms = T[eff] || 1200;
     if (eff === 'ink' || eff === 'shrink') { sendP(g, { type: 'game_kartfx', id: g.id, k: 'hit', uid, eff, ms, by }); return; }
     p.stun = { eff, until: now + ms };

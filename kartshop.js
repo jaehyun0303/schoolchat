@@ -24,14 +24,37 @@ CREATE TABLE IF NOT EXISTS kart_owned (
   kart_id TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, kart_id)
+);
+CREATE TABLE IF NOT EXISTS kart_items (
+  user_id INTEGER NOT NULL,
+  item_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, item_id)
 );`;
+// 예전 DB에 없는 칸은 나중에 붙여요 (look: 꾸미기·펫 장착, settings: 조작 설정)
+const ADD_COLS = ["ALTER TABLE kart_profile ADD COLUMN look TEXT NOT NULL DEFAULT '{}'", "ALTER TABLE kart_profile ADD COLUMN settings TEXT NOT NULL DEFAULT ''"];
 const START = { coins: 500, gems: 30, rp: 1000 };
 const SOLO_PER_DAY = 10; // 혼자 달려서 코인을 받는 횟수 (하루)
 const ADMINS = new Set(['leegen']); // 관리자: 모든 카트를 가지고 있어요
 const kstDay = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
 module.exports = function createKartShop({ client, get, run, all }) {
-  async function init() { await client.executeMultiple(SCHEMA); }
+  async function init() {
+    await client.executeMultiple(SCHEMA);
+    for (const sql of ADD_COLS) { try { await client.execute(sql); } catch { /* 이미 있어요 */ } }
+  }
+  const parse = (t, d) => { try { return JSON.parse(t); } catch { return d; } };
+  async function items(uid) {
+    if (await isAdmin(uid)) return [...K.DECOS, ...K.PETS].map((x) => x.id);
+    return (await all('SELECT item_id FROM kart_items WHERE user_id = ?', [uid])).map((r) => r.item_id);
+  }
+  // 장착한 꾸미기·펫 (가지고 있는 것만)
+  async function lookFor(uid, p) {
+    p = p || await profile(uid);
+    const own = new Set(await items(uid)), raw = parse(p.look, {}), look = {};
+    for (const sl of K.SLOTS) if (raw[sl] && own.has(raw[sl])) look[sl] = raw[sl];
+    return K.lookOf(look);
+  }
 
   async function profile(uid) {
     let p = await get('SELECT * FROM kart_profile WHERE user_id = ?', [uid]);
@@ -51,9 +74,11 @@ module.exports = function createKartShop({ client, get, run, all }) {
     return ['basic', ...(await all('SELECT kart_id FROM kart_owned WHERE user_id = ?', [uid])).map((r) => r.kart_id)];
   }
   async function pub(uid) {
-    const p = await profile(uid), own = await owned(uid);
+    const p = await profile(uid), own = await owned(uid), look = await lookFor(uid, p);
+    delete look.kart;
     return {
       coins: p.coins, gems: p.gems, equipped: own.includes(p.equipped) ? p.equipped : 'basic', owned: own,
+      items: await items(uid), look, settings: parse(p.settings, null),
       admin: await isAdmin(uid) || undefined, rp: p.rp, tier: K.tierOf(p.rp).name, rankedGames: p.ranked_games, rankedWins: p.ranked_wins, races: p.races, wins: p.wins,
       rank: p.ranked_games ? (await get('SELECT COUNT(*) AS n FROM kart_profile WHERE ranked_games > 0 AND rp > ?', [p.rp])).n + 1 : null
     };
@@ -61,7 +86,7 @@ module.exports = function createKartShop({ client, get, run, all }) {
   // 레이스를 시작할 때 각자 장착한 카트
   async function equipped(uids) {
     const out = {};
-    for (const u of uids) out[u] = (await pub(u)).equipped;
+    for (const u of uids) { const m = await pub(u); out[u] = { ...m.look, kart: m.equipped }; }
     return out;
   }
 
@@ -100,6 +125,8 @@ module.exports = function createKartShop({ client, get, run, all }) {
           rw.coins = r.time ? 30 + 15 * (n - r.rank) + (r.rank === 1 ? 30 : 0) : 15;
           if (ranked) rw.coins = Math.round(rw.coins * 1.5);
         }
+        const bonus = K.petEff(K.lookOf(parse(p.look, {})), ranked).coin;
+        if (bonus > 0 && rw.coins > 0) { const add = Math.round(rw.coins * bonus); rw.coins += add; rw.notes.push(`🐾 펫 보너스 +${add}🪙`); }
         if (p.daily_day !== day) { rw.gems += 5; rw.notes.push('오늘의 첫 레이스 +5💎'); await run('UPDATE kart_profile SET daily_day = ? WHERE user_id = ?', [day, r.uid]); }
       }
       let rp = p.rp, tierUp = null;
@@ -141,6 +168,37 @@ module.exports = function createKartShop({ client, get, run, all }) {
       await run('UPDATE kart_profile SET equipped = ? WHERE user_id = ?', [id, req.user.id]);
       res.json(await pub(req.user.id));
     }));
+    // 꾸미기·펫 사기
+    app.post('/api/kart/item/buy', auth, wrap(async (req, res) => {
+      const it = K.shopItem(String(req.body.item || ''));
+      if (!it) return bad(res, '살 수 없는 물건이에요.');
+      const uid = req.user.id;
+      await profile(uid);
+      if ((await items(uid)).includes(it.id)) return bad(res, '이미 가지고 있어요.');
+      const cur = it.price.gem ? 'gems' : 'coins', cost = it.price.gem || it.price.coin;
+      const r = await run(`UPDATE kart_profile SET ${cur} = ${cur} - ? WHERE user_id = ? AND ${cur} >= ?`, [cost, uid, cost]);
+      if (!r.changes) return bad(res, cur === 'gems' ? '젬이 부족해요.' : '코인이 부족해요. 레이스를 달려서 모아 보세요!');
+      await run('INSERT OR IGNORE INTO kart_items (user_id, item_id, created_at) VALUES (?,?,?)', [uid, it.id, Date.now()]);
+      await setLook(uid, it.slot, it.id);
+      res.json(await pub(uid));
+    }));
+    // 장착 / 빼기 (item: null)
+    app.post('/api/kart/item/equip', auth, wrap(async (req, res) => {
+      const uid = req.user.id, slot = String(req.body.slot || ''), id = req.body.item == null ? null : String(req.body.item);
+      if (!K.SLOTS.includes(slot)) return bad(res, '잘못된 칸이에요.');
+      if (id) { const it = K.shopItem(id); if (!it || it.slot !== slot || !(await items(uid)).includes(id)) return bad(res, '가지고 있지 않은 물건이에요.'); }
+      await profile(uid);
+      await setLook(uid, slot, id);
+      res.json(await pub(uid));
+    }));
+    // 조작 설정 저장 (계정에 저장해서 다른 기기에서도 같아요)
+    app.post('/api/kart/settings', auth, wrap(async (req, res) => {
+      const txt = JSON.stringify(req.body.settings || {});
+      if (txt.length > 4000) return bad(res, '설정이 너무 커요.');
+      await profile(req.user.id);
+      await run('UPDATE kart_profile SET settings = ? WHERE user_id = ?', [txt, req.user.id]);
+      res.json({ ok: true });
+    }));
     app.get('/api/kart/ranking', auth, wrap(async (req, res) => {
       const rows = await all(`SELECT k.user_id, k.rp, k.ranked_games, k.ranked_wins, k.equipped, u.nickname FROM kart_profile k JOIN users u ON u.id = k.user_id
                               WHERE k.ranked_games > 0 ORDER BY k.rp DESC, k.ranked_wins DESC, k.user_id LIMIT 50`);
@@ -148,7 +206,13 @@ module.exports = function createKartShop({ client, get, run, all }) {
         me: await pub(req.user.id) });
     }));
   }
+  async function setLook(uid, slot, id) {
+    const p = await profile(uid), look = parse(p.look, {});
+    if (id) look[slot] = id; else delete look[slot];
+    await run('UPDATE kart_profile SET look = ? WHERE user_id = ?', [JSON.stringify(look), uid]);
+  }
   async function removeUser(t, uid) {
+    await t.execute({ sql: 'DELETE FROM kart_items WHERE user_id = ?', args: [uid] });
     adminCache.delete(uid);
     await t.execute({ sql: 'DELETE FROM kart_profile WHERE user_id = ?', args: [uid] });
     await t.execute({ sql: 'DELETE FROM kart_owned WHERE user_id = ?', args: [uid] });

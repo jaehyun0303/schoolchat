@@ -19,6 +19,39 @@ const Kart = (() => {
   let muted = false;
   try { muted = localStorage.getItem('kart-mute') === '1'; } catch { /* 저장 안 돼도 괜찮아요 */ }
 
+  // ---------- 조작 설정 (이 기기에 바로 저장하고, 계정에도 저장해서 다른 기기에서도 같아요) ----------
+  const DEF_CFG = { steer: 5, drift: 5, restore: 5, cam: 'mid', vib: true, autoGas: true, assist: false, btnSize: 100, btnAlpha: 70, layout: 'basic', custom: null, keys: {} };
+  let CFG = { ...DEF_CFG };
+  try { CFG = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('kart-cfg') || '{}') }; } catch { /* 기본값 */ }
+  let cfgTimer = 0;
+  function saveCfg(remote = true) {
+    try { localStorage.setItem('kart-cfg', JSON.stringify(CFG)); } catch { /* */ }
+    if (!remote) return;
+    clearTimeout(cfgTimer);
+    cfgTimer = setTimeout(() => api('/api/kart/settings', { settings: CFG }).catch(() => {}), 600);
+  }
+  // 키보드 동작: [이름, 화면 글자, 게임 안에서 쓰는 이름, 기본 키들]
+  const ACTIONS = [['up', '가속', 'ArrowUp', ['ArrowUp']], ['down', '브레이크 · 후진', 'ArrowDown', ['ArrowDown']], ['left', '왼쪽', 'ArrowLeft', ['ArrowLeft']],
+    ['right', '오른쪽', 'ArrowRight', ['ArrowRight']], ['drift', '드리프트', 'Shift', ['ShiftLeft', 'ShiftRight']], ['item', '아이템 · 부스터', 'Control', ['ControlLeft', 'ControlRight']],
+    ['drop', '아이템 버리기', 'Alt', ['AltLeft', 'AltRight']], ['reset', '트랙 복귀', 'KeyR', ['KeyR']]];
+  const keysOf = (a) => (CFG.keys && CFG.keys[a[0]] ? [CFG.keys[a[0]]] : a[3]);
+  function keyMap() { const m = {}; for (const a of ACTIONS) for (const c of keysOf(a)) m[c] = a[2]; return m; }
+  const keyName = (c) => ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: '오른쪽 Shift', ControlLeft: 'Ctrl', ControlRight: '오른쪽 Ctrl',
+    AltLeft: 'Alt', AltRight: '오른쪽 Alt', Space: '스페이스', Enter: 'Enter' })[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, '숫자판 ');
+  const sens = (v) => 1 + ((v == null ? 5 : v) - 5) * 0.05; // 1~10 → 0.8~1.25
+  const CAM = { near: 0.82, mid: 1, far: 1.22 };
+  function buzz(ms) { if (CFG.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* */ } }
+  // 내 카트 성능 + 조작 감도 + 플라잉펫 보너스 (랭킹전에서는 펫 성능 효과가 꺼져요)
+  function makePH(look) {
+    const b = KM.physFor(look.kart), e = KM.petEff(look, V && V.st && V.st.ranked);
+    return Object.assign({}, b, {
+      turn: b.turn * sens(CFG.steer), steerRate: 16 * sens(CFG.steer),
+      snap: b.snap * sens(CFG.drift), slipRate: b.slipRate * sens(CFG.drift),
+      counterRate: b.counterRate * sens(CFG.restore), releaseRate: b.releaseRate * sens(CFG.restore),
+      startTime: b.startTime + e.start, instTime: b.instTime + e.inst, boostTime: b.boostTime + e.boost
+    });
+  }
+
   // ---------- 3D 라이브러리와 모델 불러오기 ----------
   let loading = null;
   function loadLibs() {
@@ -249,8 +282,10 @@ const Kart = (() => {
   }
 
   // ---------- 카트 ----------
-  function kartMesh(color, kartId) {
-    const kd = KM.kartOf(kartId);
+  function kartMesh(color, lookRaw) {
+    const look = KM.lookOf(lookRaw), kd = KM.kartOf(look.kart);
+    const paintIt = KM.shopItem(look.paint), wheelIt = KM.shopItem(look.wheel), stickIt = KM.shopItem(look.sticker), flameIt = KM.shopItem(look.flame);
+    const tint = paintIt ? paintIt.v : kd.tint, glowOn = paintIt ? !!paintIt.glow : !!kd.glow;
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const col = new THREE.Color(color);
     const paint = new THREE.MeshLambertMaterial({ color: col }), dark = new THREE.MeshLambertMaterial({ color: 0x23252f }), metal = new THREE.MeshLambertMaterial({ color: 0xc9ccd6 });
@@ -259,16 +294,16 @@ const Kart = (() => {
     if (md) {
       body.add(md);
       // 카트마다 몸체 색과 빛을 다르게 (같은 모델을 같이 쓰니까 재질은 복사해서 바꿔요)
-      if (kd.tint != null) md.traverse((o) => {
+      if (tint != null) md.traverse((o) => {
         if (!o.isMesh) return;
         o.material = o.material.clone();
-        o.material.color = new THREE.Color(kd.tint).lerp(new THREE.Color(0xffffff), 0.3);
-        if (kd.glow && o.material.emissive) { o.material.emissive = new THREE.Color(kd.tint); o.material.emissiveIntensity = 0.35; }
+        o.material.color = new THREE.Color(tint).lerp(new THREE.Color(0xffffff), 0.3);
+        if (glowOn && o.material.emissive) { o.material.emissive = new THREE.Color(tint); o.material.emissiveIntensity = 0.35; }
       });
       const glow = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
       glow.rotation.x = -Math.PI / 2; glow.position.y = 0.08; body.add(glow);
     } else {
-      const shell = kd.tint != null ? new THREE.MeshLambertMaterial({ color: kd.tint, emissive: kd.glow ? kd.tint : 0x000000, emissiveIntensity: 0.3 }) : paint;
+      const shell = tint != null ? new THREE.MeshLambertMaterial({ color: tint, emissive: glowOn ? tint : 0x000000, emissiveIntensity: 0.3 }) : paint;
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.32, 2.6), shell); base.position.y = 0.42; body.add(base);
       const nose = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.28, 0.9), shell); nose.position.set(0, 0.5, 1.45); nose.rotation.x = 0.25; body.add(nose);
       const bump = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 0.3), dark); bump.position.set(0, 0.36, 1.9); body.add(bump);
@@ -279,10 +314,25 @@ const Kart = (() => {
       for (const [wx, wz] of [[-0.95, 0.95], [0.95, 0.95], [-0.95, -0.9], [0.95, -0.9]]) {
         const w = new THREE.Group(); w.position.set(wx, 0.38, wz);
         const t = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.36, 12), dark); t.rotation.z = Math.PI / 2; w.add(t);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.38, 8), metal); hub.rotation.z = Math.PI / 2; w.add(hub);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.38, 8), wheelIt ? wheelMat(wheelIt) : metal); hub.rotation.z = Math.PI / 2; w.add(hub);
         body.add(w); wheels.push(w);
       }
       for (const ex of [-0.35, 0.35]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.4, 8), metal); p.rotation.x = Math.PI / 2; p.position.set(ex, 0.5, -1.4); body.add(p); }
+    }
+    // 휠 커버 (모델 카트는 바퀴가 몸체와 한 덩어리라 바깥쪽에 덮개를 붙여요)
+    if (md && wheelIt) {
+      const wm = wheelMat(wheelIt);
+      for (const [wx, wz] of [[-1.2, 0.8], [1.2, 0.8], [-1.2, -0.74], [1.2, -0.74]]) {
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 16), wm); cap.rotation.z = Math.PI / 2; cap.position.set(wx, 0.38, wz); body.add(cap);
+        const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 8), new THREE.MeshLambertMaterial({ color: 0x23252f })); dot.rotation.z = Math.PI / 2; dot.position.set(wx * 1.02, 0.38, wz); body.add(dot);
+      }
+    }
+    // 스티커: 카트 뒤쪽(내 화면에서 보이는 쪽)과 앞쪽에 붙여요
+    if (stickIt) {
+      const tex = canvasTex(128, 128, (c, w, hh) => { c.font = '96px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(stickIt.v, w / 2, hh / 2 + 6); });
+      const sm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), sm); back.position.set(0, md ? 0.95 : 0.98, md ? -1.12 : -1.57); back.rotation.y = Math.PI; body.add(back);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), sm); top.position.set(0, md ? 0.82 : 0.66, md ? 1.0 : 1.3); top.rotation.x = -Math.PI / 2 + 0.3; body.add(top);
     }
     // 운전하는 디톡 마스코트
     const drv = new THREE.Group(); drv.position.set(0, md ? 1.3 : 1.3, md ? 0.48 : -0.3); body.add(drv);
@@ -308,7 +358,110 @@ const Kart = (() => {
     shield.position.y = 0.9; shield.visible = false; g.add(shield);
     const bubble = new THREE.Mesh(new THREE.SphereGeometry(2.0, 18, 12), new THREE.MeshLambertMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.45, depthWrite: false }));
     bubble.position.y = 1; bubble.visible = false; g.add(bubble);
-    return { g, body, wheels, flame, flameM, shield, bubble, drv, flameC: kd.flame };
+    const km = { g, body, wheels, flame, flameM, shield, bubble, drv, flameC: flameIt ? flameIt.v : kd.flame, look };
+    km.petM = petMesh(look.pet); km.flyM = petMesh(look.fly);
+    return km;
+  }
+  function wheelMat(it) { return new THREE.MeshLambertMaterial({ color: it.v, emissive: it.glow ? it.v : 0x000000, emissiveIntensity: it.glow ? 0.6 : 0 }); }
+
+  // ---------- 펫 · 플라잉펫 (직접 만든 작은 3D 모형) ----------
+  function petMesh(id) {
+    const it = KM.shopItem(id);
+    if (!it || (it.slot !== 'pet' && it.slot !== 'fly')) return null;
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+    const M = (c, glow) => new THREE.MeshLambertMaterial({ color: c, emissive: glow ? c : 0x000000, emissiveIntensity: glow ? 0.45 : 0 });
+    const Sg = (r) => new THREE.SphereGeometry(r, 14, 10);
+    const add = (geo, mat, x, y, z, sc, rot) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (sc) m.scale.set(sc[0], sc[1], sc[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); inner.add(m); return m; };
+    const blk = new THREE.MeshBasicMaterial({ color: 0x1b1d2a }), wht = new THREE.MeshBasicMaterial({ color: 0xffffff }), pink = new THREE.MeshBasicMaterial({ color: 0xff9db8 });
+    const face = (y, z, sp, r) => { for (const sx of [-sp, sp]) { add(Sg(r || 0.055), blk, sx, y, z); add(Sg(0.05), pink, sx * 1.7, y - 0.09, z - 0.03, [1, 0.6, 0.5]); } };
+    const body = M(it.c);
+    if (id === 'puppy') {
+      const ear = M(0x8a5a33);
+      add(Sg(0.36), body, 0, 0.36, -0.05, [1, 0.85, 1.25]);
+      add(Sg(0.3), body, 0, 0.74, 0.3);
+      for (const sx of [-1, 1]) add(Sg(0.12), ear, sx * 0.26, 0.72, 0.28, [0.6, 1.5, 0.5], [0, 0, sx * 0.3]);
+      add(Sg(0.12), wht, 0, 0.66, 0.56, [1.1, 0.8, 0.8]); add(Sg(0.045), blk, 0, 0.7, 0.66);
+      face(0.8, 0.55, 0.11);
+      add(new THREE.ConeGeometry(0.07, 0.35, 6), body, 0, 0.55, -0.48, null, [-0.9, 0, 0]);
+      for (const [lx, lz] of [[-0.18, 0.2], [0.18, 0.2], [-0.18, -0.3], [0.18, -0.3]]) add(Sg(0.09), body, lx, 0.08, lz);
+    } else if (id === 'cat') {
+      add(Sg(0.33), body, 0, 0.34, -0.05, [0.95, 0.85, 1.25]);
+      add(Sg(0.3), body, 0, 0.72, 0.3, [1.05, 0.95, 1]);
+      for (const sx of [-1, 1]) { add(new THREE.ConeGeometry(0.1, 0.22, 4), body, sx * 0.16, 1.0, 0.3, null, [0, 0, -sx * 0.25]); add(new THREE.ConeGeometry(0.05, 0.12, 4), pink, sx * 0.16, 0.99, 0.34, null, [0, 0, -sx * 0.25]); }
+      face(0.76, 0.57, 0.11);
+      add(Sg(0.04), pink, 0, 0.68, 0.6);
+      add(new THREE.CylinderGeometry(0.045, 0.035, 0.7, 6), body, 0, 0.55, -0.5, null, [-0.5, 0, 0]);
+      for (const [lx, lz] of [[-0.16, 0.2], [0.16, 0.2], [-0.16, -0.28], [0.16, -0.28]]) add(Sg(0.08), wht, lx, 0.07, lz);
+    } else if (id === 'hamster') {
+      add(Sg(0.42), body, 0, 0.42, 0, [1, 0.92, 1.05]);
+      add(Sg(0.3), wht, 0, 0.34, 0.2, [1, 0.9, 0.8]);
+      for (const sx of [-1, 1]) add(Sg(0.1), M(0xE59C6A), sx * 0.24, 0.8, 0.05, [1, 1, 0.5]);
+      face(0.56, 0.38, 0.13, 0.06);
+      add(Sg(0.04), pink, 0, 0.48, 0.42);
+    } else if (id === 'dino') {
+      const belly = M(0xF4E7B8), spike = M(0xFFD34D);
+      add(Sg(0.38), body, 0, 0.42, -0.05, [1, 0.95, 1.3]);
+      add(Sg(0.26), belly, 0, 0.36, 0.18, [1, 1, 0.6]);
+      add(Sg(0.28), body, 0, 0.85, 0.42, [1, 0.9, 1.15]);
+      face(0.92, 0.7, 0.12, 0.06);
+      add(new THREE.ConeGeometry(0.16, 0.6, 8), body, 0, 0.36, -0.62, null, [-1.35, 0, 0]);
+      for (let i = 0; i < 4; i++) add(new THREE.ConeGeometry(0.07, 0.18, 4), spike, 0, 0.82 - i * 0.07, 0.1 - i * 0.2);
+      for (const [lx, lz] of [[-0.2, 0.15], [0.2, 0.15], [-0.2, -0.3], [0.2, -0.3]]) add(Sg(0.1), body, lx, 0.08, lz);
+    } else if (id === 'star') {
+      const sh = new THREE.Shape();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.2 : 0.48, a = (i / 10) * Math.PI * 2; sh[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 }); geo.translate(0, 0, -0.08);
+      add(geo, M(it.c, true), 0, 0, 0);
+      face(0.04, 0.14, 0.09, 0.045);
+    } else if (id === 'plane') {
+      const wing = new THREE.BufferGeometry();
+      wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.7, -0.55, 0, -0.5, 0, 0.12, -0.4, 0, 0, 0.7, 0, 0.12, -0.4, 0.55, 0, -0.5, 0, 0, 0.7, 0, -0.18, -0.45, 0, 0.12, -0.4], 3));
+      wing.computeVertexNormals();
+      add(wing, new THREE.MeshLambertMaterial({ color: it.c, side: THREE.DoubleSide }), 0, 0, 0);
+      add(new THREE.BoxGeometry(0.02, 0.1, 0.9), M(0x7FB4FF), 0, -0.04, 0.12);
+    } else if (id === 'cloud') {
+      const wm = M(it.c);
+      for (const [x, y, r] of [[0, 0.05, 0.32], [-0.3, -0.04, 0.24], [0.3, -0.04, 0.24], [-0.14, 0.18, 0.2], [0.16, 0.2, 0.22]]) add(Sg(r), wm, x, y, 0);
+      face(0.05, 0.3, 0.1, 0.05);
+    } else if (id === 'owl') {
+      const dark = M(0xC48A12), beak = M(0xFF8A3D);
+      add(Sg(0.34), M(it.c, true), 0, 0, 0, [1, 1.15, 0.95]);
+      add(Sg(0.22), M(0xFFF1B8), 0, -0.08, 0.17, [1, 1.1, 0.5]);
+      for (const sx of [-1, 1]) {
+        add(Sg(0.2), dark, sx * 0.34, -0.02, -0.02, [0.35, 0.9, 0.8], [0, 0, sx * 0.4]);
+        add(new THREE.ConeGeometry(0.07, 0.2, 4), dark, sx * 0.2, 0.42, 0.02, null, [0, 0, -sx * 0.35]);
+        add(Sg(0.11), wht, sx * 0.13, 0.15, 0.27); add(Sg(0.055), blk, sx * 0.13, 0.15, 0.36);
+      }
+      add(new THREE.ConeGeometry(0.05, 0.14, 4), beak, 0, 0.03, 0.34, null, [Math.PI / 2, 0, 0]);
+    }
+    g.scale.setScalar(it.slot === 'fly' ? 0.7 : 0.8);
+    g.userData = { slot: it.slot, id, init: false, jump: 0 };
+    return g;
+  }
+  // 펫은 카트 뒤 옆에서 0.2~0.3초 늦게 따라오고, 플라잉펫은 카트 위에서 둥실둥실 떠다녀요
+  function petFollow(km, x, y, z, yaw, dt) {
+    const t = now() / 1000, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    for (const m of [km.petM, km.flyM]) {
+      if (!m) continue;
+      const u = m.userData, fly = u.slot === 'fly';
+      // 펫은 카트 왼쪽 옆, 플라잉펫은 오른쪽 위 (카메라 시야를 가리지 않게)
+      const side = fly ? -1.25 : 1.75, back = fly ? -0.2 : 0.5;
+      const tx = x - fx * back - rx * side, tz = z - fz * back - rz * side, ty = y + (fly ? 2.0 : 0.05);
+      if (!u.init || Math.hypot(m.position.x - tx, m.position.z - tz) > 30) { m.position.set(tx, ty, tz); m.rotation.y = yaw; u.init = true; }
+      const k = 1 - Math.exp(-dt * (fly ? 3.5 : 4.5)), ox = m.position.x, oz = m.position.z;
+      m.position.x = lerp(ox, tx, k); m.position.z = lerp(oz, tz, k);
+      // 살짝만 늦게 따라와요 (빨리 달려도 최대 1m 정도만 뒤처져요)
+      const lagX = m.position.x - tx, lagZ = m.position.z - tz, lag = Math.hypot(lagX, lagZ), maxLag = fly ? 0.7 : 1.0;
+      if (lag > maxLag) { m.position.x = tx + (lagX / lag) * maxLag; m.position.z = tz + (lagZ / lag) * maxLag; }
+      const mv = Math.hypot(m.position.x - ox, m.position.z - oz) / Math.max(dt, 1e-3);
+      u.jump = Math.max(0, u.jump - dt);
+      const hop = u.jump > 0 ? Math.sin((u.jump / 0.6) * Math.PI) * 1.2 : 0;
+      m.position.y = lerp(m.position.y, ty, 1 - Math.exp(-dt * 8));
+      m.children[0].position.y = fly ? Math.sin(t * 2.2 + (u.id === 'owl' ? 1 : 0)) * 0.25 + hop : Math.abs(Math.sin(t * 10)) * 0.14 * clamp(mv / 10, 0, 1) + hop;
+      const want = mv > 1 ? Math.atan2(m.position.x - ox, m.position.z - oz) : yaw;
+      m.rotation.y += angWrap(want + (fly ? Math.sin(t * 1.3) * 0.35 : 0) - m.rotation.y) * (1 - Math.exp(-dt * 6));
+      m.children[0].rotation.y = u.jump > 0 ? (1 - u.jump / 0.6) * Math.PI * 2 : 0;
+    }
   }
 
   // ---------- 소리 (Web Audio로 직접 만들어요) ----------
@@ -439,9 +592,10 @@ const Kart = (() => {
 
   function colorOf(k) { return KM.COLORS[k % KM.COLORS.length].c; }
   function addKart(p) {
-    if (p.uid === S.me.id) { const km = kartMesh(colorOf(p.k), p.kart); V.scene.add(km.g); V.mine = km; V.mine.k = p.k; PH = KM.physFor(p.kart); return; }
+    const addPets = (km) => { if (km.petM) V.scene.add(km.petM); if (km.flyM) V.scene.add(km.flyM); };
+    if (p.uid === S.me.id) { const km = kartMesh(colorOf(p.k), p.look || p.kart); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
     if (V.others.has(p.uid)) return;
-    const km = kartMesh(colorOf(p.k), p.kart);
+    const km = kartMesh(colorOf(p.k), p.look || p.kart); addPets(km);
     const lab = labelSprite(nick(p.uid), colorOf(p.k)); lab.position.y = 2.6; km.g.add(lab);
     V.scene.add(km.g);
     V.others.set(p.uid, { km, k: p.k, kart: p.kart, buf: [{ t: now(), x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 0, f: 0 }], rank: p.rank, dist: p.dist, fin: p.fin, left: p.left, stun: null, shieldT: 0, shrinkT: 0 });
@@ -487,10 +641,11 @@ const Kart = (() => {
     H.ink = h('div', { class: 'kt-ink' });
     H.lines = h('div', { class: 'kt-lines' });
     H.warn = h('div', { class: 'kt-warn' });
-    H.help = h('div', { class: 'kt-help' }, isTouch() ? '왼쪽 ◀ ▶ 방향 · 오른쪽 드리프트/아이템 · 가속은 자동, ⬆을 톡 누르면 순간부스터'
+    H.help = h('div', { class: 'kt-help' }, isTouch() ? (CFG.autoGas ? '가속은 자동 · GO에 맞춰 드리프트 버튼 = 출발 부스터 · 드리프트 버튼을 떼면 순간 부스터' : '⬆ 가속 · 드리프트 중 ⬆를 뗐다가 다시 누르면 순간 부스터')
       : '↑ 가속 · ↓ 브레이크 · ← → 방향 · Shift 드리프트 · Ctrl ' + (st.mode === 'item' ? '아이템 · Alt 버리기' : '부스터') + ' · R 복귀');
     H.tools = h('div', { class: 'kt-tools' },
       h('button', { type: 'button', class: 'kt-tb', title: '소리', onclick: (e) => { muted = !muted; try { localStorage.setItem('kart-mute', muted ? '1' : '0'); } catch { /* */ } if (V.au) V.au.master.gain.value = muted ? 0 : 0.35; else audioInit(); e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); } }, muted ? '🔇' : '🔊'),
+      h('button', { type: 'button', class: 'kt-tb', title: '조작 설정', onclick: (e) => { e.currentTarget.blur(); V.keys = {}; openSettings(); } }, '⚙️'),
       h('button', { type: 'button', class: 'kt-tb', title: '저사양 모드', onclick: (e) => { V.low = !V.low; try { localStorage.setItem('kart-low', V.low ? '1' : '0'); } catch { /* */ } V.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, V.low ? 1 : 1.75)); V.resize(); e.currentTarget.classList.toggle('on', V.low); e.currentTarget.blur(); } }, '🐢'));
     H.tools.lastChild.classList.toggle('on', !!V.low);
     V.wrap.append(H.lines, H.ink,
@@ -501,17 +656,49 @@ const Kart = (() => {
     drawMiniBase();
     renderItems();
   }
+  // ---------- 터치 버튼 (배치 프리셋 · 커스텀 · 크기 · 투명도) ----------
+  // 좌표는 화면 비율(0~1)로 저장해요. 그래야 태블릿과 폰처럼 화면 크기가 달라도 배치가 유지돼요
+  const PAD_BTNS = { left: ['◀', 'ArrowLeft', ''], right: ['▶', 'ArrowRight', ''], down: ['⬇', 'ArrowDown', 'sm'], up: ['⬆', 'ArrowUp', 'sm'],
+    drift: ['드리프트', 'Shift', 'drift'], drift2: ['드리프트', 'Shift', 'drift'], item: ['아이템', 'Control', 'item'], drop: ['버리기', 'Alt', 'sm txt'] };
+  const PRESETS = {
+    basic: { name: '기본형', p: { left: [0.08, 0.86], right: [0.22, 0.86], down: [0.6, 0.92], up: [0.6, 0.76], drift: [0.76, 0.87], item: [0.91, 0.8], drop: [0.91, 0.6] } },
+    flip: { name: '좌우 반전형', p: { left: [0.78, 0.86], right: [0.92, 0.86], down: [0.4, 0.92], up: [0.4, 0.76], drift: [0.24, 0.87], item: [0.09, 0.8], drop: [0.09, 0.6] } },
+    split: { name: '양손 분리형', p: { left: [0.07, 0.86], drift: [0.22, 0.88], drift2: [0.78, 0.88], right: [0.93, 0.86], down: [0.07, 0.66], up: [0.22, 0.7], item: [0.93, 0.64], drop: [0.78, 0.68] } }
+  };
+  // 지금 쓸 배치: { id: {x, y, s} }
+  function padLayout(mode) {
+    const base = PRESETS[CFG.layout] ? PRESETS[CFG.layout].p : CFG.custom || PRESETS.basic.p;
+    const out = {};
+    for (const id in base) {
+      const v = base[id];
+      if (id === 'up' && CFG.autoGas) continue;
+      if (id === 'drop' && mode !== 'item') continue;
+      out[id] = Array.isArray(v) ? { x: v[0], y: v[1], s: 1 } : { x: v.x, y: v.y, s: v.s || 1 };
+    }
+    return out;
+  }
+  function padButton(id, pos, mode) {
+    const [label0, , cls] = PAD_BTNS[id];
+    const label = id === 'item' && mode === 'speed' ? '부스터' : label0;
+    const b = h('button', { type: 'button', class: 'kt-pad ' + cls, 'data-id': id }, label);
+    b.style.cssText = `left:${pos.x * 100}%;top:${pos.y * 100}%;--ps:${((CFG.btnSize || 100) / 100) * (pos.s || 1)};opacity:${(CFG.btnAlpha || 70) / 100}`;
+    return b;
+  }
   function touchPad() {
-    const btn = (label, key, cls) => {
-      const b = h('button', { type: 'button', class: 'kt-pad ' + (cls || '') }, label);
-      const on = (e) => { e.preventDefault(); audioInit(); press(key, true); b.classList.add('on'); };
+    if (V.H.pad) V.H.pad.remove();
+    V.autoGas = !!CFG.autoGas;
+    const mode = V.st.mode, lay = padLayout(mode);
+    const box = h('div', { class: 'kt-touch' });
+    for (const id in lay) {
+      const b = padButton(id, lay[id], mode), key = PAD_BTNS[id][1];
+      // 손가락이 버튼 밖으로 살짝 미끄러져도 끊기지 않게 손가락을 붙잡아 둬요 (판정 영역도 보이는 것보다 넓어요)
+      const on = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* */ } audioInit(); press(key, true); b.classList.add('on'); };
       const off = (e) => { e.preventDefault(); press(key, false); b.classList.remove('on'); };
-      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
-      return b;
-    };
-    V.autoGas = true;
-    V.wrap.append(h('div', { class: 'kt-padl' }, btn('◀', 'ArrowLeft'), btn('▶', 'ArrowRight')),
-      h('div', { class: 'kt-padr' }, btn('⬇', 'ArrowDown', 'sm'), btn('⬆', 'TapUp', 'sm'), btn('드리프트', 'Shift', 'drift'), btn(V.st.mode === 'item' ? '아이템' : '부스터', 'Control', 'item'), V.st.mode === 'item' && btn('버리기', 'Alt', 'sm')));
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
+      box.append(b);
+    }
+    V.H.pad = box;
+    V.wrap.append(box);
   }
   function renderItems() {
     if (!V.H) return;
@@ -544,12 +731,11 @@ const Kart = (() => {
   }
 
   // ---------- 입력 ----------
-  const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift', 'Control', 'Alt', 'KeyR']);
   function onKey(e, down) {
-    if (!V || !V.ready) return;
+    if (!V || !V.ready || S.sheet) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    const k = e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' ? e.key : e.code && e.code.startsWith('Key') ? e.code : e.key;
-    if (!GAME_KEYS.has(k)) return;
+    const k = (V.keymap || (V.keymap = keyMap()))[e.code];
+    if (!k) return;
     e.preventDefault();
     if (down) audioInit();
     if (down && e.repeat) return;
@@ -558,7 +744,12 @@ const Kart = (() => {
   function press(k, down) {
     if (!V || !V.me) return;
     const t = now();
-    if (k === 'TapUp') { if (down) { onUpPress(t); V.keys.ArrowUp = true; } else if (!V.autoGas) V.keys.ArrowUp = false; return; }
+    // 자동 가속(휴대폰): 가속 버튼이 없어요. GO에 맞춰 드리프트 버튼을 누르면 출발 부스터,
+    // 드리프트 버튼을 떼고 카트가 펴지면 순간 부스터가 나가요
+    if (V.autoGas && k === 'Shift') {
+      if (down && !V.keys.Shift && !V.me.startTried && t < V.goAt + 600) onUpPress(t);
+      if (!down && V.me.drift && V.me.driftT >= 0.12) V.me.autoInst = true;
+    }
     if (down && !V.keys[k]) {
       if (k === 'ArrowUp') onUpPress(t);
       if (k === 'Control') useItem();
@@ -589,7 +780,7 @@ const Kart = (() => {
     const nearEnd = me.drift && me.relAt > 0 && Math.abs(me.slip || 0) < 0.3;
     if (nearEnd || (!me.drift && t - me.endAt <= win * 1000)) {
       me.instCombo = t - me.instLast < 4000 ? me.instCombo + 1 : 0; me.instLast = t;
-      me.instUsed = true; me.instT = Math.max(me.instT, PH.instTime); sfx('inst');
+      me.instUsed = true; me.instT = Math.max(me.instT, PH.instTime); sfx('inst'); buzz(25);
       flash(me.instCombo ? `순간 부스터 x${me.instCombo + 1}` : '순간 부스터!', 'cyan', 600);
     }
   }
@@ -676,12 +867,19 @@ const Kart = (() => {
     if (d.k === 'lock') { V.lockT = d.ms / 1000; return; }
     if (d.k === 'ink') { feed(`🦑 ${who(d.uid)} 님의 먹물!`); return; }
     if (d.k === 'zap') { feed(`⚡ ${who(d.uid)} 님의 번개!`); V.flashT = 0.35; return; }
+    if (d.k === 'petblock') {
+      const it = KM.shopItem(d.pet), km = d.uid === S.me.id ? V.mine : V.others.get(d.uid) && V.others.get(d.uid).km;
+      if (km && km.petM) km.petM.userData.jump = 0.6;
+      if (d.uid === S.me.id) { flash(`${it ? it.icon + ' ' + it.name : '펫'}이(가) 막아 줬어요!`, 'cyan', 1200); sfx('inst'); }
+      else feed(`${it ? it.icon : '🐾'} ${who(d.uid)} 님의 펫이 공격을 막았어요!`);
+      return;
+    }
     if (d.k === 'block') { if (d.uid === S.me.id) { me.shieldT = 0; flash('방어막이 막아 줬어요!', 'cyan', 900); } else { const o = V.others.get(d.uid); if (o) o.shieldT = 0; } return; }
     if (d.k === 'hit') {
       if (d.uid === S.me.id) {
         if (d.eff === 'ink') { me.inkT = d.ms / 1000; renderInk(); }
         else if (d.eff === 'shrink') { me.shrinkT = d.ms / 1000; sfx('hit'); }
-        else { if (d.eff === 'trap') flash('←→ 번갈아 연타해서 탈출!', 'blue', 1600); me.stun = { eff: d.eff, t: d.ms / 1000, max: d.ms / 1000 }; me.drift = 0; me.boostT = 0; me.instT = 0; me.startT = 0; sfx('hit'); me.shake = 0.5; }
+        else { if (d.eff === 'trap') flash('←→ 번갈아 연타해서 탈출!', 'blue', 1600); me.stun = { eff: d.eff, t: d.ms / 1000, max: d.ms / 1000 }; me.drift = 0; me.boostT = 0; me.instT = 0; me.startT = 0; sfx('hit'); buzz(70); me.shake = 0.5; }
         if (d.eff === 'flip') V.lockT = 0;
       } else {
         const o = V.others.get(d.uid);
@@ -739,6 +937,11 @@ const Kart = (() => {
       const ah = KM.at(T, me.idx + 6, 0), want = Math.atan2(ah.x - me.x, ah.z - me.z);
       steer = clamp(angWrap(want - me.yaw) * 2, -1, 1); up = Math.hypot(me.vx, me.vz) < 16; down = false; shift = false;
     }
+    // 자동 조향 보조: 방향키를 안 누르면 트랙 가운데 쪽으로 살짝 (랭킹전에서는 꺼져요)
+    if (CFG.assist && !V.st.ranked && racing && !autoFin && Math.abs(steer) < 0.1 && !me.drift) {
+      const ah = KM.at(T, me.idx + 6, 0);
+      steer = clamp(angWrap(Math.atan2(ah.x - me.x, ah.z - me.z) - me.yaw) * 1.2, -0.35, 0.35);
+    }
     // 1등과의 거리 (따라잡기 부스트에 써요)
     let lead = -1e9;
     for (const [, o] of V.others) if (!o.left && o.dist != null) lead = Math.max(lead, o.dist);
@@ -749,7 +952,7 @@ const Kart = (() => {
     if (me.startT > 0 && racing && !up) me.startT = 0; // 출발 부스터는 ↑를 떼면 끝나요
     if (me.inkT > 0) { me.inkT -= dt; if (me.inkT <= 0) V.H.ink.classList.remove('on'); }
     // 부드러운 핸들
-    me.steerV = lerp(me.steerV, steer, 1 - Math.exp(-dt * 16));
+    me.steerV = lerp(me.steerV, steer, 1 - Math.exp(-dt * (PH.steerRate || 16)));
     // 지금 속도를 '달리는 방향(velYaw) + 빠르기(spd)'와 '카트가 옆으로 돌아간 각도(slip)'로 나눠요
     const hv = Math.hypot(me.vx, me.vz), yfx = Math.sin(me.yaw), yfz = Math.cos(me.yaw);
     let spd, velYaw, slip;
@@ -777,7 +980,7 @@ const Kart = (() => {
     const spdF = clamp(Math.abs(spd) / 7, 0, 1) * (1 - 0.2 * clamp(spd / PH.boost, 0, 1));
     // 드리프트 시작: Shift + 방향키 → 카트 뒤가 살짝 빠지면서 미끄러지기 시작해요 (각도는 서서히 커져요)
     if (!me.drift && shift && Math.abs(steer) > 0.5 && spd > 11) {
-      me.drift = Math.sign(steer); me.driftT = 0; me.instUsed = false; me.relAt = -1;
+      me.drift = Math.sign(steer); me.driftT = 0; me.instUsed = false; me.relAt = -1; me.autoInst = false;
       slip = me.drift * Math.max(Math.abs(slip), PH.snap) * 1;
       // 숏-풀 콤보: 짧은 드리프트 뒤 0.5초 안에 다시 드리프트하면 게이지가 더 빨리 차요
       me.combo = t - me.shortEnd <= PH.comboGap * 1000;
@@ -805,6 +1008,7 @@ const Kart = (() => {
       if ((!shift && Math.abs(slip) < 0.04) || spd < 4) {
         me.drift = 0; me.endAt = t; if (me.relAt < 0) me.relAt = t; if (spd < 4) me.instUsed = true;
         me.shortEnd = me.driftT <= PH.shortDrift ? t : -1e9;
+        if (V.autoGas && me.autoInst && spd >= 4) { me.autoInst = false; onUpPress(t); }
       }
     } else {
       velYaw += me.steerV * PH.turn * spdF * Math.sign(spd || 1) * dt;
@@ -840,7 +1044,7 @@ const Kart = (() => {
       if (out > 0) {
         me.vx -= nx * out * 1.35; me.vz -= nz * out * 1.35;
         // 벽에 세게 부딪히면 지금 속도의 40%를 잃어요. 정면으로 박을수록 더 많이 (최대 70%)
-        if (out > 5) { const head = clamp(out / Math.max(1, Math.abs(spd)), 0, 1), sp = 1 - Math.min(0.7, PH.wallLoss + 0.3 * head); me.vx *= sp; me.vz *= sp; me.shake = Math.min(0.6, out / 20); sfx('wall'); if (me.drift) { me.drift = 0; me.instUsed = true; me.endAt = t; } me.boostT *= 0.5; me.startT = 0; me.instCombo = 0; }
+        if (out > 5) { const head = clamp(out / Math.max(1, Math.abs(spd)), 0, 1), sp = 1 - Math.min(0.7, PH.wallLoss + 0.3 * head); me.vx *= sp; me.vz *= sp; me.shake = Math.min(0.6, out / 20); sfx('wall'); buzz(40); if (me.drift) { me.drift = 0; me.instUsed = true; me.endAt = t; } me.boostT *= 0.5; me.startT = 0; me.instCombo = 0; }
       }
       me.vx *= Math.exp(-1.2 * dt); me.vz *= Math.exp(-1.2 * dt);
       n = KM.nearest(T, me.x, me.z, n.i, 4);
@@ -996,6 +1200,7 @@ const Kart = (() => {
   function placeKart(km, x, y, z, yaw, slope, o) {
     const g = km.g;
     g.position.set(x, y, z);
+    petFollow(km, x, y, z, yaw, o.dt || 0.016);
     const flip = o.stun && o.stun.eff === 'flip' ? 1 - o.stun.t / o.stun.max : 0;
     const trap = o.stun && o.stun.eff === 'trap';
     g.rotation.order = 'YXZ';
@@ -1030,7 +1235,8 @@ const Kart = (() => {
     me.camYaw += angWrap(want - me.camYaw) * (1 - Math.exp(-dt * (me.drift ? 4 : 6)));
     const boost = me.boostT > 0 || me.instT > 0 || me.startT > 0;
     const spd = Math.hypot(me.vx, me.vz);
-    const dist = 6.2 + clamp(spd / PH.max, 0, 1.4) * 1.0 + (boost ? 0.8 : 0), hgt = 2.5;
+    const cm = CAM[CFG.cam] || 1;
+    const dist = (6.2 + clamp(spd / PH.max, 0, 1.4) * 1.0 + (boost ? 0.8 : 0)) * cm, hgt = 2.5 * (0.75 + 0.25 * cm);
     const fx = Math.sin(me.camYaw), fz = Math.cos(me.camYaw);
     const tx = me.x - fx * dist, tz = me.z - fz * dist, ty = me.y + hgt;
     const k = 1 - Math.exp(-dt * 10);
@@ -1139,6 +1345,9 @@ const Kart = (() => {
   async function loadMe(force) {
     if (!force && W.me && Date.now() - W.at < 15000) return W.me;
     try { W.me = await api('/api/kart/me'); W.at = Date.now(); } catch { /* 무시 */ }
+    // 계정에 저장한 조작 설정을 처음 한 번 가져와요 (다른 기기에서 바꾼 것도 같이 써요)
+    if (W.me && W.me.settings && !W.cfgSynced) { CFG = { ...DEF_CFG, ...W.me.settings }; saveCfg(false); }
+    if (W.me) W.cfgSynced = true;
     for (const c of W.chips) if (c.isConnected) drawChip(c); else W.chips.delete(c);
     return W.me;
   }
@@ -1201,6 +1410,187 @@ const Kart = (() => {
     };
     openSheet('🏁 차고 · 카트 상점', draw);
   }
+  // ---------- 🎨 꾸미기 · 펫 ----------
+  const DECO_TABS = [['paint', '🎨 도색'], ['wheel', '🛞 휠'], ['sticker', '⭐ 스티커'], ['flame', '🔥 불꽃'], ['pet', '🐶 펫'], ['fly', '🦉 플라잉펫']];
+  const hex = (v) => '#' + Number(v).toString(16).padStart(6, '0');
+  const price = (it) => (it.price.gem ? `💎 ${it.price.gem}` : `🪙 ${fmtN(it.price.coin)}`);
+  // 3D 미리보기: 장착한 것 + 지금 눌러 본 것을 빙글빙글 돌려서 보여 줘요
+  function decoPreview() {
+    const el = h('div', { class: 'kt-pv' }, h('div', { class: 'kt-spin' }));
+    const pv = { el, look: null, km: null };
+    loadLibs().then(() => {
+      if (!el.isConnected && !el.parentNode) { /* 아직 안 붙었어도 만들어 둬요 */ }
+      let r;
+      try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { fill(el, h('i', null, '이 기기에서는 3D 미리보기를 볼 수 없어요')); return; }
+      r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.outputColorSpace = THREE.SRGBColorSpace;
+      const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 2, 0.1, 100);
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x8890aa, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(4, 8, 6); sc.add(dl);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(3.6, 40), new THREE.MeshBasicMaterial({ color: 0xE9ECF5 })); floor.rotation.x = -Math.PI / 2; sc.add(floor);
+      cam.position.set(0, 3.4, 7.6); cam.lookAt(0, 1.0, 0);
+      fill(el, r.domElement);
+      let a = 0.6, last = now();
+      const loop = () => {
+        if (!el.isConnected) { r.dispose(); return; }
+        requestAnimationFrame(loop);
+        const t = now(), dt = Math.min(0.05, (t - last) / 1000); last = t;
+        const w = el.clientWidth, hh = el.clientHeight;
+        if (w && (r.domElement.width !== Math.round(w * r.getPixelRatio()))) { r.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); }
+        const want = JSON.stringify(pv.look);
+        if (want !== pv.lookKey) {
+          pv.lookKey = want;
+          if (pv.km) { sc.remove(pv.km.g); if (pv.km.petM) sc.remove(pv.km.petM); if (pv.km.flyM) sc.remove(pv.km.flyM); }
+          pv.km = kartMesh('#E5484D', pv.look); sc.add(pv.km.g); if (pv.km.petM) sc.add(pv.km.petM); if (pv.km.flyM) sc.add(pv.km.flyM);
+        }
+        a += dt * 0.6;
+        if (pv.km) {
+          // 미리보기에선 카트가 제자리에서 돌고, 펫은 옆에 앉아 있어요
+          pv.km.g.rotation.y = a; pv.km.flame.visible = true; pv.km.flame.scale.set(1, 1, 0.8 + Math.random() * 0.4);
+          pv.km.flameM.color.set(pv.km.flameC === 'rainbow' ? new THREE.Color().setHSL((t / 900) % 1, 0.9, 0.62) : pv.km.flameC);
+          if (pv.km.petM) { pv.km.petM.position.set(Math.sin(a + 2.2) * 2.3, 0, Math.cos(a + 2.2) * 2.3); pv.km.petM.rotation.y = a + 2.2 + Math.PI / 2; pv.km.petM.children[0].position.y = Math.abs(Math.sin(t / 260)) * 0.12; }
+          if (pv.km.flyM) { pv.km.flyM.position.set(Math.sin(a - 0.4) * 0.6, 3.0 + Math.sin(t / 450) * 0.2, Math.cos(a - 0.4) * 0.6); pv.km.flyM.rotation.y = a; }
+        }
+        r.render(sc, cam);
+      };
+      loop();
+    });
+    return pv;
+  }
+  async function openDeco(startTab) {
+    await loadMe(true);
+    let tab = startTab || 'paint', trying = null;
+    const pv = decoPreview();
+    const curLook = () => { const m = W.me || {}; const lk = { ...(m.look || {}), kart: m.equipped || 'basic' }; if (trying) lk[trying.slot] = trying.id; return lk; };
+    const act = async (url, body, msg) => {
+      try { W.me = await api(url, body); W.at = Date.now(); trying = null; toast(msg); refreshSheet(); for (const c of W.chips) drawChip(c); }
+      catch (ex) { toast(ex.message); }
+    };
+    const draw = () => {
+      const m = W.me;
+      if (!m) return h('p', null, '정보를 불러오지 못했어요.');
+      pv.look = curLook();
+      const own = new Set(m.items || []), on = (m.look || {})[tab];
+      const list = tab === 'pet' || tab === 'fly' ? KM.PETS.filter((x) => x.slot === tab) : KM.DECOS.filter((x) => x.slot === tab);
+      const swatch = (it) => (it.slot === 'paint' || it.slot === 'wheel' ? h('span', { class: 'kt-dsw' + (it.glow ? ' glow' : ''), style: `--sw:${hex(it.v)}` })
+        : it.slot === 'flame' ? h('span', { class: 'kt-dsw flame', style: it.v === 'rainbow' ? '--sw:conic-gradient(#f55,#fd5,#5f8,#5af,#a5f,#f55)' : `--sw:${hex(it.v)}` })
+          : h('span', { class: 'kt-dsw ic' }, it.v && it.slot === 'sticker' ? it.v : it.icon));
+      return [
+        h('div', { class: 'kt-gh' }, h('span', { class: 'kt-coin' }, '🪙 ' + fmtN(m.coins)), h('span', { class: 'kt-gem' }, '💎 ' + fmtN(m.gems)),
+          h('button', { type: 'button', class: 'kt-charge', onclick: openCharge }, '💎 충전')),
+        pv.el,
+        trying && !own.has(trying.id) && h('p', { class: 'kt-try' }, `미리 보는 중: ${trying.name}`),
+        h('div', { class: 'kt-dtabs' }, DECO_TABS.map(([k, l]) => h('button', { type: 'button', class: tab === k ? 'on' : '', onclick: () => { tab = k; trying = null; refreshSheet(); } }, l))),
+        (tab === 'pet' || tab === 'fly') && h('p', { class: 'kt-gnote' }, tab === 'pet'
+          ? '펫은 카트 뒤를 졸졸 따라 달려요. 아이템전에서 공격을 막아 주거나 코인을 더 받게 해 줘요. (랭킹전에서는 막기 효과가 꺼져요)'
+          : '플라잉펫은 카트 위에 둥실 떠서 따라와요. 부스터가 아주 조금 길어져요. (랭킹전에서는 성능 효과가 꺼지고 코인 보너스만 남아요)'),
+        h('div', { class: 'kt-deco' },
+          h('div', { class: 'kt-dc' + (!on ? ' on' : '') }, h('span', { class: 'kt-dsw ic' }, '✖️'), h('b', null, tab === 'pet' || tab === 'fly' ? '데려가지 않기' : '기본'),
+            h('button', { type: 'button', class: 'kt-gb' + (!on ? ' on' : ''), disabled: !on, onclick: () => act('/api/kart/item/equip', { slot: tab, item: null }, '기본으로 바꿨어요.') }, !on ? '사용 중' : '사용')),
+          list.map((it) => {
+            const has = own.has(it.id), using = on === it.id;
+            return h('div', { class: 'kt-dc' + (using ? ' on' : '') + (it.price.gem ? ' premium' : '') + (trying && trying.id === it.id ? ' try' : ''),
+              onclick: (e) => { if (e.target.closest('button')) return; trying = has ? null : it; refreshSheet(); } },
+              swatch(it), h('b', null, it.name), it.desc && h('i', null, it.desc),
+              using ? h('button', { type: 'button', class: 'kt-gb on', disabled: true }, '장착 중')
+                : has ? h('button', { type: 'button', class: 'kt-gb', onclick: () => act('/api/kart/item/equip', { slot: tab, item: it.id }, `'${it.name}' 장착!`) }, '장착')
+                  : h('button', { type: 'button', class: 'kt-gb buy' + (it.price.gem ? ' gem' : ''), onclick: () => { if (confirm(`'${it.name}'을(를) ${price(it)}에 살까요?`)) act('/api/kart/item/buy', { item: it.id }, `'${it.name}' 구매 완료! 바로 장착했어요.`); } }, price(it)));
+          }))
+      ];
+    };
+    openSheet('🎨 꾸미기 · 펫', draw);
+  }
+
+  // ---------- ⚙️ 조작 설정 ----------
+  function cfgChanged() {
+    saveCfg();
+    if (V && V.me && V.mine) { PH = makePH(V.mine.look); V.keymap = null; if (V.H && isTouch()) touchPad(); }
+  }
+  function openSettings() {
+    let sel = null, listening = null;
+    const slider = (label, key, lo, hi, step, fmt, hint) => {
+      const out = h('em', null, fmt(CFG[key]));
+      const inp = h('input', { type: 'range', min: lo, max: hi, step, value: CFG[key] });
+      inp.addEventListener('input', () => { CFG[key] = Number(inp.value); out.textContent = fmt(CFG[key]); cfgChanged(); });
+      return h('label', { class: 'kt-set' }, h('span', null, h('b', null, label), hint && h('i', null, hint)), inp, out);
+    };
+    const toggle = (label, key, hint) => h('label', { class: 'kt-set tg' }, h('span', null, h('b', null, label), hint && h('i', null, hint)),
+      h('input', { type: 'checkbox', checked: !!CFG[key], onchange: (e) => { CFG[key] = e.target.checked; cfgChanged(); refreshSheet(); } }));
+    const seg = (opts, key) => h('div', { class: 'kt-seg3' }, opts.map(([v, l]) => h('button', { type: 'button', class: CFG[key] === v ? 'on' : '', onclick: () => { CFG[key] = v; cfgChanged(); refreshSheet(); } }, l)));
+    // 버튼 편집: 끌어서 옮기고, 고른 버튼의 크기를 바꿔요
+    const editor = () => {
+      const lay = padLayout('item'), ratio = Math.max(1.3, Math.min(2.2, innerWidth / Math.max(1, innerHeight) > 1 ? innerWidth / innerHeight : 16 / 9));
+      const stage = h('div', { class: 'kt-ed', style: `aspect-ratio:${ratio}` });
+      const toCustom = () => { if (CFG.layout !== 'custom') { CFG.custom = {}; for (const id in lay) CFG.custom[id] = { ...lay[id] }; if (CFG.autoGas && !CFG.custom.up) CFG.custom.up = { x: 0.6, y: 0.76, s: 1 }; CFG.layout = 'custom'; } };
+      const overlaps = () => {
+        const bs = [...stage.querySelectorAll('.kt-pad')], rs = bs.map((b) => b.getBoundingClientRect());
+        bs.forEach((b, i) => b.classList.toggle('bad', rs.some((r, j) => j !== i && Math.hypot(r.x + r.width / 2 - rs[i].x - rs[i].width / 2, r.y + r.height / 2 - rs[i].y - rs[i].height / 2) < (r.width + rs[i].width) / 2 - 2)));
+      };
+      for (const id in lay) {
+        const b = padButton(id, lay[id], 'item');
+        if (sel === id) b.classList.add('sel');
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); sel = id; stage.querySelectorAll('.kt-pad').forEach((x) => x.classList.toggle('sel', x === b));
+          try { b.setPointerCapture(e.pointerId); } catch { /* */ }
+          const r = stage.getBoundingClientRect();
+          const mv = (ev) => {
+            toCustom();
+            const snap = (v) => Math.round(clamp(v, 0.04, 0.96) * 50) / 50; // 2% 격자에 붙어요
+            const x = snap((ev.clientX - r.left) / r.width), y = snap((ev.clientY - r.top) / r.height);
+            CFG.custom[id] = { ...(CFG.custom[id] || { s: 1 }), x, y };
+            b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; overlaps();
+          };
+          const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); cfgChanged(); refreshSheet(); };
+          b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+        });
+        stage.append(b);
+      }
+      // 미리보기 버튼 크기는 실제 화면(가로로 눕힌 폰) 대비 비율로 줄여서 보여 줘요
+      requestAnimationFrame(() => { stage.style.setProperty('--k', String(stage.clientWidth / Math.max(innerWidth, innerHeight, 640))); overlaps(); });
+      const cur = sel && lay[sel];
+      return h('div', null, stage,
+        cur ? h('label', { class: 'kt-set' }, h('span', null, h('b', null, `'${PAD_BTNS[sel][0]}' 버튼 크기`)),
+          h('input', { type: 'range', min: 70, max: 150, step: 5, value: Math.round((cur.s || 1) * 100), oninput: (e) => { toCustom(); CFG.custom[sel] = { ...CFG.custom[sel], s: Number(e.target.value) / 100 }; e.target.nextSibling.textContent = e.target.value + '%'; const b = stage.querySelector(`[data-id="${sel}"]`); if (b) b.style.setProperty('--ps', ((CFG.btnSize || 100) / 100) * (Number(e.target.value) / 100)); overlaps(); cfgChanged(); } }),
+          h('em', null, Math.round((cur.s || 1) * 100) + '%'))
+          : h('p', { class: 'kt-gnote' }, '버튼을 끌어서 옮기고, 버튼을 누르면 그 버튼 크기만 따로 바꿀 수 있어요. 빨갛게 보이면 버튼끼리 겹친 거예요.'));
+    };
+    const keyRow = (a) => h('div', { class: 'kt-key-r' }, h('span', null, a[1]),
+      h('button', { type: 'button', class: 'kt-kb' + (listening === a[0] ? ' on' : ''), onclick: () => { listening = listening === a[0] ? null : a[0]; refreshSheet(); } },
+        listening === a[0] ? '바꿀 키를 누르세요…' : keysOf(a).map(keyName).join(' / ')));
+    const onKeyBind = (e) => {
+      if (!listening) return;
+      if (!S.sheet || !S.sheet.overlay.isConnected) { removeEventListener('keydown', onKeyBind, true); return; }
+      if (e.code === 'Escape') { listening = null; refreshSheet(); e.preventDefault(); e.stopPropagation(); return; }
+      e.preventDefault(); e.stopPropagation();
+      // 다른 동작이 쓰던 키면 그 동작은 기본 키로 돌아가요
+      for (const a of ACTIONS) if (a[0] !== listening && keysOf(a).includes(e.code)) delete CFG.keys[a[0]];
+      CFG.keys = { ...(CFG.keys || {}), [listening]: e.code };
+      listening = null; cfgChanged(); refreshSheet();
+    };
+    addEventListener('keydown', onKeyBind, true);
+    const draw = () => [
+      h('div', { class: 'kt-sec' }, h('h3', null, '🎮 운전 감도'),
+        slider('조향 감도', 'steer', 1, 10, 1, (v) => v, '방향키를 눌렀을 때 도는 빠르기'),
+        slider('드리프트 감도', 'drift', 1, 10, 1, (v) => v, '높을수록 확 꺾이고, 낮을수록 부드럽게 꺾여요'),
+        slider('드리프트 복원력', 'restore', 1, 10, 1, (v) => v, '반대 방향키(카운터)로 차체가 펴지는 빠르기')),
+      h('div', { class: 'kt-sec' }, h('h3', null, '📷 화면'),
+        h('div', { class: 'kt-set' }, h('span', null, h('b', null, '카메라 거리'), h('i', null, '멀수록 시야가 넓어요'))),
+        seg([['near', '가까움'], ['mid', '보통'], ['far', '멀리']], 'cam'),
+        toggle('진동', 'vib', '순간 부스터 성공, 충돌, 공격 맞았을 때 짧게 (휴대폰)')),
+      h('div', { class: 'kt-sec' }, h('h3', null, '📱 터치 조작'),
+        toggle('자동 가속', 'autoGas', '켜면 가속 버튼이 사라지고, 드리프트 버튼을 뗄 때 순간 부스터가 나가요'),
+        toggle('자동 조향 보조', 'assist', '손을 떼면 트랙 가운데 쪽으로 살짝 도와줘요. 초보 추천 · 랭킹전에서는 꺼져요'),
+        slider('버튼 크기', 'btnSize', 70, 150, 5, (v) => v + '%'),
+        slider('버튼 투명도', 'btnAlpha', 20, 100, 5, (v) => v + '%', '낮을수록 트랙이 잘 보여요'),
+        h('div', { class: 'kt-set' }, h('span', null, h('b', null, '버튼 배치'))),
+        h('div', { class: 'kt-seg3 four' }, [...Object.entries(PRESETS).map(([k, v]) => [k, v.name]), ['custom', '커스텀']].map(([k, l]) =>
+          h('button', { type: 'button', class: CFG.layout === k ? 'on' : '', onclick: () => { if (k === 'custom' && !CFG.custom) { const lay = padLayout('item'); CFG.custom = lay; } CFG.layout = k; sel = null; cfgChanged(); refreshSheet(); } }, l))),
+        editor()),
+      h('div', { class: 'kt-sec' }, h('h3', null, '⌨️ 키보드 (키 다시 지정)'), h('p', { class: 'kt-gnote' }, '버튼을 누르고 쓰고 싶은 키를 누르세요. 태블릿에 키보드를 연결했을 때도 써요.'),
+        ACTIONS.map(keyRow)),
+      h('button', { type: 'button', class: 'kt-xb kt-reset', onclick: () => { if (!confirm('조작 설정을 모두 기본값으로 되돌릴까요?')) return; CFG = { ...DEF_CFG, keys: {} }; sel = null; cfgChanged(); refreshSheet(); } }, '↺ 기본값으로 되돌리기')
+    ];
+    openSheet('⚙️ 조작 설정', draw);
+  }
+
   function openCharge() {
     openSheet('💎 젬 충전', () => [
       h('p', { class: 'kt-gnote' }, '젬 결제(현금 충전)는 아직 준비 중이에요. 지금은 이렇게 모을 수 있어요:'),
@@ -1238,6 +1628,9 @@ const Kart = (() => {
       h('div', { class: 'kt-btns' },
         h('button', { type: 'button', class: 'kt-xb', onclick: openGarage }, '🏁 차고 · 상점'),
         h('button', { type: 'button', class: 'kt-xb', onclick: openRanking }, '🏆 랭킹')),
+      h('div', { class: 'kt-btns' },
+        h('button', { type: 'button', class: 'kt-xb', onclick: () => openDeco() }, '🎨 꾸미기 · 펫'),
+        h('button', { type: 'button', class: 'kt-xb', onclick: openSettings }, '⚙️ 조작 설정')),
       h('div', { class: 'kt-seg kt-rk' }, [[false, '🎮 일반전', '편하게 한 판'], [true, '🏆 랭킹전', '2명 이상 · RP가 오르내려요 · 코인 1.5배']].map(([k, l, d2]) =>
         h('button', { type: 'button', class: !!o.ranked === k ? 'on' : '', disabled: !host, onclick: () => set({ ranked: k }) }, h('b', null, l), h('i', null, d2)))),
       h('div', { class: 'kt-seg' }, [['item', '🎁 아이템전', '상자에서 아이템을 얻어 친구를 방해해요'], ['speed', '💨 스피드전', '드리프트로 게이지를 채워 부스터 대결']].map(([k, l, d2]) =>
@@ -1248,5 +1641,5 @@ const Kart = (() => {
           h('span', null, tr.icon), h('b', null, tr.name), h('i', null, `${tr.laps}바퀴 · ${Math.round(KM.track(i).len)}m`)))),
       !host && h('p', { class: 'seg-hint' }, '모드와 트랙은 방을 연 사람이 골라요.'));
   }
-  return { debug: () => V, view, stop, on, lobbyOpts, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
+  return { debug: () => V, view, stop, on, lobbyOpts, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
 })();

@@ -180,6 +180,20 @@ const has = (u, f) => u.ws.events.some(f);
   assert.equal((await call(A.cookie, '/api/kart/buy', { kart: 'basic' })).status, 400, '기본 카트는 안 팔아요');
   assert.equal((await call(A.cookie, '/api/kart/equip', { kart: 'comet' })).status, 400, '없는 카트는 장착 못 해요');
   assert.equal((await call(A.cookie, '/api/kart/ranking')).json.list.length, 0, '랭킹전 전에는 순위 없음');
+  // --- 꾸미기 · 펫 · 조작 설정 ---
+  assert.equal((await call(A.cookie, '/api/kart/item/buy', { item: 'dino' })).status, 400, '젬이 모자라면 펫 못 사요');
+  let it = (await call(A.cookie, '/api/kart/item/buy', { item: 's_star' })).json;
+  assert.equal(it.coins, 290, '스티커 300코인'); assert.deepEqual(it.items, ['s_star']); assert.equal(it.look.sticker, 's_star', '사면 바로 장착');
+  assert.equal((await call(A.cookie, '/api/kart/item/buy', { item: 's_star' })).status, 400, '두 번은 못 사요');
+  assert.equal((await call(A.cookie, '/api/kart/item/equip', { slot: 'pet', item: 'puppy' })).status, 400, '없는 펫은 장착 못 해요');
+  assert.equal((await call(A.cookie, '/api/kart/item/equip', { slot: 'paint', item: 's_star' })).status, 400, '칸이 안 맞으면 안 돼요');
+  it = (await call(A.cookie, '/api/kart/item/equip', { slot: 'sticker', item: null })).json; assert.ok(!it.look.sticker, '빼기');
+  it = (await call(A.cookie, '/api/kart/item/equip', { slot: 'sticker', item: 's_star' })).json; assert.equal(it.look.sticker, 's_star');
+  await call(A.cookie, '/api/kart/settings', { settings: { steer: 8, layout: 'flip' } });
+  assert.equal((await call(A.cookie, '/api/kart/me')).json.settings.steer, 8, '조작 설정은 계정에 저장');
+  assert.deepEqual(K.lookOf({ kart: 'nope', pet: 's_star', sticker: 's_star' }), { kart: 'basic', sticker: 's_star' }, '이상한 값은 버려요');
+  assert.equal(K.petEff({ pet: 'dino', fly: 'owl' }, true).block, 0, '랭킹전엔 펫 막기 꺼짐');
+  assert.ok(K.petEff({ pet: 'dino', fly: 'owl' }, true).coin > 0, '랭킹전에도 코인 보너스는 남아요');
 
   // --- 랭킹전 (2명 이상) ---
   const lastGame = () => [...A.ws.events].reverse().find((e) => e.type === 'game_open').id;
@@ -197,6 +211,7 @@ const has = (u, f) => u.ws.events.some(f);
   const rinit = [...A.ws.events].reverse().find((e) => e.type === 'game_kart' && e.id === rg);
   assert.equal(rinit.ranked, true, '랭킹전 시작');
   const rs = rinit.players.find((p) => p.uid === A.id);
+  assert.equal(rs.look.sticker, 's_star', '다른 사람에게도 내 꾸미기가 보여요');
   A.fi = N + rs.dist; A.lat = K.nearest(T, rs.x, rs.z, A.fi % N).lat;
   await sleep(800);
   while (A.fi < N * 2 + 3) {
@@ -220,6 +235,8 @@ const has = (u, f) => u.ws.events.some(f);
   const adm = await call('', '/api/signup', { nickname: '관리', username: 'leegen', password: 'password123' });
   const am = (await call(adm.cookie, '/api/kart/me')).json;
   assert.equal(am.owned.length, K.KARTS.length, '관리자는 모든 카트 보유');
+  assert.equal(am.items.length, K.DECOS.length + K.PETS.length, '관리자는 모든 꾸미기·펫 보유');
+  assert.equal((await call(adm.cookie, '/api/kart/item/equip', { slot: 'pet', item: 'dino' })).json.look.pet, 'dino');
   assert.equal((await call(adm.cookie, '/api/kart/equip', { kart: 'phantom' })).json.equipped, 'phantom', '관리자는 팬텀 장착 가능');
   assert.ok(!(await call(A.cookie, '/api/kart/me')).json.admin, '일반 사용자는 관리자가 아님');
   // 레이서 로비: 누구나 같은 방으로 들어가요
