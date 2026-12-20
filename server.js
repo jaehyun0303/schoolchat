@@ -9,6 +9,7 @@ const { WebSocketServer } = require('ws');
 const webpush = require('web-push');
 const createGames = require('./games');
 const createKartShop = require('./kartshop');
+const createRacerR = require('./racerr');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -36,6 +37,7 @@ const run = async (sql, args = []) => {
   return { id: Number(r.lastInsertRowid), changes: r.rowsAffected };
 };
 const kartShop = createKartShop({ client, get, run, all });
+const racerR = createRacerR({ client, get, run, all });
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -129,6 +131,7 @@ async function initDb() {
   }
   await initPush();
   await kartShop.init();
+  await racerR.init();
 }
 
 // ---------- 푸시 알림 (Web Push) ----------
@@ -394,6 +397,8 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.get('/healthz', (req, res) => res.type('text').send('ok')); // 잠들지 않게 외부에서 주기적으로 두드리는 주소
+// 디톡 레이서 R 기록에는 주행 기록(고스트)이 같이 와서 조금 커요
+app.use('/api/rr/record', express.json({ limit: '800kb' }));
 app.use(express.json({ limit: '20kb' }));
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -501,6 +506,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT file FROM messages WHERE user_id = ? AND file IS NOT NULL)', args: [id] });
     await t.execute({ sql: 'DELETE FROM push_subs WHERE user_id = ?', args: [id] });
     await kartShop.removeUser(t, id);
+    await racerR.removeUser(t, id);
     if (u.avatar) await t.execute({ sql: 'DELETE FROM images WHERE name = ?', args: [u.avatar] });
     await t.execute({ sql: 'DELETE FROM blocks WHERE user_id = ? OR target_id = ?', args: [id, id] });
     await t.execute({ sql: 'DELETE FROM votes WHERE voter_id = ? OR target_id = ?', args: [id, id] });
@@ -531,6 +537,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
 }));
 
 kartShop.routes(app, auth, wrap, bad);
+racerR.routes(app, auth, wrap, bad);
 app.get('/api/push/key', auth, (req, res) => res.json({ key: VAPID_PUBLIC }));
 app.post('/api/push/subscribe', auth, wrap(async (req, res) => {
   const { endpoint, keys } = req.body.subscription || {};
