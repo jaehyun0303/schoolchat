@@ -163,12 +163,13 @@ const Kart = (() => {
     const th = T.def.theme, half = T.half;
     scene.background = new THREE.Color(th.sky);
     scene.fog = new THREE.Fog(th.fog, 120, th.night ? 380 : 560);
-    scene.add(new THREE.HemisphereLight(th.night ? 0x8899ff : 0xffffff, th.night ? 0x223344 : 0x667755, th.night ? 1.6 : 1.9));
+    scene.add(new THREE.HemisphereLight(th.night ? 0xa3b0ff : 0xffffff, th.night ? 0x3a4a66 : 0x667755, th.night ? 3 : 1.9));
     const sun = new THREE.DirectionalLight(0xffffff, th.night ? 0.6 : 1.6); sun.position.set(80, 160, 40); scene.add(sun);
     // 바닥
     const gt = groundTex(th); gt.repeat.set(120, 120);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ map: gt }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; scene.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 60, 60), new THREE.MeshLambertMaterial({ map: gt, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 200 }));
+    // 바닥이 도로를 덮어 버리던 문제: 큰 판을 잘게 나누고, 조금 낮추고, 늘 도로보다 뒤에 있는 것으로 쳐요
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; scene.add(ground);
     // 길·연석·벽
     const rt = roadTex(th);
     scene.add(ribbon(T, -half, half, 0.03, 0.03, new THREE.MeshLambertMaterial({ map: rt }), 10));
@@ -186,11 +187,15 @@ const Kart = (() => {
       scene.add(ribbon(T, half + 1, (s) => half + 1 + s.y * 1.8, 0, () => -0.02, bm, 6));
     } else if (T.S.some((s) => s.y > 1)) {
       const sk = new THREE.MeshLambertMaterial({ color: th.night ? 0x2a3350 : 0xd9d4f0, side: THREE.DoubleSide });
-      scene.add(ribbon(T, -half - 1, -half - 1, () => 0, 0.02, sk, 6));
-      scene.add(ribbon(T, half + 1, half + 1, 0.02, () => 0, sk, 6));
+      // 아래로 다른 길이 지나가는 곳은 옆면을 땅까지 내리지 않아요 (아래 길을 벽처럼 막아 보였어요)
+      const open = T.S.map((s, i) => s.y > 5 && T.S.some((o, j) => Math.abs(KM.wrap(j - i, T.N)) > 20 && s.y - o.y > 4 && Math.hypot(o.x - s.x, o.z - s.z) < T.def.w * 1.6 + 4));
+      T.S.forEach((s, i) => { s.under = open[i]; });
+      const low = (s) => (s.under ? s.y - 0.9 : 0);
+      scene.add(ribbon(T, -half - 1, -half - 1, low, 0.02, sk, 6));
+      scene.add(ribbon(T, half + 1, half + 1, 0.02, low, sk, 6));
       const bottom = ribbon(T, half + 1, -half - 1, -0.3, -0.3, sk, 6); scene.add(bottom);
       const pil = new THREE.MeshLambertMaterial({ color: th.night ? 0x3a4466 : 0xc8c2e8 });
-      for (let i = 0; i < T.N; i += 12) { const s = T.S[i]; if (s.y < 3) continue; const hh = s.y - 0.6; const m = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, hh, 8), pil); m.position.set(s.x, hh / 2, s.z); scene.add(m); }
+      for (let i = 0; i < T.N; i += 12) { const s = T.S[i]; if (s.y < 3 || s.under) continue; const hh = s.y - 0.6; const m = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, hh, 8), pil); m.position.set(s.x, hh / 2, s.z); scene.add(m); }
     }
     // 출발선과 아치
     const s0 = T.S[0];
@@ -217,17 +222,57 @@ const Kart = (() => {
       for (const sd of [-1, 1]) {
         if (R() < 0.35) continue;
         const off = sd * (half + 4 + R() * 12), x = s.x + s.rx * off, z = s.z + s.rz * off;
-        if (!far(x, z, 3)) continue;
+        if (!far(x, z, { cloud: 9, cactus: 6, palm: 4.5 }[th.deco] || 4)) continue;
         scene.add(deco(th.deco, x, z, R, decoMats, s));
       }
     }
     for (let i = 0; i < 90; i++) {
       const a = R() * Math.PI * 2, r = 60 + R() * 380, c = T.S[Math.floor(R() * T.N)];
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      if (!far(x, z, 10)) continue;
-      const o = th.deco === 'neon' || (th.night && R() < 0.5) ? building(x, z, R, decoMats, th.deco === 'neon') : deco(th.deco, x, z, R, decoMats, null, 1.6);
+      const bld = th.deco === 'neon' || (th.night && R() < 0.5);
+      if (!far(x, z, bld ? 24 : 16)) continue; // 건물 모서리가 길 안으로 들어오지 않게
+      const o = bld ? building(x, z, R, decoMats, th.deco === 'neon') : deco(th.deco, x, z, R, decoMats, null, 1.6);
       scene.add(o);
     }
+  }
+  // ---------- 맵 장치 (가속 패드 · 점프 패드 · 하이퍼루프) ----------
+  // 트랙 위에 휘어진 판을 붙여요. f(앞뒤 0~1, 옆 0~1) → [옆 거리, 높이]
+  function patch(T, i0, n, nx, f, mat, sub = 1) {
+    const nz = n * sub, pos = [], uv = [], idx = [];
+    for (let a = 0; a <= nz; a++) for (let b = 0; b <= nx; b++) { const [lat, y] = f(a / nz, b / nx), p = KM.at(T, i0 + a / sub, lat); pos.push(p.x, p.y + y, p.z); uv.push(b / nx, a / sub); }
+    for (let a = 0; a < nz; a++) for (let b = 0; b < nx; b++) { const k = a * (nx + 1) + b; idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return new THREE.Mesh(g, mat);
+  }
+  function buildGimmicks(scene, T) {
+    const arrows = (bg, fg) => canvasTex(128, 128, (c, w, hh) => { c.fillStyle = bg; c.fillRect(0, 0, w, hh); c.strokeStyle = fg; c.lineWidth = 20; c.lineJoin = 'round'; for (const y of [18, 82]) { c.beginPath(); c.moveTo(20, y + 34); c.lineTo(64, y); c.lineTo(108, y + 34); c.stroke(); } }, true);
+    const anim = V.gim = { tex: [], rings: [] };
+    const bt = arrows('#0b7bd6', '#d9fbff'), jt = arrows('#ff8a00', '#fff3b0'); anim.tex.push(bt, jt);
+    const bm = new THREE.MeshBasicMaterial({ map: bt, side: THREE.DoubleSide }), jm = new THREE.MeshBasicMaterial({ map: jt, side: THREE.DoubleSide }), sideM = new THREE.MeshLambertMaterial({ color: 0x8a4a12, side: THREE.DoubleSide });
+    for (const q of T.pads) {
+      const x = (u) => q.lat - q.w / 2 + u * q.w;
+      if (q.t === 'boost') { scene.add(patch(T, q.i, q.n, 1, (a, u) => [x(u), 0.1], bm)); continue; }
+      const H = 0.8; // 점프대: 앞이 낮고 끝이 높은 경사
+      scene.add(patch(T, q.i, q.n, 1, (a, u) => [x(u), 0.08 + a * H], jm));
+      for (const u0 of [0, 1]) scene.add(patch(T, q.i, q.n, 1, (a, u) => [x(u0), 0.02 + u * (0.06 + a * H)], sideM));
+      const e = KM.at(T, q.i + q.n, q.lat), back = new THREE.Mesh(new THREE.PlaneGeometry(q.w, H + 0.06), sideM); back.position.set(e.x, e.y + H / 2 + 0.03, e.z); back.rotation.y = e.yaw; scene.add(back);
+    }
+    const L = T.loop; if (!L) return;
+    const R = T.tubeR, th0 = Math.asin((T.half + 1.4) / R), ease = (a) => { const d = a * L.n, e = clamp(Math.min(d / 8, (L.n - d) / 8), 0, 1); return e * e * (3 - 2 * e); };
+    // 바닥: 둥글게 올라가는 길
+    const ft = canvasTex(256, 128, (c, w, hh) => { c.fillStyle = '#1b1f4a'; c.fillRect(0, 0, w, hh); c.fillStyle = '#2a3070'; for (let k = 0; k < 8; k++) c.fillRect(k * 32, 0, 2, hh); c.fillStyle = '#3ff0ff'; c.fillRect(8, 0, 6, hh); c.fillRect(w - 14, 0, 6, hh); c.strokeStyle = '#ff5fd2'; c.lineWidth = 9; c.beginPath(); c.moveTo(w / 2 - 34, 84); c.lineTo(w / 2, 44); c.lineTo(w / 2 + 34, 84); c.stroke(); }, true);
+    ft.repeat.set(1, 0.25); anim.tex.push(ft);
+    scene.add(patch(T, L.i, L.n, 20, (a, u) => { const t = (u * 2 - 1) * th0; return [Math.sin(t) * R, 0.07 + (R - Math.cos(t) * R) * ease(a)]; }, new THREE.MeshBasicMaterial({ map: ft, side: THREE.DoubleSide })));
+    // 유리 관
+    scene.add(patch(T, L.i + 4, L.n - 8, 20, (a, u) => { const t = th0 + u * (Math.PI * 2 - th0 * 2); return [Math.sin(t) * R, R - Math.cos(t) * R]; }, new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })));
+    // 빛나는 고리들. 가운데가 높은 문 모양이라 바닥은 안 가려요
+    const rg = new THREE.TorusGeometry(R + 0.1, 0.22, 6, 40, Math.PI * 2 - th0 * 2), big = new THREE.TorusGeometry(R + 0.5, 0.75, 8, 44, Math.PI * 2 - th0 * 2);
+    for (let k = 4; k <= L.n - 4; k += 4) {
+      const p = KM.at(T, L.i + k, 0), door = k === 4 || k + 4 > L.n - 4, m = new THREE.Mesh(door ? big : rg, new THREE.MeshBasicMaterial({ color: 0x3ff0ff }));
+      m.rotation.order = 'YXZ'; m.rotation.set(0, p.yaw, -Math.PI / 2 + th0); m.position.set(p.x, p.y + R, p.z); scene.add(m); anim.rings.push(m);
+    }
+    const p = KM.at(T, L.i + 3.4, 0), sign = new THREE.Mesh(new THREE.PlaneGeometry(15, 2.6), new THREE.MeshBasicMaterial({ map: canvasTex(512, 88, (c, w, hh) => { c.fillStyle = '#14173a'; c.fillRect(0, 0, w, hh); c.strokeStyle = '#ff5fd2'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, hh - 8); c.fillStyle = '#7ff6ff'; c.font = 'bold 50px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HYPER LOOP', w / 2, hh / 2 + 3); }) }));
+    sign.position.set(p.x, p.y + R * 2 + 2.6, p.z); sign.rotation.y = p.yaw + Math.PI; scene.add(sign);
   }
   function deco(kind, x, z, R, M, s, big) {
     const g = new THREE.Group(); g.position.set(x, 0, z);
@@ -358,7 +403,7 @@ const Kart = (() => {
     shield.position.y = 0.9; shield.visible = false; g.add(shield);
     const bubble = new THREE.Mesh(new THREE.SphereGeometry(2.0, 18, 12), new THREE.MeshLambertMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.45, depthWrite: false }));
     bubble.position.y = 1; bubble.visible = false; g.add(bubble);
-    const km = { g, body, wheels, flame, flameM, shield, bubble, drv, flameC: flameIt ? flameIt.v : kd.flame, look };
+    const km = { g, body, sh, wheels, flame, flameM, shield, bubble, drv, flameC: flameIt ? flameIt.v : kd.flame, look };
     km.petM = petMesh(look.pet); km.flyM = petMesh(look.fly);
     return km;
   }
@@ -490,6 +535,7 @@ const Kart = (() => {
     else if (kind === 'go') tone(1040, 0, 0.45, 'square', 0.22);
     else if (kind === 'boost') whoosh(0.7, 500, 0.7);
     else if (kind === 'inst') whoosh(0.35, 900, 0.5);
+    else if (kind === 'jump') tone(260, 900, 0.35, 'triangle', 0.32);
     else if (kind === 'item') tone(660, 1320, 0.18, 'triangle', 0.3);
     else if (kind === 'wall') tone(120, 50, 0.22, 'sawtooth', 0.35);
     else if (kind === 'hit') tone(300, 60, 0.5, 'sawtooth', 0.35);
@@ -548,7 +594,7 @@ const Kart = (() => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(72, 1, 0.3, 1400);
     V.renderer = renderer; V.scene = scene; V.camera = camera;
-    buildTrack(scene, T);
+    buildTrack(scene, T); buildGimmicks(scene, T);
     // 아이템 상자
     V.boxMeshes = [];
     if (st0.mode === 'item') {
@@ -575,7 +621,7 @@ const Kart = (() => {
     for (const hz of st0.hz) addHz(hz);
     // 내 카트 물리 상태
     const mp = st0.players.find((p) => p.uid === S.me.id);
-    V.me = { x: mp.x, y: mp.y, z: mp.z, yaw: mp.yaw, vx: 0, vz: 0, idx: KM.nearest(T, mp.x, mp.z).i, dist: mp.dist, gauge: 0, boostT: 0, instT: 0, drift: 0, driftT: 0, relAt: -1, endAt: -9, instUsed: true, stun: null, shrinkT: 0, inkT: 0, shieldT: 0, wrongT: 0, resetT: 0, lapShown: 1, fin: !!mp.fin, steerV: 0, camYaw: mp.yaw, shake: 0, upAt: -1e9, startBoost: false, spinVis: 0, startT: 0, instCombo: 0, instLast: -1e9, shortEnd: -1e9, combo: false, catchF: 0 };
+    V.me = { x: mp.x, y: mp.y, z: mp.z, yaw: mp.yaw, vx: 0, vz: 0, idx: KM.nearest(T, mp.x, mp.z).i, dist: mp.dist, gauge: 0, boostT: 0, instT: 0, drift: 0, driftT: 0, relAt: -1, endAt: -9, instUsed: true, stun: null, shrinkT: 0, inkT: 0, shieldT: 0, wrongT: 0, resetT: 0, lapShown: 1, fin: !!mp.fin, steerV: 0, camYaw: mp.yaw, shake: 0, upAt: -1e9, startBoost: false, spinVis: 0, gy: mp.y, h: 0, vy: 0, air: false, padT: 0, startT: 0, instCombo: 0, instLast: -1e9, shortEnd: -1e9, combo: false, catchF: 0 };
     V.items = st0.mode === 'item' ? (st0.items || []) : [];
     hud();
     V.ready = true;
@@ -618,6 +664,7 @@ const Kart = (() => {
       const bub = model('balloon') || new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 10), new THREE.MeshLambertMaterial({ color: 0x7cc8ff, transparent: true, opacity: 0.7 }));
       bub.position.y = 0.9; m.add(bub); m.userData.bob = bub;
     }
+    { const n = KM.nearest(V.T, hz.x, hz.z), tu = KM.tube(V.T, n.i, n.lat); if (tu) { hz = { ...hz, y: hz.y + tu.h }; m.rotation.z = tu.roll; } }
     m.position.set(hz.x, hz.y, hz.z);
     V.scene.add(m);
     V.hz.set(hz.id, { ...hz, m, sent: false });
@@ -717,6 +764,8 @@ const Kart = (() => {
     const path = () => { c.beginPath(); T.S.forEach((s, i) => { const [x, y] = mmXY(s.x, s.z); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); };
     path(); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 16; c.stroke();
     path(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 8; c.stroke();
+    if (T.loop) { c.beginPath(); for (let k = 0; k <= T.loop.n; k += 3) { const s = T.S[(T.loop.i + k) % T.N], [x, y] = mmXY(s.x, s.z); k ? c.lineTo(x, y) : c.moveTo(x, y); } c.strokeStyle = '#d946ef'; c.lineWidth = 8; c.stroke(); }
+    for (const q of T.pads) { const p = KM.at(T, q.i + 1, q.lat), [x, y] = mmXY(p.x, p.z); c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fillStyle = q.t === 'jump' ? '#ff8a00' : '#0b9bff'; c.fill(); }
     const [sx, sy] = mmXY(T.S[0].x, T.S[0].z); c.fillStyle = '#111'; c.fillRect(sx - 6, sy - 6, 12, 12); c.fillStyle = '#fff'; c.fillRect(sx - 6, sy - 6, 6, 6); c.fillRect(sx, sy, 6, 6);
     V.mmBase = cv;
   }
@@ -848,7 +897,7 @@ const Kart = (() => {
       V.nPlayers = d.P.filter((r) => !(r[6] & 32)).length;
       return;
     }
-    if (d.type === 'game_kartpos') { Object.assign(me, { x: d.x, y: d.y, z: d.z, yaw: d.yaw, vx: 0, vz: 0, drift: 0 }); me.idx = KM.nearest(V.T, me.x, me.z, me.idx).i; return; }
+    if (d.type === 'game_kartpos') { Object.assign(me, { x: d.x, y: d.y, z: d.z, yaw: d.yaw, gy: d.y, h: 0, vy: 0, air: false, vx: 0, vz: 0, drift: 0 }); me.idx = KM.nearest(V.T, me.x, me.z, me.idx).i; return; }
     if (d.type === 'game_kartitems') {
       V.items = d.items.slice(); renderItems();
       if (d.got) { sfx('item'); V.H.items.classList.remove('pop'); void V.H.items.offsetWidth; V.H.items.classList.add('pop'); }
@@ -951,6 +1000,8 @@ const Kart = (() => {
     me.shrinkT = Math.max(0, me.shrinkT - dt); me.shieldT = Math.max(0, me.shieldT - dt);
     if (me.startT > 0 && racing && !up) me.startT = 0; // 출발 부스터는 ↑를 떼면 끝나요
     if (me.inkT > 0) { me.inkT -= dt; if (me.inkT <= 0) V.H.ink.classList.remove('on'); }
+    me.padT = Math.max(0, me.padT - dt);
+    const tb = racing ? KM.tube(T, me.idx, me.lat || 0) : null, looping = !!tb && !me.stun;
     // 부드러운 핸들
     me.steerV = lerp(me.steerV, steer, 1 - Math.exp(-dt * (PH.steerRate || 16)));
     // 지금 속도를 '달리는 방향(velYaw) + 빠르기(spd)'와 '카트가 옆으로 돌아간 각도(slip)'로 나눠요
@@ -959,10 +1010,10 @@ const Kart = (() => {
     if (hv > 0.3 && (me.vx * yfx + me.vz * yfz) >= 0) { velYaw = Math.atan2(me.vx, me.vz); spd = hv; slip = clamp(angWrap(me.yaw - velYaw), -1.1, 1.1); }
     else { velYaw = me.yaw; spd = hv > 0.3 ? -hv : 0; slip = 0; }
     const shrink = me.shrinkT > 0 ? 0.72 : 1;
-    const boosting = me.boostT > 0, inst = me.instT > 0 || me.startT > 0;
+    const boosting = me.boostT > 0, inst = me.instT > 0 || me.startT > 0 || me.padT > 0 || looping;
     // 따라잡기: 1등과 멀리 떨어질수록 최고 속도가 조금 올라가요 (아이템전 최대 +10%, 스피드전 최대 +5%)
     const catchUp = 1 + (me.catchF || 0) * (V.st.mode === 'item' ? PH.catchItem : PH.catchSpeed);
-    const maxF = (boosting ? PH.boost : Math.max(PH.max * catchUp, me.startT > 0 ? PH.start : 0, me.instT > 0 ? PH.inst : 0)) * shrink;
+    const maxF = (boosting ? PH.boost : Math.max(PH.max * catchUp, me.startT > 0 ? PH.start : 0, me.instT > 0 ? PH.inst : 0, me.padT > 0 ? PH.start : 0, looping ? PH.loop : 0)) * shrink;
     // 가속·브레이크 (드리프트 중엔 가속이 약해요)
     if (up) {
       if (spd < maxF) {
@@ -979,7 +1030,7 @@ const Kart = (() => {
     if (spd > maxF) spd -= (spd - maxF) * Math.min(1, 1.6 * dt) + 2 * dt;
     const spdF = clamp(Math.abs(spd) / 7, 0, 1) * (1 - 0.2 * clamp(spd / PH.boost, 0, 1));
     // 드리프트 시작: Shift + 방향키 → 카트 뒤가 살짝 빠지면서 미끄러지기 시작해요 (각도는 서서히 커져요)
-    if (!me.drift && shift && Math.abs(steer) > 0.5 && spd > 11) {
+    if (!me.drift && shift && !me.air && Math.abs(steer) > 0.5 && spd > 11) {
       me.drift = Math.sign(steer); me.driftT = 0; me.instUsed = false; me.relAt = -1; me.autoInst = false;
       slip = me.drift * Math.max(Math.abs(slip), PH.snap) * 1;
       // 숏-풀 콤보: 짧은 드리프트 뒤 0.5초 안에 다시 드리프트하면 게이지가 더 빨리 차요
@@ -1073,13 +1124,18 @@ const Kart = (() => {
     const back = KM.wrap(n.i - me.idx, T.N);
     me.idx = n.i;
     if (V.phase === 'race') me.dist += back;
-    const a = KM.at(T, n.i, 0); me.y = lerp(me.y, a.y, 1 - Math.exp(-dt * 20)); me.slope = n.s.slope;
+    // 2m 간격 점 사이도 이어서 계산해요 (언덕에서 카트가 덜덜 떨리지 않게)
+    const along = clamp((me.x - n.s.x) * n.s.tx + (me.z - n.s.z) * n.s.tz, -KM.STEP, KM.STEP), tu = KM.tube(T, n.i + along / KM.STEP, n.lat);
+    me.lat = n.lat; me.slope = n.s.slope; me.roll = tu ? tu.roll : 0;
+    me.gy = lerp(me.gy, n.s.y + n.s.slope * along + (tu ? tu.h : 0), 1 - Math.exp(-dt * 24));
+    gimmick(dt, n, tu, racing);
+    me.y = me.gy + me.h;
     // 트랙 복귀(R)
     if (me.resetT > 0) {
       me.resetT -= dt;
       if (me.resetT <= 0 && racing && !me.stun) {
         const p = KM.at(T, me.idx - 2, 0);
-        Object.assign(me, { x: p.x, z: p.z, y: p.y, yaw: p.yaw, vx: 0, vz: 0, drift: 0, boostT: 0, instT: 0, startT: 0 });
+        Object.assign(me, { x: p.x, z: p.z, y: p.y, yaw: p.yaw, gy: p.y, h: 0, vy: 0, air: false, padT: 0, vx: 0, vz: 0, drift: 0, boostT: 0, instT: 0, startT: 0 });
         me.idx = KM.nearest(T, me.x, me.z, me.idx).i; me.rs = true; me.camYaw = me.yaw;
       }
     }
@@ -1093,7 +1149,7 @@ const Kart = (() => {
         if (Math.hypot(b.x - me.x, b.z - me.z) < 2.5 && Math.abs(b.y - me.y) < 3) { V.boxesHid[i] = t + 2500; gsend(V.g, { action: 'box', b: i }); }
       });
       for (const [, hz] of V.hz) {
-        if (hz.sent || Math.hypot(hz.x - me.x, hz.z - me.z) > (hz.t === 'banana' ? 1.9 : 3.2) || Math.abs(hz.y - me.y) > 3) continue;
+        if (hz.sent || me.h > 1.2 || Math.hypot(hz.x - me.x, hz.z - me.z) > (hz.t === 'banana' ? 1.9 : 3.2) || Math.abs(hz.y - me.y) > 3) continue;
         hz.sent = true; gsend(V.g, { action: 'hz', h: hz.id });
       }
     }
@@ -1105,8 +1161,27 @@ const Kart = (() => {
     }
     // 스키드·불꽃
     me.skidAcc = (me.skidAcc || 0) + dt;
-    if (me.drift && me.skidAcc > 0.035) { me.skidAcc = 0; skidMark(); sparks(); }
+    if (me.drift && !me.air && me.skidAcc > 0.035) { me.skidAcc = 0; skidMark(); sparks(); }
   }
+  // 가속 패드 · 점프 패드 · 하이퍼루프를 밟았을 때
+  function gimmick(dt, n, tu, racing) {
+    const me = V.me, t = now();
+    if (me.air) {
+      me.vy -= PH.gravity * dt; me.h += me.vy * dt;
+      if (me.h <= 0) { me.h = 0; me.vy = 0; me.air = false; me.shake = Math.max(me.shake, 0.16); if (racing && !me.stun) { me.padT = Math.max(me.padT, PH.landTime); sfx('inst'); } sparks(); sparks(); buzz(20); }
+    }
+    if (!racing || me.stun) return;
+    const q = me.air ? null : KM.padAt(V.T, n.i, n.lat), fwd = me.vx * n.s.tx + me.vz * n.s.tz; // 거꾸로 달리면 안 돼요
+    if (q && fwd > 6 && (me.padId !== q.id || t - me.padAt > 1500)) {
+      me.padId = q.id; me.padAt = t;
+      if (q.t === 'jump') { me.air = true; me.h = Math.max(me.h, 0.3); me.vy = PH.jumpV; me.padT = Math.max(me.padT, 0.5); sfx('jump'); if (!me.fin) flash('점프!', 'cyan', 700); }
+      else { me.padT = PH.padTime; sfx('boost'); if (!me.fin) flash('가속!', 'blue', 600); }
+      buzz(25);
+    }
+    if (tu && !me.inLoop && fwd > 0) { sfx('boost'); if (!me.fin) flash('하이퍼루프!', 'cyan', 1100); }
+    me.inLoop = !!tu;
+  }
+  const fast = (me) => me.boostT > 0 || me.instT > 0 || me.startT > 0 || me.padT > 0 || !!me.inLoop;
   const _m4 = () => new THREE.Matrix4();
   function skidMark() {
     const me = V.me, m = V.skidM || (V.skidM = _m4()), q = new THREE.Quaternion(), e = new THREE.Euler(-Math.PI / 2, 0, 0, 'YXZ');
@@ -1143,12 +1218,12 @@ const Kart = (() => {
     // 서버로 위치 보내기
     if (V.phase === 'race' && t - V.sent > 66 && !V.results) {
       V.sent = t;
-      const f = (me.drift ? 1 : 0) | (me.boostT > 0 || me.instT > 0 || me.startT > 0 ? 2 : 0);
+      const f = (me.drift ? 1 : 0) | (fast(me) ? 2 : 0);
       gsend(V.g, { action: 'mv', x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(3), spd: +(Math.hypot(me.vx, me.vz)).toFixed(1), f, rs: me.rs ? 1 : 0 });
       me.rs = false;
     }
     // 내 카트 그리기
-    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: me.boostT > 0 || me.instT > 0 || me.startT > 0, inst: (me.instT > 0 || me.startT > 0) && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt });
+    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: fast(me), inst: fast(me) && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt, h: me.h, vy: me.vy, roll: me.roll });
     // 다른 카트 (0.12초 늦게 부드럽게)
     const rt = t - 120;
     for (const [, o] of V.others) {
@@ -1163,8 +1238,10 @@ const Kart = (() => {
       o.shieldT = Math.max(0, o.shieldT - dt); o.shrinkT = Math.max(0, o.shrinkT - dt);
       o.spin = (o.spin || 0) + (o.stun && o.stun.eff === 'spin' ? dt * 13 : 0);
       const ni = KM.nearest(T, lerp(a.x, c.x, f), lerp(a.z, c.z, f), o.ni, 20); o.ni = ni.i;
-      placeKart(o.km, lerp(a.x, c.x, f), lerp(a.y, c.y, f), lerp(a.z, c.z, f), yaw, ni.s.slope, { drift: c.f & 1 ? 1 : 0, boost: !!(c.f & 2), stun: o.stun, shield: !!(c.f & 4) || o.shieldT > 0, shrink: o.shrinkT > 0, spd: c.spd, spin: o.spin, dt, steer: 0 });
+      placeKart(o.km, lerp(a.x, c.x, f), lerp(a.y, c.y, f), lerp(a.z, c.z, f), yaw, ni.s.slope, { ...ground(T, ni, lerp(a.x, c.x, f), lerp(a.y, c.y, f), lerp(a.z, c.z, f)), drift: c.f & 1 ? 1 : 0, boost: !!(c.f & 2), stun: o.stun, shield: !!(c.f & 4) || o.shieldT > 0, shrink: o.shrinkT > 0, spd: c.spd, spin: o.spin, dt, steer: 0 });
     }
+    // 맵 장치 반짝이기
+    if (V.gim) { V.gim.tex.forEach((x, i) => { x.offset.y = -(t / (i === 1 ? 700 : 420)) % 1; }); V.gim.rings.forEach((m, i) => m.material.color.setHSL(0.52 + 0.36 * (0.5 + 0.5 * Math.sin(t / 260 - i * 0.7)), 1, 0.62)); }
     // 상자 돌리기
     V.boxMeshes.forEach((m, i) => { const hid = (V.boxesHid[i] || 0) > t; m.visible = !hid; if (!hid) { m.rotation.y += dt * 1.6; m.rotation.x = 0.3; m.position.y = T.boxes[i].y + 1.3 + Math.sin(t / 300 + i) * 0.15; } });
     for (const [, hz] of V.hz) { if (hz.m.userData.bob) hz.m.userData.bob.position.y = 0.9 + Math.sin(t / 250 + hz.id) * 0.2; else hz.m.rotation.y += dt; }
@@ -1197,6 +1274,11 @@ const Kart = (() => {
     hudTick(t);
     audioTick();
   }
+  // 다른 카트가 땅에서 얼마나 떠 있는지, 하이퍼루프에서 얼마나 기울었는지
+  function ground(T, n, x, y, z) {
+    const along = clamp((x - n.s.x) * n.s.tx + (z - n.s.z) * n.s.tz, -KM.STEP, KM.STEP), tu = KM.tube(T, n.i + along / KM.STEP, n.lat), h = y - (n.s.y + n.s.slope * along + (tu ? tu.h : 0));
+    return { h: h > 0.35 ? h : 0, roll: tu ? tu.roll : 0 };
+  }
   function placeKart(km, x, y, z, yaw, slope, o) {
     const g = km.g;
     g.position.set(x, y, z);
@@ -1204,8 +1286,9 @@ const Kart = (() => {
     const flip = o.stun && o.stun.eff === 'flip' ? 1 - o.stun.t / o.stun.max : 0;
     const trap = o.stun && o.stun.eff === 'trap';
     g.rotation.order = 'YXZ';
-    g.rotation.set(-Math.atan(slope || 0), yaw + (o.stun && o.stun.eff === 'spin' ? o.spin : 0), 0);
-    km.body.rotation.set(flip ? -flip * Math.PI * 2 : 0, o.drift ? o.drift * 0.12 : 0, -(o.steer || 0) * 0.06 - (o.drift || 0) * 0.07);
+    g.rotation.set(-Math.atan(slope || 0), yaw + (o.stun && o.stun.eff === 'spin' ? o.spin : 0), o.roll || 0);
+    if (km.sh) { const hh = o.h || 0; km.sh.position.y = 0.09 - hh; km.sh.material.opacity = 0.28 / (1 + hh * 0.35); } // 점프하면 그림자는 땅에 남아요
+    km.body.rotation.set(flip ? -flip * Math.PI * 2 : o.h > 0.1 ? clamp(-(o.vy || 0) * 0.035, -0.35, 0.3) : 0, o.drift ? o.drift * 0.12 : 0, -(o.steer || 0) * 0.06 - (o.drift || 0) * 0.07);
     km.body.position.y = flip ? Math.sin(flip * Math.PI) * 3 : trap ? 1 + Math.sin(now() / 200) * 0.2 : 0;
     km.bubble.visible = !!trap;
     km.shield.visible = !!o.shield;
@@ -1233,7 +1316,7 @@ const Kart = (() => {
     const vYaw = Math.hypot(me.vx, me.vz) > 3 && fwd > 0 ? Math.atan2(me.vx, me.vz) : me.yaw;
     const want = vYaw + angWrap(me.yaw - vYaw) * 0.3;
     me.camYaw += angWrap(want - me.camYaw) * (1 - Math.exp(-dt * (me.drift ? 4 : 6)));
-    const boost = me.boostT > 0 || me.instT > 0 || me.startT > 0;
+    const boost = fast(me);
     const spd = Math.hypot(me.vx, me.vz);
     const cm = CAM[CFG.cam] || 1;
     const dist = (6.2 + clamp(spd / PH.max, 0, 1.4) * 1.0 + (boost ? 0.8 : 0)) * cm, hgt = 2.5 * (0.75 + 0.25 * cm);
@@ -1269,9 +1352,9 @@ const Kart = (() => {
     H.lap.textContent = `LAP ${lap}/${st.laps}`;
     H.time.textContent = me.fin ? '🏁' : V.phase === 'race' ? fmtT(t - V.goAt) : '0:00.00';
     H.spd.innerHTML = `<b>${Math.round(Math.hypot(me.vx, me.vz) * KM.KMH)}</b><i>km/h</i>`;
-    H.spd.classList.toggle('boost', me.boostT > 0 || me.instT > 0 || me.startT > 0);
+    H.spd.classList.toggle('boost', fast(me));
     if (st.mode === 'speed') H.gauge.firstChild.style.width = Math.round(me.gauge * 100) + '%';
-    H.lines.classList.toggle('on', me.boostT > 0 || me.instT > 0 || me.startT > 0);
+    H.lines.classList.toggle('on', fast(me));
     H.warn.textContent = V.lockT > 0 ? '🎯 미사일이 날아와요!' : me.wrongT > 1 ? '⛔ 역주행!' : '';
     H.warn.className = 'kt-warn' + (H.warn.textContent ? ' on' : '');
     if (V.lockT > 0) V.lockT -= 0.09;
@@ -1290,7 +1373,7 @@ const Kart = (() => {
   }
   function audioTick() {
     const au = V.au; if (!au || muted) return;
-    const me = V.me, spd = Math.hypot(me.vx, me.vz), boost = me.boostT > 0 || me.instT > 0 || me.startT > 0;
+    const me = V.me, spd = Math.hypot(me.vx, me.vz), boost = fast(me);
     const t = au.ac.currentTime;
     au.o1.frequency.setTargetAtTime(48 + spd * 3.4 + (boost ? 30 : 0), t, 0.05);
     au.o2.frequency.setTargetAtTime(49 + spd * 3.4 + (boost ? 30 : 0), t, 0.05);

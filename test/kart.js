@@ -231,6 +231,21 @@ const has = (u, f) => u.ws.events.some(f);
   assert.equal(rk.list.length, 2); assert.equal(rk.list[0].userId, A.id, '랭킹 1위');
   assert.equal(rk.me.rank, 2);
 
+  // --- 맵 장치: 모든 맵에 하이퍼루프 1개, 점프 패드 2개, 가속 패드가 있고 서로 안 겹쳐요 ---
+  K.TRACKS.forEach((d, k) => {
+    const M = K.track(k), rows = [...new Set(M.boxes.map((b) => b.i))], L = M.loop;
+    assert.ok(L && L.i >= 14 && L.i + L.n <= M.N - 30, d.id + ' 하이퍼루프');
+    assert.equal(M.pads.filter((q) => q.t === 'jump').length, 2, d.id + ' 점프 패드'); assert.ok(M.pads.filter((q) => q.t === 'boost').length >= 3, d.id + ' 가속 패드');
+    for (const q of M.pads) {
+      assert.ok(q.i + q.n < L.i || q.i > L.i + L.n, d.id + ' 패드는 하이퍼루프 밖');
+      assert.ok(rows.every((b) => Math.abs(b - q.i) >= 4), d.id + ' 패드와 상자는 떨어져 있어요');
+      assert.ok(Math.abs(q.lat) + q.w / 2 <= M.half, d.id + ' 패드는 길 안'); assert.equal(K.padAt(M, q.i + 1, q.lat).id, q.id);
+    }
+    assert.ok(K.tube(M, L.i + 30, 6).h > 1 && Math.abs(K.tube(M, L.i, 6).h) < 0.01 && !K.tube(M, L.i - 3, 0), d.id + ' 하이퍼루프 바닥은 가운데만 둥글어요');
+  });
+  // 하이퍼루프·가속 패드 속도는 서버 속도 검사에 안 걸려요
+  for (const q of K.KARTS) { const ph = K.physFor(q.id); assert.ok(ph.loop < ph.boost * 1.3, q.id + ' 하이퍼루프 속도'); }
+
   // 관리자(leegen)는 모든 카트를 가지고 있어요
   const adm = await call('', '/api/signup', { nickname: '관리', username: 'leegen', password: 'password123' });
   const am = (await call(adm.cookie, '/api/kart/me')).json;

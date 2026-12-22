@@ -106,8 +106,44 @@
       const i = Math.floor(f * N), s = S[i];
       for (const o of [-0.6, -0.2, 0.2, 0.6]) boxes.push({ id: boxes.length, i, x: s.x + s.rx * o * half, z: s.z + s.rz * o * half, y: s.y });
     }
-    return { def, S, N, len: N * STEP, half, boxes };
+    const T = { def, S, N, len: N * STEP, half, boxes, tubeR: half + 3 };
+    return Object.assign(T, gimmicks(T));
   }
+
+  // ----- 맵 장치: 가속 패드 · 점프 패드 · 하이퍼루프 -----
+  // 트랙 모양을 보고 알맞은 자리를 자동으로 골라요. 계산이 늘 같아서 서버와 모든 사람 화면에서 자리가 똑같아요.
+  function gimmicks(T) {
+    const { S, N, half, boxes, tubeR } = T, W = (i) => ((i % N) + N) % N;
+    const bend = (i) => { const d = S[W(i + 5)].yaw - S[W(i - 5)].yaw; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / (10 * STEP); }; // 1m에 휘는 각도
+    const B = S.map((_, i) => bend(i)), sumB = (i, n) => { let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, B[W(i + k)]); return m; };
+    const rows = [...new Set(boxes.map((b) => b.i))], gap = (i, n, j) => { const d = W(j - i); return d <= n ? 0 : Math.min(d - n, N - d); }; // 구간 [i, i+n]과 j 사이
+    const clear = (i, n, m) => i >= 14 && i + n <= N - 30 && rows.every((q) => gap(i, n, q) >= m);
+    // 하이퍼루프: 가장 덜 휘고, 다른 길과 겹치지 않는 곳 (약 120m)
+    const LN = 60; let loop = null, best = 1e9;
+    for (let i = 40; i + LN <= N - 30; i += 3) {
+      if (!clear(i, LN, 8)) continue;
+      const b = sumB(i, LN); if (b > 1 / 26 || b >= best - 1e-6) continue;
+      let ok = true;
+      for (let k = 0; k <= LN && ok; k += 6) { const a = S[W(i + k)]; for (let j = 0; j < N; j += 4) if (gap(i, LN, j) > 14 && Math.hypot(S[j].x - a.x, S[j].z - a.z) < tubeR * 2 + 4) { ok = false; break; } }
+      if (ok) { best = b; loop = { i, n: LN }; }
+    }
+    const pads = [], far = (i, n, m) => (!loop || (gap(i, n, loop.i) >= m && gap(i, n, loop.i + loop.n) >= m && !(i >= loop.i && i <= loop.i + loop.n))) && pads.every((q) => gap(i, n, q.i) >= 26);
+    const pick = (n, run, m) => { let at = -1, b0 = 1e9; for (let i = 14; i < N - 30 - run; i += 2) { if (!clear(i, run, 5) || !far(i, run, m)) continue; const b = sumB(i, run); if (b < b0 - 1e-6) { b0 = b; at = i; } } return at; };
+    for (let k = 0; k < 2; k++) { const i = pick(3, 24, 6); if (i >= 0) pads.push({ t: 'jump', i, n: 3, lat: 0, w: half * 0.9 }); } // 착지할 곧은 길이 있는 곳
+    for (let k = 0; k < 4; k++) { const i = pick(3, 8, 8); if (i >= 0) pads.push({ t: 'boost', i, n: 3, lat: (k % 2 ? 1 : -1) * half * 0.45, w: 4 }); }
+    pads.sort((a, b) => a.i - b.i); pads.forEach((q, k) => { q.id = k; });
+    return { pads, loop };
+  }
+  // 하이퍼루프 안 바닥은 둥글어요. 옆으로 갈수록 h만큼 올라가고 roll만큼 기울어요 (입구와 출구에서는 서서히)
+  function tube(T, fi, lat) {
+    const L = T.loop; if (!L) return null;
+    const d = (((fi - L.i) % T.N) + T.N) % T.N; if (d > L.n) return null;
+    let e = Math.min(1, d / 8, (L.n - d) / 8); e = e * e * (3 - 2 * e);
+    const R = T.tubeR, q = Math.max(-0.95, Math.min(0.95, lat / R));
+    return { e, h: (R - R * Math.sqrt(1 - q * q)) * e, roll: -Math.asin(q) * e, d };
+  }
+  // 이 자리에 있는 패드
+  const padAt = (T, i, lat) => T.pads.find((q) => { const d = (((i - q.i) % T.N) + T.N) % T.N; return d < q.n && Math.abs(lat - q.lat) < q.w / 2 + 0.6; }) || null;
 
   const wrap = (d, N) => ((d % N) + N + N / 2) % N - N / 2;
 
@@ -163,6 +199,9 @@
     wallLoss: 0.4,         // 벽에 부딪히면 지금 속도의 40%를 잃어요 (정면일수록 더)
     catchItem: 0.1, catchSpeed: 0.05, catchGap: 160, // 1등과 멀수록 최고 속도가 조금 올라가요
     draftNeed: 1.1, draftTime: 1.0,
+    padTime: 1.0,          // 가속 패드: 1초 동안 +30%
+    jumpV: 10, gravity: 23, landTime: 0.45, // 점프 패드: 약 0.9초 날고, 내리면 살짝 빨라져요
+    loop: 31 * 1.45,       // 하이퍼루프 안에서의 속도 (+45%)
     kartR: 1.15
   };
   const KMH = 6.4; // 화면에 보이는 속도 = m/s × 6.4
@@ -222,7 +261,7 @@
     const k = kartOf(id);
     if (physCache[k.id]) return physCache[k.id];
     return (physCache[k.id] = Object.assign({}, PHYS, {
-      max: PHYS.max * k.spd, boost: PHYS.boost * k.spd, inst: PHYS.inst * k.spd, start: PHYS.start * k.spd, accel: PHYS.accel * k.acc,
+      max: PHYS.max * k.spd, boost: PHYS.boost * k.spd, inst: PHYS.inst * k.spd, start: PHYS.start * k.spd, loop: PHYS.loop * k.spd, accel: PHYS.accel * k.acc,
       turn: PHYS.turn * k.turn, driftTurn: PHYS.driftTurn * k.turn, gaugeRate: PHYS.gaugeRate * k.gauge,
       // 날카로운 카트: 확 꺾이고(snap·slipRate↑) 금방 펴져요(release·counter↑). 묵직한 카트: 천천히 돌고 오래 미끄러져요
       snap: PHYS.snap * k.drift, slipRate: PHYS.slipRate * k.drift, counterRate: PHYS.counterRate * k.drift,
@@ -301,7 +340,7 @@
   ];
   const tierOf = (rp) => { let t = TIERS[0]; for (const x of TIERS) if (rp >= x.rp) t = x; return t; };
 
-  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, grid, wrap, rollItem };
+  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);
