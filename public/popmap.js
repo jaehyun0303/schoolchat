@@ -177,5 +177,5 @@
       if (free(g, o.x, o.y + dy)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy) && free(g, o.x + Math.sign(s) * 0.05, o.y)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { RAR, F, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { RAR, F, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });

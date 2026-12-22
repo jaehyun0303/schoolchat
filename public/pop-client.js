@@ -149,15 +149,15 @@ const Pop = (() => {
   function unstage() { if (!ST) return; const s = ST; ST = null; cancelAnimationFrame(s.raf); s.r.dispose(); s.r.forceContextLoss(); }
 
   // ----- 화면 틀 -----
-  const TITLE = { pals: '팡이', box: '상자', road: '트로피 길', rank: '순위', mode: '모드 고르기', friends: '친구와 파티', clan: '클랜' };
+  const TITLE = { pals: '팡이', box: '상자', road: '트로피 길', rank: '순위', mode: '모드 고르기', friends: '친구와 파티', clan: '클랜', event: '악마와 신' };
   const roadBar = () => { const t = Math.max(me.best, me.tr), i = P.ROAD.findIndex((r) => r.at > t), a = i > 0 ? P.ROAD[i - 1].at : 0, b = i < 0 ? t : P.ROAD[i].at; return [i < 0 ? 100 : (t - a) / Math.max(1, b - a) * 100, i < 0 ? '끝까지 왔어요!' : `다음 선물 ${b}`]; };
   const badge = (n) => (n ? h('em', { class: 'pl-n' }, n === true ? '!' : n) : null);
   function draw() {
     if (!root || G) return; const sc = root.querySelector('.pop-body')?.scrollTop || 0, was = root.dataset.tab;
     if (tab === 'home') fill(root, home());
     else fill(root, h('div', { class: 'pop-menu' },
-      h('header', { class: 'pop-top' }, h('button', { type: 'button', class: 'pl-back', 'aria-label': '뒤로', onclick: () => go('home') }, '◀'), h('b', { class: 'pop-logo' }, TITLE[tab]), h('div', { class: 'pop-curs' }, cur('🏆', me.tr, '트로피'), cur('🪙', me.coins, '코인'))),
-      h('div', { class: 'pop-body' }, { pals, box: boxTab, road, rank, mode: modes, friends, clan }[tab]())));
+      h('header', { class: 'pop-top' }, h('button', { type: 'button', class: 'pl-back', 'aria-label': '뒤로', onclick: () => go('home') }, '◀'), h('b', { class: 'pop-logo' }, TITLE[tab]), h('div', { class: 'pop-curs' }, tab === 'event' && me.ev ? cur(bead(), me.ev.b, '여우폭탄 구슬') : cur('🏆', me.tr, '트로피'), cur('🪙', me.coins, '코인'))),
+      h('div', { class: 'pop-body' }, { pals, box: boxTab, road, rank, mode: modes, friends, clan, event }[tab]())));
     root.dataset.tab = tab; if (was === tab && tab !== 'home') root.querySelector('.pop-body').scrollTop = sc;
   }
   function home() {
@@ -176,7 +176,7 @@ const Pop = (() => {
         h('div', { class: 'pop-curs' }, cur('🪙', me.coins, '코인'), h('button', { type: 'button', class: 'pop-x', 'aria-label': '설정', onclick: options }, '☰'), h('button', { type: 'button', class: 'pop-x', 'aria-label': '닫기', onclick: close }, '✕'))),
       h('div', { class: 'pl-stage' }, stage(list), list.map((q) => q.el)),
       h('div', { class: 'pl-l' }, side('box', '🎁', '상자', boxes()), side('pals', '🧸', '팡이', upN()), side('rank', '📊', '순위')),
-      h('div', { class: 'pl-r' }, side('friends', '👫', '친구'), side('clan', '🛡️', '클랜', clanNew)),
+      h('div', { class: 'pl-r' }, evOn() && h('button', { type: 'button', class: 'pl-side ev-in', onclick: goEvent }, h('span', null, bead()), h('b', null, '이벤트'), badge(EVT.canPick(me.ev) || !me.ev.seen || me.ev.b >= EVT.COST)), side('friends', '👫', '친구'), side('clan', '🛡️', '클랜', clanNew)),
       room && h('div', { class: 'pl-room' }, h('button', { type: 'button', class: 'pop-code', title: '복사', onclick: () => { navigator.clipboard?.writeText(room.code).catch(() => {}); toast('방 코드: ' + room.code); } }, room.code), others.length > 2 && h('i', null, `외 ${others.length - 2}명`), h('label', { class: 'pop-opt' }, h('input', { type: 'checkbox', checked: room.vs, disabled: !host, onchange: (e) => tx({ a: 'set', vs: e.target.checked }) }), '서로 대결'), h('button', { type: 'button', class: 'pop-sub', onclick: () => tx({ a: 'out' }) }, '나가기')),
       h('div', { class: 'pl-bot' },
         h('button', { type: 'button', class: 'pl-tok', onclick: () => go('box') }, h('span', null, '📦'), h('b', null, me.today >= P.DAYTOK ? '오늘은 끝!' : `${me.tok}/${P.BOX.s.tok}`), h('u', null, h('s', { style: `width:${me.tok / P.BOX.s.tok * 100}%` }))),
@@ -263,6 +263,38 @@ const Pop = (() => {
     const t = Math.max(me.best, me.tr), N = { c: '🪙', s: '📦', b: '🎁', m: '👑' }, line = h('div', { class: 'pop-road' }, P.ROAD.map((r, i) => { const got = me.road.includes(i), ok = t >= r.at, a = i ? P.ROAD[i - 1].at : 0; return h('button', { type: 'button', disabled: got || !ok, class: got ? 'got' : ok ? 'ok' : '', onclick: async () => { if (busy) return; busy = true; try { await post('road', { i }); sfx('good'); if (r.k === 'f') toast(`${BY[r.v].name}이(가) 친구가 됐어요!`); draw(); } catch (ex) { toast(ex.message); } busy = false; } }, r.k === 'f' ? pic(r.v) : h('span', null, N[r.k]), h('b', null, r.k === 'f' ? BY[r.v].name : r.k === 'c' ? `코인 ${r.v}` : `${P.BOX[r.k].name}${r.v > 1 ? ' ×' + r.v : ''}`), h('i', null, got ? '받았어요' : ok ? '받기!' : `${r.at - t}개 더`), h('u', null, h('s', { style: `width:${clamp((t - a) / (r.at - a), 0, 1) * 100}%` })), h('em', null, '🏆 ' + r.at)); }));
     requestAnimationFrame(() => { const e = line.querySelector('.ok') || line.querySelector('button:not(.got)'); if (e) line.scrollLeft = e.offsetLeft - line.offsetLeft - 60; }); line.addEventListener('wheel', (e) => { if (!e.deltaX) line.scrollLeft += e.deltaY; }, { passive: true });
     return h('div', null, h('p', { class: 'pop-how' }, `모든 팡이의 트로피를 더한 만큼 나아가요. 지금까지 최고 🏆 ${t}`), line);
+  }
+  // =========================================================  이벤트 "악마와 신" (규칙은 popevent.js)
+  const EVT = window.PopEvent, bead = () => h('img', { class: 'ev-b', src: '/pop/bead.svg', alt: '여우폭탄 구슬' }); let evTab = 'pull', evBusy = false;
+  const evOn = () => !!(me && me.evt && me.ev), evLeft = () => { const m = Math.max(0, me.evt.left) / 60000 | 0, d = m / 1440 | 0, hh = (m / 60 | 0) % 24; return d ? `${d}일 ${hh}시간 남음` : hh ? `${hh}시간 ${m % 60}분 남음` : `${m % 60}분 남음`; };
+  const cine = async () => { const M = await import('/pop/gods_cine.js'); await models(); return M; }, CTX = () => ({ THREE, root, h, build, animate, lights, sfx, low: !!CFG.low });
+  async function goEvent() { // 처음 들어가면 연출을 한 번만 보여 줘요
+    if (evBusy) return; evBusy = true; const r0 = root; try {
+      if (!me.ev.seen) { const load = h('div', { class: 'gi' }, h('p', { class: 'gi-load' }, '불러오는 중…')); root.append(load); unstage(); try { const M = await cine(); if (root !== r0 || G) return; const p = M.intro(CTX()); setTimeout(() => load.remove(), 900); await p; } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } load.remove(); if (root !== r0 || G) return; me.ev.seen = 1; await post('ev/seen', {}).catch(() => {}); }
+      else await api('/api/pop/me').then((m) => { me = m; }).catch(() => {});
+      if (root !== r0 || G) return; if (!evOn()) { toast('이벤트가 끝났어요.'); return go('home'); } go('event');
+    } finally { evBusy = false; }
+  }
+  function event() {
+    if (!evOn()) return h('p', { class: 'pop-how' }, '지금은 이벤트가 없어요.'); const e = me.ev, T = me.evt, ds = EVT.daily(T.d), ws = EVT.weekly(T.w), sw = (k, t) => h('button', { type: 'button', class: evTab === k ? 'on' : '', onclick: () => { evTab = k; draw(); root.querySelector('.pop-body').scrollTop = 0; } }, t);
+    const row = (o) => (x) => { const v = Math.min(x.n, EVT.val(o.s, x.k)), ok = o.done.includes(x.id); return h('div', { class: 'ev-q' + (ok ? ' ok' : '') }, h('b', null, x.t), h('u', null, h('s', { style: `width:${ok ? 100 : v / x.n * 100}%` })), h('i', null, ok ? '받았어요!' : `${v.toLocaleString()} / ${x.n.toLocaleString()}`), h('em', null, bead(), x.b)); }, n = (l, o) => `${l.filter((x) => o.done.includes(x.id)).length}/${l.length}`;
+    const tabs = h('div', { class: 'ev-tabs' }, sw('pull', '뽑기'), sw('quest', '퀘스트'), sw('one', '도전 퀘스트'));
+    if (evTab === 'quest') return h('div', { class: 'ev' }, tabs, h('section', null, h('h3', null, `오늘의 퀘스트 ${n(ds, e.d)}`, h('small', null, '밤 12시에 새로 바뀌어요')), ds.map(row(e.d))), h('section', null, h('h3', null, `주간 퀘스트 ${n(ws, e.w)}`, h('small', null, `${7 - T.d % 7}일 뒤에 새로 바뀌어요`)), ws.map(row(e.w))), h('p', { class: 'pop-how' }, '친선 경기(서로 대결)와 거의 안 움직인 경기는 세지 않아요. 다 깨면 구슬이 바로 들어와요.'));
+    if (evTab === 'one') return h('div', { class: 'ev' }, tabs, h('p', { class: 'pop-how' }, `아주 어려운 대신 이벤트가 끝날 때까지 사라지지 않아요. 지금까지 ${n(EVT.ones, e)}개를 깼어요.`), EVT.ONE.map((g) => h('section', null, h('h3', null, `${g.name} ${n(g.l, e)}`), h('div', { class: 'ev-two' }, g.l.map(row(e))))));
+    const can = EVT.canPick(e), at = can ? EVT.GOAL : e.n % EVT.GOAL, btn = (k) => h('button', { type: 'button', class: 'ev-go' + (k > 1 ? ' ten' : ''), disabled: e.b < EVT.COST * k, onclick: () => evPull(k) }, h('b', null, `${k}회 뽑기`), h('i', null, bead(), (EVT.COST * k).toLocaleString()));
+    return h('div', { class: 'ev' }, tabs, h('div', { class: 'ev-hero' + (EVT.ART ? ' art' : '') }, EVT.ART ? h('img', { class: 'bg', src: EVT.ART, alt: '' }) : [pic('bang', 'l'), pic('shibuki', 'r')], h('span', { class: 'ev-left' }, '⏳ ' + evLeft()), h('div', { class: 'ev-name' }, h('b', null, EVT.NAME), h('i', null, '전설은 레제와 시부키만 나와요'))),
+      h('div', { class: 'ev-btns' }, btn(1), btn(10)), h('div', { class: 'ev-goal' + (can ? ' ok' : '') }, h('b', null, `${EVT.GOAL}번 뽑으면 레제나 시부키를 골라요`), h('u', null, h('s', { style: `width:${at / EVT.GOAL * 100}%` })), can ? h('button', { type: 'button', class: 'pop-start', onclick: evPick }, '고르기!') : h('i', null, `${at} / ${EVT.GOAL}`)),
+      h('section', { class: 'pop-note' }, h('h3', null, '확률 (뽑기 한 번)'), h('div', { class: 'pop-odds' }, EVT.RATE.map((v, i) => h('span', { style: `--rc:${RAR[i].col}` }, RAR[i].name, h('b', null, v + '%'))).reverse()), h('p', null, `전설 ${EVT.RATE[5]}%는 레제 ${EVT.LEG.bang}%, 시부키 ${EVT.LEG.shibuki}%예요. 다른 등급은 그 등급의 팡이가 똑같은 확률로 나와요. 이미 있는 팡이가 나오면 파워 포인트(${EVT.DUP.map((v, i) => `${RAR[i].name} ${v}`).join(', ')})를 받고, 더 필요 없으면 코인으로 바뀌어요.`), h('p', null, '여우폭탄 구슬은 퀘스트로만 얻어요. 돈으로는 살 수 없어요. 이벤트가 끝나면 구슬을 쓸 수 없으니 그 전에 써 주세요.')));
+  }
+  async function evPull(n) {
+    if (busy) return; busy = true; let r; try { r = await post('ev/pull', { n }); } catch (ex) { toast(ex.message); busy = false; return; } busy = false; if (root && !G) evShow(r.got);
+  }
+  function evPick() { const m = pop(h('h2', { class: 'pl-h' }, '누구를 데려올까요?'), h('div', { class: 'ev-pick' }, EVT.PICKS.map((f) => h('button', { type: 'button', onclick: async () => { if (busy || !confirm(`${BY[f].name}을(를) 고를까요? 바꿀 수 없어요.`)) return; busy = true; try { const r = await post('ev/pick', { f }); m.remove(); evShow(r.got, 1); } catch (ex) { toast(ex.message); } busy = false; } }, pic(f), h('b', null, BY[f].name), h('i', null, me.f[f] ? `이미 있어요 · 파워 포인트 +${EVT.DUP[5]}` : '새 팡이!'))))); }
+  async function evShow(got, one) { // 소환 연출 → 전설이 있으면 그 팡이의 컷씬 → 카드. 눌러서 건너뛸 수 있어요
+    const best = Math.max(...got.map((g) => g.r)), r0 = root, m = h('button', { type: 'button', class: 'pop-open ev-open', style: `--rc:${RAR[best].col}` }); root.append(m); evBusy = true;
+    try { const M = await cine(), live = () => root === r0 && !G; if (!one && live()) await M.summon(CTX(), { n: got.length, best, cols: RAR.map((r) => r.col) }); for (const id of new Set(got.filter((g) => g.r === 5).map((g) => g.f))) if (live()) await M.legend(CTX(), BY[id]); } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } evBusy = false; if (root !== r0 || !m.isConnected) return;
+    const sub = (g) => (g.nw ? '새 팡이!' : [g.pp && `⚡+${g.pp}`, g.c && `🪙+${g.c}`].filter(Boolean).join(' ')); sfx(best >= 4 || got.some((g) => g.nw) ? 'win' : 'good'); const t0 = performance.now(); m.focus(); m.onclick = () => { if (performance.now() - t0 < 500) return; m.remove(); draw(); }; // 연출을 넘기던 손가락에 바로 닫히지 않게
+    fill(m, best === 5 && h('div', { class: 'ev-rays' }), h('div', { class: 'ev-cards' + (got.length > 1 ? '' : ' one') }, got.map((g, k) => h('span', { class: 'r' + g.r, style: `--rc:${RAR[g.r].col};--k:${k}` }, h('em', null, RAR[g.r].name), pic(g.f), h('b', null, BY[g.f].name), h('i', { class: g.nw ? 'nw' : '' }, sub(g))))), h('i', { class: 'pop-left' }, '눌러서 닫기'));
   }
   let rankT = 'p';
   function rank() {
@@ -617,8 +649,9 @@ const Pop = (() => {
     G.wrap.append(h('div', { class: 'pop-res ' + (win ? 'win' : 'lose') }, h('div', { class: 'pop-win' }, h('h2', null, T), h('p', { class: 'pop-how' }, `${M.ic} ${M.name}`),
       d.vs ? h('p', { class: 'pop-how' }, '친선 경기라 트로피는 그대로예요') : h('div', { class: 'pop-rew' }, h('span', null, '🏆 ', h('b', null, (d.tr > 0 ? '+' : '') + d.tr)), h('span', null, '🎟️ 토큰 ', h('b', null, '+' + d.tok)), h('span', null, '🪙 ', h('b', null, '+' + d.coins)), d.star > 0 && h('span', null, '⭐ 첫 승리 별 토큰!'), d.box > 0 && h('span', null, `📦 팡 상자 ${d.box}개!`), d.big > 0 && h('span', null, `🎁 큰 상자 ${d.big}개!`)),
       !d.vs && me.f[d.f] && (() => { const t = me.f[d.f].tr, r = P.rankOf(t), a = P.RANKS[r - 1], b = P.RANKS[r], up = r > P.rankOf(Math.max(0, t - d.tr)); return h('div', { class: 'pl-rk' }, h('b', null, up ? `랭크 ${r} 달성!` : `랭크 ${r}`), h('u', null, h('s', { style: `width:${b ? (t - a) / (b - a) * 100 : 100}%` })), h('i', null, b ? `🏆 ${t}/${b}` : `🏆 ${t}`)); })(),
+      d.ev && d.ev.got.length > 0 && h('div', { class: 'ev-res' }, d.ev.got.map((x) => h('p', null, '✅ ' + x.t, h('em', null, bead(), '+' + x.b)))),
       d.idle && h('p', { class: 'pop-how' }, '거의 움직이지 않아서 보상이 없어요. 다음엔 같이 싸워 봐요!'),
       h('div', { class: 'pop-rows' }, us.map(row), h('hr'), them.map(row)), h('div', { class: 'pop-rb' }, h('button', { type: 'button', class: 'pop-sub', onclick: () => back(false) }, room ? '방으로' : '처음으로'), !room && h('button', { type: 'button', class: 'pop-start', onclick: () => back(true) }, '한 판 더')))));
   }
-  return { open, close, on, debug: () => ({ G, me, room, wait, animate }) };
+  return { open, close, on, debug: () => ({ G, me, room, wait, animate, ctx: CTX }) };
 })();
