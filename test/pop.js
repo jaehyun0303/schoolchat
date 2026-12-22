@@ -23,6 +23,13 @@ for (const f of P.F) for (const sup of [false, true]) {
   [m, a, e] = mk3(0); m.g[18][10] = '#'; m.gadget(a, 0, -1); go(m, 0.8); assert.equal(e.hp, 50000, '벽에 막혀요'); [m, a, e] = mk3(0); m.gadget(a, 0, 0); go(m, 0.5); assert.equal(e.hp, 49750, '저절로 조준');
   [m, a, e] = mk3(1); e.x = 12.3; assert.ok(m.act(() => m.gadget(a, 0, -4))); ev = go(m, 0.1); const z = ev.find((q) => q[0] === 'ty'); assert.deepEqual(z.slice(2), [10.5, 16, 2.4, 5]); go(m, 2); assert.ok(e.x < 11.2, '빨려 들어요 ' + e.x); assert.ok(e.fx.slow > m.t); go(m, 3.2); assert.equal(m.zones.length, 0, '5초 뒤 사라져요'); const lost = 50000 - e.hp; assert.ok(Math.abs(lost - 170 * 1.4 * 5) < 130, '태풍 피해 ' + lost);
 }
+{ // 레제 스타파워: 쓰러뜨린 적은 3초 뒤에 터지고(300), 두 번째는 필살기가 넓고 길어져요. 변신하면 천천히 채워요
+  const mk4 = (s) => { const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k ? 'pencil' : 'bang', lv: 9, team: k / 3 | 0, kit: k ? undefined : { g: 0, s, r: [], h: 0 } }); const m = new Match('star', 1, ps); m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); const a = m.u[0], e = m.u[3]; a.x = e.x = 10.5; a.y = 20; e.y = 15; e.hp = e.max = 50000; return [m, a, e]; };
+  let [m, a, e] = mk4(0); m.hurt(a, 99999, e); assert.ok(a.dead); go(m, 2.8); assert.ok(m.view(e).u.find((q) => q[0] === 3)[6] & 4194304, '표식'); assert.equal(e.hp, 50000); const ev = go(m, 0.4); assert.ok(ev.some((q) => q[0] === 'vb')); assert.equal(e.hp, 49700, '만렙 300'); go(m, 1); assert.equal(e.hp, 49700, '한 번만');
+  [m, a, e] = mk4(0); m.hurt(a, 99999, e); go(m, 1); m.kill(e, null); go(m, 3.4); assert.equal(e.hp, e.max, '먼저 쓰러지면 표식도 사라져요'); [m, a, e] = mk4(1); m.hurt(a, 99999, e); go(m, 3.5); assert.equal(e.hp, 50000);
+  [m, a, e] = mk4(1); e.y = 15; a.sup = 1; m.fire(a, 0, -1, true); assert.ok(e.hp < 50000, '5칸까지 닿아요'); a.ammo = 0; go(m, 1.9); assert.ok(Math.abs(a.ammo - 1) < 0.05, '변신 중 한 칸 1.9초 ' + a.ammo); go(m, 10.9); assert.ok(a.fx.morph > m.t); go(m, 0.4); assert.ok(!(a.fx.morph > m.t), '13초'); a.ammo = 0; go(m, 1.05); assert.ok(Math.abs(a.ammo - 1) < 0.06);
+  assert.equal(P.BY.bang.spd, 3.75); assert.equal(P.BY.pencil.spd, 2.94); assert.ok(P.F.every((f) => f.id === 'bang' || f.spd < 3.75));
+}
 { // 사람이 쏜 소식이 다음 계산 때 빠짐없이 나가요
   const m = mk('star', ['ruler']), a = m.u[0]; go(m, 0.2); assert.ok(m.act(() => m.fire(a, 0, -3, false, false))); m.step(); assert.ok(m.ev.some((q) => q[0] === 'p' && q[2] === 0) && m.ev.some((q) => q[0] === 's')); m.step(); assert.ok(!m.ev.some((q) => q[0] === 'p'), '한 번만');
 }

@@ -25,6 +25,14 @@ export const EFFECTS = {
     const B = base(THREE, o), solid = B.mat(RING), halo = B.mat(HALO), n = o.low ? 24 : 40, L = [[0.45, 0.62], [0.85, 0.68], [1.25, 0.58]].map(([y, R], i) => { const g = new THREE.Group(); g.position.y = y; for (const [t, m] of [[0.055, solid], [0.13, halo]]) g.add(B.mesh(new THREE.TorusGeometry(R, t, 8, n), m, 6)); B.object.add(g); return { g, i }; });
     return { object: B.object, update(t) { const k = Math.min(1, t / 0.2), e = 1 - (1 - k) ** 3; B.u.uT.value = t; B.u.uK.value = k; for (const { g, i } of L) { g.rotation.set(Math.PI / 2 + Math.sin(t * 3 + i * 2) * 0.16, Math.cos(t * 2.6 + i * 2) * 0.16, t * (i % 2 ? -3 : 3)); g.scale.setScalar(2.1 - 1.1 * e + Math.sin(t * 12 + i) * 0.02); } return (B.object.visible = true); }, dispose: B.dispose };
   },
+  // 폭탄 표식: 머리 위에서 폭탄이 점점 빠르게 깜빡여요. life = 터질 때까지(초)
+  reze_mark: (THREE, o = {}) => {
+    const B = base(THREE, o), L = o.life || 3, g = new THREE.Group(), n = o.low ? 14 : 24; B.object.add(g);
+    const put = (geo, m, ord, y) => { const x = B.mesh(geo, m, ord); x.position.y = y || 0; g.add(x); return x; };
+    put(new THREE.SphereGeometry(0.26, n, n >> 1), B.mat('void main(){vec3 N=normalize(vN);float f=pow(1.-max(dot(N,normalize(vV)),0.),2.),s=pow(max(dot(N,normalize(vec3(-.4,.7,.6))),0.),22.);gl_FragColor=vec4(mix(cD*.7,cB*1.3,uK*.75)+cA*f*1.1+s*.8,1.);}', 0, THREE.FrontSide), 7);
+    put(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 10), B.own(new THREE.MeshBasicMaterial({ color: B.c.a, toneMapped: false })), 7, 0.28); const sp = put(new THREE.OctahedronGeometry(0.09), B.own(new THREE.MeshBasicMaterial({ color: 0xffe9a8, toneMapped: false })), 8, 0.44), halo = put(new THREE.TorusGeometry(0.42, 0.045, 8, n * 2), B.mat(RING.replace('*uK', '')), 6);
+    return { object: B.object, update(t) { const k = Math.min(1, t / L), w = 0.5 + 0.5 * Math.sin(t * t * 5 + t * 6); B.u.uT.value = t; B.u.uK.value = w * (0.35 + 0.65 * k); g.position.y = 2.75 + Math.sin(t * 5) * 0.05; g.scale.setScalar(Math.min(1, t / 0.15) * (1 + w * 0.14 * (0.5 + k))); halo.rotation.set(Math.PI / 2 + 0.25, 0, t * 4); halo.scale.setScalar(1.5 - 0.5 * k); sp.rotation.set(t * 13, t * 9, 0); sp.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(t * 31))); return (B.object.visible = true); }, dispose: B.dispose };
+  },
   reze_typhoon: (THREE, o = {}) => {
     const B = base(THREE, o), r = o.r || 2.4, L = o.life || 5, H = 3.4, low = !!o.low;
     // 바닥 소용돌이: 바깥 선이 진짜 피해 범위예요
