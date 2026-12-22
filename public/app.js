@@ -318,6 +318,7 @@ function buildApp() {
     chatBtn, railBtn('friends', '친구', IC.friends), railBtn('settings', '설정', IC.settings),
     h('button', { class: 'rail-b rail-racer', 'aria-label': '디톡 레이서 로비로 가기', title: '디톡 레이서 로비로 가기', onclick: openRacerLobby }, h('span', { style: 'font-size:22px' }, '🏎️')),
     h('button', { class: 'rail-b rail-rr', 'aria-label': '디톡 레이서 R 열기', title: '디톡 레이서 R (리얼 드리프트)', onclick: () => RR.open() }, h('span', { class: 'rr-railic' }, 'R')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 하늘섬 열기', title: '디톡 하늘섬 (캐고 쌓고 모험)', onclick: () => Sky.open() }, h('span', { style: 'font-size:22px' }, '🏝️')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
     h('div', { style: 'flex:1' }),
@@ -333,11 +334,13 @@ function buildApp() {
     h('span', { class: 'rg-t' }, h('b', null, '디톡 레이서 로비로 가기'), h('i', null, '친구들과 바로 레이스 한 판!')), h('span', { class: 'rg-ar' }, '›'));
   el.rr = h('button', { type: 'button', class: 'racer-go rr-go-card', onclick: () => RR.open() }, h('span', { class: 'rg-ic' }, '🏁'),
     h('span', { class: 'rg-t' }, h('b', null, '디톡 레이서 R'), h('i', null, '진짜 차처럼 달리는 고개 타임어택')), h('span', { class: 'rg-ar' }, '›'));
+  el.sky = h('button', { type: 'button', class: 'racer-go sky-go-card', onclick: () => Sky.open() }, h('span', { class: 'rg-ic' }, '🏝️'),
+    h('span', { class: 'rg-t' }, h('b', null, '디톡 하늘섬'), h('i', null, '친구들과 캐고 쌓고 모험해요')), h('span', { class: 'rg-ar' }, '›'));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
     h('div', { class: 'search' }, svg(IC.search, 18, '#5B6172', 2), h('label', { class: 'sr', for: 'q' }, '채팅방, 친구 검색'), el.search),
-    el.tabs, el.banner, el.racer, el.rr, el.list);
+    el.tabs, el.banner, el.racer, el.rr, el.sky, el.list);
 
   el.chatH = h('header', { class: 'chat-h' });
   el.findBar = h('div', { class: 'find' });
@@ -429,6 +432,7 @@ function renderSide() {
   el.banner.hidden = S.nav === 'settings';
   el.racer.hidden = S.nav !== 'chats';
   el.rr.hidden = S.nav !== 'chats';
+  el.sky.hidden = S.nav !== 'chats';
   el.banner.replaceChildren(h('i'), `지금 온라인인 친구 ${onlineCount}명`);
 
   if (S.nav === 'settings') {
@@ -912,6 +916,7 @@ function sendMessage() {
 }
 
 async function logout() {
+  Sky.close();
   await dropPushOnLogout();
   try { await api('/api/logout', {}); } catch { /* 무시 */ }
   S.ws && (S.ws.onclose = null, S.ws.close());
@@ -1360,6 +1365,7 @@ function connectWs() {
   };
   ws.onmessage = (ev) => {
     let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.type === 'sky') return Sky.on(d);
     if (d.type === 'presence') {
       const u = S.users.get(d.userId);
       if (u) { u.online = d.online; u.lastSeen = d.lastSeen; }

@@ -10,6 +10,7 @@ const webpush = require('web-push');
 const createGames = require('./games');
 const createKartShop = require('./kartshop');
 const createRacerR = require('./racerr');
+const createSkyIsle = require('./skyisle');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -38,6 +39,7 @@ const run = async (sql, args = []) => {
 };
 const kartShop = createKartShop({ client, get, run, all });
 const racerR = createRacerR({ client, get, run, all });
+const skyIsle = createSkyIsle({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -132,6 +134,7 @@ async function initDb() {
   await initPush();
   await kartShop.init();
   await racerR.init();
+  await skyIsle.init();
 }
 
 // ---------- 푸시 알림 (Web Push) ----------
@@ -500,6 +503,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
   const id = u.id;
   const dms = (await all(`SELECT c.id FROM convs c JOIN members m ON m.conv_id = c.id WHERE c.kind = 'dm' AND m.user_id = ?`, [id])).map((r) => r.id);
   const rooms = (await all(`SELECT c.id FROM convs c JOIN members m ON m.conv_id = c.id WHERE c.kind = 'room' AND m.user_id = ?`, [id])).map((r) => r.id);
+  await skyIsle.leave(id);
   const t = await client.transaction('write');
   try {
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT image FROM messages WHERE user_id = ? AND image IS NOT NULL)', args: [id] });
@@ -507,6 +511,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await t.execute({ sql: 'DELETE FROM push_subs WHERE user_id = ?', args: [id] });
     await kartShop.removeUser(t, id);
     await racerR.removeUser(t, id);
+    await skyIsle.removeUser(t, id);
     if (u.avatar) await t.execute({ sql: 'DELETE FROM images WHERE name = ?', args: [u.avatar] });
     await t.execute({ sql: 'DELETE FROM blocks WHERE user_id = ? OR target_id = ?', args: [id, id] });
     await t.execute({ sql: 'DELETE FROM votes WHERE voter_id = ? OR target_id = ?', args: [id, id] });
@@ -538,6 +543,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
 
 kartShop.routes(app, auth, wrap, bad);
 racerR.routes(app, auth, wrap, bad);
+skyIsle.routes(app, auth, wrap, bad);
 app.get('/api/push/key', auth, (req, res) => res.json({ key: VAPID_PUBLIC }));
 app.post('/api/push/subscribe', auth, wrap(async (req, res) => {
   const { endpoint, keys } = req.body.subscription || {};
@@ -1096,6 +1102,7 @@ async function validMentions(convId, uid, text, ids) {
 
 async function handleWs(uid, m) {
   if (m.type === 'game' && m.action === 'mv') return games.fast(uid, m);
+  if (m.type === 'sky') return skyIsle.ws(uid, m);
   const convId = Number(m.convId);
   if (!convId || !(await isMember(convId, uid))) return;
   if (m.type === 'send') {
@@ -1186,6 +1193,7 @@ wss.on('connection', (ws) => {
     set.delete(ws);
     if (set.size === 0) {
       sockets.delete(uid);
+      skyIsle.leave(uid).catch(() => {});
       const now = Date.now();
       run('UPDATE users SET last_seen = ? WHERE id = ?', [now, uid]).catch(() => {});
       broadcast({ type: 'presence', userId: uid, online: false, lastSeen: now });
@@ -1208,5 +1216,7 @@ if (require.main === module) {
     const n = (await get('SELECT COUNT(*) AS n FROM users')).n;
     server.listen(PORT, () => console.log(`디톡 서버 실행 중: http://localhost:${PORT} (사용자 ${n}명, 저장소: ${REMOTE ? 'Turso' : '로컬 파일'})`));
   }).catch((e) => { console.error('DB 연결 실패:', e.message); process.exit(1); });
+  // 서버를 새로 올릴 때(배포) 하늘섬 세계를 저장하고 꺼요
+  process.once('SIGTERM', () => { Promise.race([skyIsle.saveAll(), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)); });
 }
 module.exports = { server, ready };
