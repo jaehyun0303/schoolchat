@@ -20,6 +20,7 @@
   f('magnet', '자석이', 3, '탱커', '쇠구슬을 굴리고, 필살기로 모두 끌어당겨요', 5900, 3.1, 1.6, { k: 'shot', dmg: 1150, sp: 8, range: 5.5, r: 0.45 }, 5800, { k: 'pull', name: '찰싹!', dmg: 700, r: 5.5 }, { t: '튼튼한 쇠: 체력이 늘어요', hp: 1.12 });
   f('cotton', '솜사', 3, '지원', '솜사탕 구름이 적을 느리게, 친구를 튼튼하게', 4100, 3.2, 1.4, { k: 'shot', dmg: 980, sp: 8.5, range: 7, r: 0.45, slow: 0.3, heal: 850 }, 4800, { k: 'turret', name: '솜사탕 기계', hp: 3400, healr: 380, rate: 1, range: 4 }, { t: '달콤해: 필살기가 빨리 차요', sup: 1.25 });
   f('compa', '콤파', 3, '암살', '한 발로 빙글 돌며 주위를 모두 베어요', 4700, 3.6, 1.1, { k: 'arc', dmg: 980, range: 2.4, ang: 360 }, 5600, { k: 'spin', name: '끝없는 동그라미', t: 3, r: 2.4, dps: 1250, spd: 1.3 }, { t: '매끈한 바늘: 더 빨라져요', spd: 1.07 });
+  f('froggy', '플라즈마 프로기', 3, '사수', '플라즈마 구체를 쏴요. 세 번째 공격마다 적들이 전기로 이어져서 함께 감전돼요', 5600, 3.3, 1.6, { k: 'shot', dmg: 820, sp: 11, range: 6.8, r: 0.36, link: 1 }, 5800, { k: 'pond', name: '개구리 연못', range: 4.5, r: 3.2, t: 6, atk: { k: 'dash', dmg: 700, range: 3.4, sp: 15, r: 0.75, link: 1 } }, { t: '고압 전류: 감전이 더 아파요', shock: 1.3 });
   f('ink', '먹물이', 4, '사수', '벽에 튕기는 먹물 방울을 쏴요', 3500, 3.2, 1.6, { k: 'shot', dmg: 640, n: 2, spread: 10, sp: 10, range: 9.5, r: 0.28, bounce: 2 }, 5000, { k: 'lob', name: '먹구름', dmg: 600, range: 8, t: 0.8, r: 3, area: { t: 4.5, dps: 520, slow: 0.35 } }, { t: '진한 먹: 공격이 세져요', dmg: 1.08 });
   f('bulb', '반짝이', 4, '사수', '번쩍이는 빛이 옆 사람에게 옮겨 붙어요', 3300, 3.2, 1.6, { k: 'shot', dmg: 1080, sp: 12, range: 7.2, r: 0.3, chain: 3.2 }, 5200, { k: 'aura', name: '정전!', r: 5, dmg: 1300, stun: 1.2, t: 0 }, { t: '새 전구: 사거리가 길어져요', rng: 1.12 });
   f('shadow', '살금이', 4, '암살', '그림자처럼 다가가서 확!', 4200, 3.7, 1.3, { k: 'shot', dmg: 520, n: 4, spread: 26, sp: 12, range: 3.6, r: 0.22 }, 5000, { k: 'hide', name: '살금살금', t: 5.5, spd: 1.3, heal: 1200 }, { t: '가벼운 발: 더 빨라져요', spd: 1.07 });
@@ -31,6 +32,9 @@
   const BY = Object.create(null); F.forEach((x, i) => { x.i = i; BY[x.id] = x; });
 
   BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
+
+  BY.froggy.pas = '세 번째 공격이 맞으면 가까운 적들이 이어지고, 1초 동안 감전돼요 (모두 640)';
+  const LINK = { every: 3, reach: 3.6, max: 4, dmg: 160, ticks: 4, gap: 0.25 }, BLIND = 2.6; // 감전 연결: 몇 번째마다, 이어지는 거리, 몇 명까지, gap초마다 피해 / 상대 연못 안에서 보이는 거리
 
   // ----- 가젯 · 스타파워 · 기어 · 하이퍼차지 -----
   // 가젯 k: heal 회복 · gdash 돌진(벽도 지나가요) · shield 보호 · speed 빠르기 · reload 장전 · ring 둘레 공격 · hide 숨기 · zone 바닥 · power 세지기 · pull 당기기
@@ -50,6 +54,7 @@
     magnet: [U('살짝 당기기: 가까운 상대를 끌어당겨요', 3.6), D('자석 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), { t: '쇳가루: 상대를 쓰러뜨리면 체력 1500 회복', kill: 1500 }, '초강력 자석'],
     cotton: [H('솜사탕 한 입: 체력 1200 회복', 1200), Z('구름 깔기: 바닥이 느려져요', 2.8, 4, 100, 0.45), { t: '폭신폭신: 체력이 늘어요', hp: 1.12 }, '무지개 솜사탕'],
     compa: [Q('콕 돌진: 벽을 지나 돌진해요', 3.6, 500), D('둥근 방패: 2초 동안 덜 아파요', 2, 0.5), { t: '돌고 돌기: 때리면 체력을 조금 채워요', leech: 0.1 }, '원의 달인'],
+    froggy: [Q('폴짝: 벽을 넘어 뛰어요', 3.6, 400), W('과충전: 4초 동안 공격이 세져요', 4, 1.25), { t: '미끌미끌: 필살기를 쓰면 체력 1200 회복', supHeal: 1200 }, '천둥 연못'],
     ink: [Z('먹물 웅덩이: 바닥에 먹물을 뿌려요', 2.4, 4, 300, 0.35), I('먹구름 속으로: 2.5초 동안 숨어요', 2.5), { t: '듬뿍 찍기: 더 빨리 다시 쏴요', rel: 0.88 }, '번지는 먹'],
     bulb: [O('번쩍!: 둘레를 잠깐 멈춰요', 2.8, 200, { stun: 0.8 }), L('새 건전지: 총알을 바로 모두 채워요'), { t: '절전 모드: 필살기가 빨리 차요', sup: 1.25 }, '백만 볼트'],
     shadow: [Q('그림자 이동: 벽을 지나 돌진해요', 3.8, 400), I('살금: 2.5초 동안 숨어요', 2.5), { t: '그림자 먹기: 상대를 쓰러뜨리면 체력 1500 회복', kill: 1500 }, '한밤중'],
@@ -164,5 +169,5 @@
       if (free(g, o.x, o.y + dy)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy) && free(g, o.x + Math.sign(s) * 0.05, o.y)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { RAR, F, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { RAR, F, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });

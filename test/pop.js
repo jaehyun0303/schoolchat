@@ -33,6 +33,20 @@ for (const f of P.F) for (const sup of [false, true]) {
   // 기어
   m = mk2({ r: ['shd', 'pow'] }); a = m.u[0]; m.hurt(a, 1000, null); assert.equal(a.hp, 5400); a.hp = 2000; assert.equal(Math.round(m.dmgOf(a, { dmg: 1000 })), 1150);
 }
+{ // 플라즈마 프로기: 세 번째 공격은 적들을 이어서 감전, 연못 안에서는 숨고 대쉬해요
+  const m = mk('star', ['froggy']), [a, , , e, e2, e3] = m.u, L = P.LINK, A = P.BY.froggy; assert.equal(a.max, 5600); assert.equal(A.rar, 3);
+  const calm = () => { for (const o of [e, e2, e3]) { o.hp = o.max = 50000; o.last = m.t + 99; } }; m.u[1].x = 1; m.u[1].y = 1; m.u[2].x = 1; m.u[2].y = 3; a.x = e.x = 10.5; a.y = 20; e.y = 17; e2.x = 13; e2.y = 16; e3.x = 15.5; e3.y = 15; go(m, 0.2); calm();
+  const shoot = () => { a.ammo = 3; assert.ok(m.fire(a, 0, -3, false)); return go(m, 0.5); };
+  shoot(); shoot(); assert.equal(e.hp, 50000 - A.atk.dmg * 2); assert.equal(e2.hp, 50000); assert.ok(m.view(a).u[0][6] & 524288, '다음이 세 번째');
+  const ev = shoot(); assert.equal(ev.filter((q) => q[0] === 'z' && q[5]).length, 2, '세 명이 이어져요'); assert.ok(e.shock && e2.shock && e3.shock); go(m, 3); assert.equal(e.hp, 50000 - A.atk.dmg * 3 - L.dmg * L.ticks); assert.equal(e3.hp, 50000 - L.dmg * L.ticks, '멀리 있는 적도 줄줄이');
+  e3.x = 20; calm(); shoot(); shoot(); shoot(); go(m, 3); assert.equal(e3.hp, 50000, '너무 멀면 안 이어져요');
+  // 연못
+  a.sup = 1; assert.ok(m.fire(a, 0, -0.5, true)); go(m, 0.7); assert.ok(m.inPond(a)); assert.equal(m.atkOf(a).k, 'dash'); assert.ok(!m.view(e).u.some((v) => v[0] === 0), '연못 안에서는 안 보여요'); e.y = 18.3; assert.ok(m.view(e).u.some((v) => v[0] === 0), '바로 앞에서는 보여요');
+  e.y = 17.5; m.u[1].x = 10.5; m.u[1].y = 22.5; assert.ok(m.blind(e) && !m.view(e).u.some((v) => v[0] === 1), '연못에 빠진 상대는 멀리 못 봐요'); assert.ok(m.view(e2).u.some((v) => v[0] === 1));
+  calm(); e.y = 18; a.ammo = 3; const y0 = a.y; assert.ok(m.fire(a, 0, -1, false)); go(m, 0.4); assert.ok(y0 - a.y > 2, '대쉬'); assert.equal(e.hp, 50000 - A.sup.atk.dmg); assert.equal(a.sup, 0, '연못 대쉬로는 필살기가 안 차요');
+  for (let k = 0; k < 2; k++) { a.x = 10.5; a.y = 20; a.combo = 1 + k; a.ammo = 3; go(m, 0.3); m.fire(a, 0, -1, false); go(m, 0.35); } assert.ok(e.shock && e2.shock, '세 번째 대쉬도 감전');
+  go(m, 8); assert.ok(!m.ponds.length && !m.blind(e)); assert.equal(m.atkOf(a).k, 'shot');
+}
 for (const f of P.F) for (const g of [0, 1]) { // 모든 가젯이 뭔가를 해요
   assert.ok(f.gad[g] && f.stars[g] && f.hyper, f.id); const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k ? 'pencil' : f.id, lv: 1, team: k / 3 | 0, kit: { g, s: 1, r: [], h: 1 } }); const m = new Match('star', 1, ps), a = m.u[0]; m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); a.x = 10.5; a.y = 20; m.u[3].x = 10.5; m.u[3].y = 18.5; a.hp = 1000; a.ammo = 0; assert.ok(m.gadget(a, 0, -1), f.name + ' 가젯' + (g + 1)); go(m, 0.6); a.hyp = 1; m.hyper(a); a.sup = 1; assert.ok(m.fire(a, 0, -2, true), f.name + ' 하이퍼 필살기'); go(m, 6);
 }

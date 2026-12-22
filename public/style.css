@@ -1268,6 +1268,8 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .pop-new,.pop-it{display:flex;flex-direction:column;align-items:center;gap:6px;animation:rrpop .3s ease-out}.pop-new img{width:min(260px,46vh);background:radial-gradient(closest-side,var(--rc),transparent)}.pop-new b{font-size:34px;font-weight:900}.pop-new em{padding:4px 20px;border-radius:12px;background:#33244f;color:var(--rc);font-size:20px;font-weight:900}.pop-it img{width:150px}.pop-it b{font-size:22px}.pop-it .c{font-size:100px;line-height:1.3}
 .pop-got{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:640px}.pop-got>span{display:flex;flex-direction:column;align-items:center}.pop-got img{width:80px;height:80px}.pop-got .c{font-size:54px;line-height:80px}
 .pop-game,.pop-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.pop-fog{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(circle at var(--x,50%) var(--y,50%),transparent calc(var(--r,120px)*.75),rgba(70,120,112,.8) calc(var(--r,120px)*1.15),rgba(34,66,66,.96) calc(var(--r,120px)*1.9))}
+.pop-fog.on{opacity:1}
 .pop-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pop-tag{position:absolute;left:0;top:0;width:74px;display:flex;flex-direction:column;align-items:center;font-size:11px;color:#fff;text-shadow:0 1px 2px #33244f,0 0 3px #33244f;will-change:transform}
 .pop-tag>b{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pop-tag.hid{opacity:.55}

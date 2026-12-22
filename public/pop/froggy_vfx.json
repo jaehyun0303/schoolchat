@@ -1,0 +1,236 @@
+{
+ "_설명": "프레임은 왼쪽 위에서 오른쪽, 다음 줄 순서. anchor는 칸 안의 픽셀 좌표. straight 알파.",
+ "_스킬_초안": {
+  "이름": "플라즈마 프로기",
+  "등급": "영웅",
+  "체력": 5600,
+  "구체_피해": 820,
+  "3타_연결감전": "0.25초마다 160씩 4번(총 640), 맞은 적 주변의 적까지 연결",
+  "대쉬_피해": 700,
+  "3타_대쉬": "대쉬 피해 + 같은 연결감전",
+  "탄_장전": "3발, 1발당 1.6초",
+  "연못_지속": "6초",
+  "은신": "연못 안에 있는 동안. 공격하면 0.5초 드러남"
+ },
+ "froggy_orb": {
+  "file": "froggy_orb.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.4,
+  "loop": true,
+  "anchor": [
+   148,
+   128
+  ],
+  "note": "일반 공격 1·2번째 탄. 오른쪽을 향함, 진행 방향으로 회전"
+ },
+ "froggy_orb3": {
+  "file": "froggy_orb3.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.4,
+  "loop": true,
+  "anchor": [
+   146,
+   128
+  ],
+  "note": "3번째 탄(연결 감전탄). 더 크게 보임"
+ },
+ "froggy_muzzle": {
+  "file": "froggy_muzzle.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.22,
+  "loop": false,
+  "anchor": [
+   77,
+   128
+  ],
+  "note": "발사 순간. anchor=총구, 오른쪽 방향"
+ },
+ "froggy_hit": {
+  "file": "froggy_hit.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.3,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "구체 착탄"
+ },
+ "froggy_link": {
+  "file": "froggy_link.webp",
+  "cell": [
+   768,
+   128
+  ],
+  "cols": 1,
+  "rows": 8,
+  "frames": 8,
+  "duration": 0.35,
+  "loop": true,
+  "anchor": [
+   58,
+   64
+  ],
+  "note": "적 A(58,64)에서 적 B(710,64)까지. 두 적 거리에 맞춰 가로로 늘리고 각도만큼 회전"
+ },
+ "froggy_shock": {
+  "file": "froggy_shock.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.4,
+  "loop": true,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "감전 중인 적 위에"
+ },
+ "froggy_pond_spawn": {
+  "file": "froggy_pond_spawn.webp",
+  "cell": [
+   512,
+   512
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 0.7,
+  "loop": false,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": "궁극기 생성. 물 반지름 약 220px"
+ },
+ "froggy_pond": {
+  "file": "froggy_pond.webp",
+  "cell": [
+   512,
+   512
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 1.6,
+  "loop": true,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": "연못 유지. 캐릭터 아래(바닥 층)에 그리기"
+ },
+ "froggy_pond_end": {
+  "file": "froggy_pond_end.webp",
+  "cell": [
+   512,
+   512
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.4,
+  "loop": false,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": "연못 사라짐"
+ },
+ "froggy_mist": {
+  "file": "froggy_mist.webp",
+  "cell": [
+   512,
+   512
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 2.4,
+  "loop": true,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": "시야 방해. 적 화면에서는 캐릭터 위에 진하게, 아군 화면에서는 투명도 0.25 정도"
+ },
+ "froggy_stealth": {
+  "file": "froggy_stealth.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 1.2,
+  "loop": true,
+  "anchor": [
+   128,
+   140
+  ],
+  "note": "은신 중 아군에게만 보이는 표시"
+ },
+ "froggy_dash": {
+  "file": "froggy_dash.webp",
+  "cell": [
+   384,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.28,
+  "loop": false,
+  "anchor": [
+   292,
+   128
+  ],
+  "note": "연못 안 일반 공격. anchor=돌진 중 캐릭터, 오른쪽 방향"
+ },
+ "froggy_splash": {
+  "file": "froggy_splash.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.35,
+  "loop": false,
+  "anchor": [
+   128,
+   155
+  ],
+  "note": "돌진 시작·끝, 연못 출입"
+ }
+}
