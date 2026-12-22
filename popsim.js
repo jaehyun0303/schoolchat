@@ -168,9 +168,12 @@ class Match {
   turret(u, a, vx, vy, len) { for (const o of [...this.turs.values()]) if (o.u === u) { this.turs.delete(o.id); this.ev.push(['T', o.id, 0]); } let x = u.x + vx / len, y = u.y + vy / len; if (!P.free(this.g, x, y)) { x = u.x; y = u.y; } const o = { tur: true, id: this.ids++, u, a, team: u.team, x, y, hp: a.hp * u.s.dmg, max: Math.round(a.hp * u.s.dmg), at: this.t + 0.5 }; this.turs.set(o.id, o); this.ev.push(['t', o.id, u.id, f2(x), f2(y), o.max]); }
   rewind(u, a) { const h = u.hist[0] || u, x = u.x, y = u.y; this.boom(u, a, x, y, true); if (P.free(this.g, h.x, h.y)) { u.x = h.x; u.y = h.y; } this.heal(u, a.heal * u.s.dmg + Math.max(0, h.hp - u.hp) * 0.5); this.ev.push(['j', u.id, f2(u.x), f2(u.y), 0.12]); this.ev.push(['o', u.id, a.r]); this.boom(u, a, u.x, u.y, true); }
 
+  // 사람의 공격은 계산과 계산 사이에 와요. 그때 생긴 소식을 모아 뒀다가 다음 계산과 함께 보내요
+  act(f) { const e = this.ev; this.ev = this.pre || (this.pre = []); try { return f(); } finally { this.ev = e; } }
+
   // ----- 한 번 계산 -----
   step() {
-    this.ev = []; if (this.wait > 0) { this.wait -= DT; return; } this.t += DT; if (this.over) return;
+    this.ev = this.pre || []; this.pre = null; if (this.wait > 0) { this.wait -= DT; return; } this.t += DT; if (this.over) return;
     if (this.t > this.M.time) this.timeUp();
     for (const u of this.u) if (u.bot && !u.dead) this.think(u);
     for (const u of this.u) this.stepUnit(u);

@@ -1,0 +1,143 @@
+{
+ "_설명": "프레임은 왼쪽 위에서 오른쪽, 다음 줄 순서. anchor는 칸 안의 픽셀 좌표. 색은 곱하지 않은(straight) 알파.",
+ "reze_slash": {
+  "file": "reze_slash.png",
+  "cols": 4,
+  "rows": 2,
+  "cell": 256,
+  "frames": 8,
+  "duration": 0.25,
+  "loop": false,
+  "anchor": [
+   26,
+   128
+  ],
+  "note": "오른쪽을 향함. anchor=몸 위치. 타격 반지름 약 116px"
+ },
+ "reze_hit": {
+  "file": "reze_hit.png",
+  "cols": 4,
+  "rows": 2,
+  "cell": 256,
+  "frames": 8,
+  "duration": 0.2,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": ""
+ },
+ "reze_ult": {
+  "file": "reze_ult.png",
+  "cols": 4,
+  "rows": 4,
+  "cell": 512,
+  "frames": 16,
+  "duration": 0.8,
+  "loop": false,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": "anchor=폭발 중심. 바닥은 약 y=330"
+ },
+ "reze_ult_ring": {
+  "file": "reze_ult_ring.png",
+  "cols": 1,
+  "rows": 1,
+  "cell": 512,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": "작게 시작해 키우면서 투명하게. 고리 바깥 반지름 약 197px"
+ },
+ "reze_bomb": {
+  "file": "reze_bomb.png",
+  "cols": 1,
+  "rows": 1,
+  "cell": 256,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   108,
+   146
+  ],
+  "note": "anchor=폭탄 몸통 중심"
+ },
+ "reze_boom": {
+  "file": "reze_boom.png",
+  "cols": 4,
+  "rows": 4,
+  "cell": 256,
+  "frames": 16,
+  "duration": 0.45,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "anchor=폭발 중심. 바닥은 약 y=166"
+ },
+ "reze_morph": {
+  "file": "reze_morph.png",
+  "cols": 4,
+  "rows": 4,
+  "cell": 256,
+  "frames": 16,
+  "duration": 0.6,
+  "loop": false,
+  "anchor": [
+   128,
+   140
+  ],
+  "note": ""
+ },
+ "reze_aura": {
+  "file": "reze_aura.png",
+  "cols": 4,
+  "rows": 4,
+  "cell": 256,
+  "frames": 16,
+  "duration": 0.8,
+  "loop": true,
+  "anchor": [
+   128,
+   138
+  ],
+  "note": "처음과 끝이 이어짐. 캐릭터 뒤에 그리면 좋음"
+ },
+ "reze_scorch": {
+  "file": "reze_scorch.png",
+  "cols": 1,
+  "rows": 1,
+  "cell": 512,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": ""
+ },
+ "reze_trail": {
+  "file": "reze_trail.png",
+  "cols": 1,
+  "rows": 1,
+  "cell": 256,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "여러 장을 뿌리며 점점 작고 투명하게"
+ }
+}

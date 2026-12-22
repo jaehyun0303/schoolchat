@@ -162,7 +162,7 @@ const Pop = (() => {
     wait = null; stop(); root.querySelectorAll('.pop-modal,.pop-open').forEach((m) => m.remove()); const M = MODES[d.mode], wrap = h('div', { class: 'pop-game' }); fill(root, wrap);
     const g = G = { wrap, M, W: d.W, H: d.H, g: d.g.map((l) => [...l]), you: d.you, team: d.team, flip: !M.surv && d.team === 1, u: new Map(), shots: new Map(), lobs: [], areas: [], fx: [], items: new Map(), turs: new Map(), bars: new Map(), off: [], keys: {}, mv: [0, 0], n: 0, hist: new Map(), mp: null, ammo: 3, sup: 0, v: 3, t: 0, ready: false, aim: null, last: performance.now() };
     try { scene(d); } catch (ex) { console.error(ex); stop(); tx({ a: 'quit' }); draw(); return toast('이 기기에서는 3D 화면을 쓸 수 없어요.'); }
-    hud(d); input(); audio(); g.ready = true; g.sock = S.ws;
+    hud(d); input(); audio(); if (d.ps.some((p) => p.f === 'bang')) loadVfx(); g.ready = true; g.sock = S.ws;
     const loop = () => { if (G !== g) return; g.raf = requestAnimationFrame(loop); frame(); }; g.raf = requestAnimationFrame(loop);
   }
   const listen = (e, ev, f, o) => { e.addEventListener(ev, f, o); G.off.push(() => e.removeEventListener(ev, f, o)); };
@@ -200,6 +200,33 @@ const Pop = (() => {
   function dot(x, y, z, c, n, sp, r, life) { for (let k = 0; k < (CFG.low ? Math.ceil(n / 2) : n); k++) { const i = G.dotN++ % G.dotA.length, a = Math.random() * 6.28, v = Math.random() * sp; G.dotA[i] = { x, y, z, vx: Math.cos(a) * v, vy: 1 + Math.random() * sp, vz: Math.sin(a) * v, r: r * (0.6 + Math.random() * 0.7), l: life, m: life }; G.dots.setColorAt(i, new THREE.Color(c)); } G.dots.instanceColor.needsUpdate = true; }
   function flash(ge, m, x, z, r, life, grow) { const o = new THREE.Mesh(ge, m); o.position.set(x, 0.08, z); o.scale.setScalar(grow ? 0.1 : r); G.scene.add(o); G.fx.push({ o, r, l: life, m: life, grow }); return o; }
 
+  // ----- 그림 이펙트 (칸 수·시간·anchor는 /pop/reze_vfx.json 그대로) -----
+  // rad: 그림 속 폭발 반지름(px) → 게임의 피해 범위에 맞춰요. floor: 그림 속 바닥 높이(px) → 터진 자리에 맞춰요
+  const VFX = { reze_ult: { rad: 197, floor: 330 }, reze_boom: { rad: 100, floor: 166 } };
+  async function loadVfx() {
+    const g = G; g.vfx = {}; g.spr = [];
+    try {
+      const J = await (await fetch('/pop/reze_vfx.json')).json(), L = new THREE.TextureLoader();
+      await Promise.all(Object.keys(VFX).map(async (k) => {
+        const t = await L.loadAsync('/pop/' + J[k].file); if (G !== g) return t.dispose();
+        t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; g.gl.initTexture(t); // 처음 터질 때 멈칫하지 않게 미리 올려요
+        const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false }); g.own.push(t, m); g.vfx[k] = { ...J[k], ...VFX[k], m };
+      }));
+    } catch (ex) { console.warn('이펙트 그림을 못 불러왔어요:', ex.message); } // 없으면 기본 이펙트로 나와요
+  }
+  function sprite(k, x, z, r) {
+    const v = G.vfx && G.vfx[k]; if (!v) return false; const s = r / v.rad, c = v.cell, [ax, ay] = v.anchor, ge = new THREE.PlaneGeometry(1, 1);
+    ge.attributes.position.array.set([-ax, ay, 0, c - ax, ay, 0, -ax, ay - c, 0, c - ax, ay - c, 0]); const o = new THREE.Mesh(ge, v.m); o.scale.setScalar(s); o.renderOrder = 5; o.frustumCulled = false; G.scene.add(o); G.spr.push({ o, v, x, z, up: (v.floor - ay) * s, t0: performance.now(), d: v.duration * 1000, f: -1 }); return true;
+  }
+  function stepSprites(now) {
+    if (!G.spr || !G.spr.length) return; const up = V3().set(0, 1, 0).applyQuaternion(G.cam.quaternion);
+    G.spr = G.spr.filter((s) => {
+      const { o, v } = s, f = Math.max(0, Math.floor((now - s.t0) / s.d * v.frames)); if (f >= v.frames) { G.scene.remove(o); o.geometry.dispose(); return false; }
+      if (f !== s.f) { s.f = f; const a = f % v.cols / v.cols, b = 1 - Math.floor(f / v.cols) / v.rows, w = 1 / v.cols, q = 1 / v.rows, uv = o.geometry.attributes.uv; uv.array.set([a, b, a + w, b, a, b - q, a + w, b - q]); uv.needsUpdate = true; }
+      o.quaternion.copy(G.cam.quaternion); o.position.set(s.x + up.x * s.up, up.y * s.up, s.z + up.z * s.up); return true;
+    });
+  }
+
   // ----- 화면 글자 -----
   function hud(d) {
     const H = G.ui = {}, M = G.M; H.over = h('div', { class: 'pop-ov' }); H.a = h('b'); H.b = h('b'); H.time = h('i'); H.msg = h('div', { class: 'pop-msg' }); H.feed = h('div', { class: 'pop-feed' }); H.sup = h('i'); H.nums = h('div', { class: 'pop-ov' });
@@ -234,12 +261,12 @@ const Pop = (() => {
     p: ([, id, u, sup, x, y, vx, vy, life]) => { const f = BY[G.u.get(u).f], a = sup ? f.sup : f.atk, r = Math.max(0.15, a.r || 0.2), c = foe(u) ? 0xff5a6e : col(u), m = new THREE.Mesh(f.id === 'book' ? geo.k : f.id === 'comet' ? geo.w : geo.s, mat(c, 0.55)); m.scale.set(r, r, r * (f.id === 'book' ? 2.4 : 1.7)); if (f.id === 'book') m.scale.set(r, r * 2.2, r * 0.6); const s = G.flip ? -1 : 1; m.position.set(Tx(x), 0.65, Ty(y)); G.scene.add(m); G.shots.set(id, { m, vx: vx * s, vz: vy * s, l: life + 1.2, spin: a.boom, k: f.id }); },
     m: ([, id, x, y, vx, vy]) => { const o = G.shots.get(id); if (!o) return; const s = G.flip ? -1 : 1; o.m.position.x = lerp(o.m.position.x, Tx(x), 0.6); o.m.position.z = lerp(o.m.position.z, Ty(y), 0.6); o.vx = vx * s; o.vz = vy * s; o.l = 2; },
     x: ([, id, x, y]) => { const o = G.shots.get(id); if (!o) return; G.scene.remove(o.m); G.shots.delete(id); if (x != null) dot(Tx(x), 0.6, Ty(y), o.m.material.color, 4, 2, 0.09, 0.3); },
-    l: ([, u, sup, x, y, x2, y2, t, r]) => { const c = foe(u) ? 0xff5a6e : col(u), m = new THREE.Mesh(geo.s, mat(c, 0.35)); m.scale.setScalar(0.28); m.castShadow = true; const g = new THREE.Mesh(G.ringG, flatM(foe(u) ? 0xff3d55 : 0xffffff, 0.75)); g.scale.setScalar(r); g.position.set(Tx(x2), 0.07, Ty(y2)); G.scene.add(m, g); G.lobs.push({ m, g, a: [Tx(x), Ty(y)], b: [Tx(x2), Ty(y2)], t: 0, T: t, r, c }); },
+    l: ([, u, sup, x, y, x2, y2, t, r]) => { const c = foe(u) ? 0xff5a6e : col(u), m = new THREE.Mesh(geo.s, mat(c, 0.35)); m.scale.setScalar(0.28); m.castShadow = true; const g = new THREE.Mesh(G.ringG, flatM(foe(u) ? 0xff3d55 : 0xffffff, 0.75)); g.scale.setScalar(r); g.position.set(Tx(x2), 0.07, Ty(y2)); G.scene.add(m, g); G.lobs.push({ m, g, a: [Tx(x), Ty(y)], b: [Tx(x2), Ty(y2)], t: 0, T: t, r, c, k: BY[G.u.get(u).f].id === 'bang' ? 'reze_boom' : '' }); },
     a: ([, u, x, y, r, t]) => { const m = new THREE.Mesh(G.disc, flatM(foe(u) ? 0xff5a6e : col(u), 0.4)); m.scale.setScalar(r); m.position.set(Tx(x), 0.05, Ty(y)); G.scene.add(m); G.areas.push({ m, l: t }); },
     s: ([, u, k, a]) => { const o = G.u.get(u); if (!o) return; o.atk = 1; if (a != null) o.ta = o.a = a; const near = o.on && G.mp && Math.hypot(o.x - G.mp.x, o.y - G.mp.y) < 12; if (near) sfx(k === 'sup' ? 'sup' : 'shot'); const f = BY[o.f], q = k === 'sup' ? f.sup : k === 'mo' ? f.sup.atk : f.atk; if (k !== 'kick' && q.k === 'arc' && o.on) { const e = flash(cone(q.ang), flatM(foe(u) ? 0xff5a6e : 0xffffff, 0.5), o.m.position.x, o.m.position.z, q.range * (k === 'sup' ? 1 : 1), 0.2); e.rotation.y = Math.PI / 2 - Ta(a); e.userData.own = 1; } },
     h: ([, id, n, by]) => { const o = G.u.get(id); o.hit = 1; num(id, n); if (o.on) dot(o.m.position.x, 0.8, o.m.position.z, 0xffffff, 3, 2.5, 0.08, 0.25); if (id === G.you) { sfx('hurt'); G.shake = 0.25; } else if (by === G.you) sfx('hit'); }, H: ([, id, n]) => num(id, n, 1),
     k: ([, id, by, x, y]) => { const o = G.u.get(id), b = by >= 0 && G.u.get(by); dot(Tx(x), 0.8, Ty(y), col(id), 18, 5, 0.17, 0.7); const e = h('p', null, b ? [h('b', { class: b.team === G.team ? 'us' : 'them' }, b.nick), ' 💥 '] : '☁️ ', h('b', { class: o.team === G.team ? 'us' : 'them' }, o.nick)); G.ui.feed.append(e); while (G.ui.feed.children.length > 4) G.ui.feed.firstChild.remove(); setTimeout(() => e.remove(), 4000); if (by === G.you) { say('💥 팡!', 900); sfx('good'); } if (id === G.you) sfx('lose'); },
-    B: ([, x, y, r]) => { const X = Tx(x), Z = Ty(y); flash(G.disc, flatM(0xff8a3c, 0.55), X, Z, r, 0.55, 1); flash(G.ringG, flatM(0xffe48f, 0.9), X, Z, r, 0.7, 1); dot(X, 0.8, Z, 0xff8a3c, 26, 8, 0.24, 0.8); dot(X, 0.8, Z, 0xfff0cf, 18, 6, 0.2, 0.9); sfx('boom'); if (G.mp && Math.hypot(x - G.mp.x, y - G.mp.y) < 8) G.shake = 0.5; },
+    B: ([, x, y, r]) => { const X = Tx(x), Z = Ty(y); flash(G.ringG, flatM(0xffe48f, 0.9), X, Z, r, 0.7, 1); if (!sprite('reze_ult', X, Z, r)) { flash(G.disc, flatM(0xff8a3c, 0.55), X, Z, r, 0.55, 1); dot(X, 0.8, Z, 0xff8a3c, 26, 8, 0.24, 0.8); dot(X, 0.8, Z, 0xfff0cf, 18, 6, 0.2, 0.9); } sfx('boom'); if (G.mp && Math.hypot(x - G.mp.x, y - G.mp.y) < 8) G.shake = 0.5; },
     n: ([, id, x, y]) => { const o = G.u.get(id); o.x = o.tx = x; o.y = o.ty = y; flash(G.ringG, flatM(0xffffff, 0.7), Tx(x), Ty(y), 1.6, 0.5, 1); if (id === G.you) { G.mp = { x, y }; G.hist.clear(); } },
     j: ([, id, x, y, t]) => { const o = G.u.get(id); o.jump = { a: [o.x, o.y], b: [x, y], t: 0, T: Math.max(0.12, t) }; },
     o: ([, id, r]) => { const o = G.u.get(id); if (o.on) flash(G.ringG, flatM(foe(id) ? 0xff5a6e : 0x7dffb0, 0.7), o.m.position.x, o.m.position.z, r, 0.5, 1); }, O: ([, id, t, r]) => { const o = G.u.get(id); o.spinT = t; o.spinR = r; },
@@ -298,13 +325,13 @@ const Pop = (() => {
     // 풀숲: 내 둘레는 낮춰서 보여 줘요
     if (G.bush && my.on) { const bx = Math.floor(my.x), by = Math.floor(my.y), k = by * G.W + bx; if (k !== G.bk) { G.bk = k; const inn = G.g[by] && G.g[by][bx] === '"', m = new THREE.Matrix4(), p = new THREE.Vector3(), r = new THREE.Quaternion(), sc = new THREE.Vector3(); for (const [i, ks] of G.bush.userData.map) { const near = inn && Math.hypot(i % G.W - bx, Math.floor(i / G.W) - by) < 2.3, was = G.bush.userData.lowS || (G.bush.userData.lowS = new Set()); if (near === was.has(i)) continue; near ? was.add(i) : was.delete(i); for (const j of ks) { G.bush.getMatrixAt(j, m); m.decompose(p, r, sc); const f = near ? 0.35 : 1 / 0.35; sc.y *= f; p.y *= f; G.bush.setMatrixAt(j, m.compose(p, r, sc)); } } G.bush.instanceMatrix.needsUpdate = true; } }
     for (const [id, o] of G.shots) { o.l -= dt; if (o.l < 0) { G.scene.remove(o.m); G.shots.delete(id); continue; } o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt; if (o.spin) o.m.rotation.y += dt * 20; else if (o.k === 'book') o.m.rotation.set(Math.PI / 2, 0, -Math.atan2(o.vx, o.vz), 'XYZ'); else o.m.rotation.y = Math.atan2(o.vx, o.vz); }
-    G.lobs = G.lobs.filter((o) => { o.t += dt; const q = o.t / o.T; if (q >= 1) { G.scene.remove(o.m, o.g); dot(o.b[0], 0.4, o.b[1], o.c, 12, 4.5, 0.16, 0.45); flash(G.disc, flatM(o.c, 0.45), o.b[0], o.b[1], o.r, 0.25); if (G.mp && Math.hypot(o.b[0] - my.m.position.x, o.b[1] - my.m.position.z) < 9) sfx('boom'); return false; } o.m.position.set(lerp(o.a[0], o.b[0], q), 0.7 + Math.sin(q * Math.PI) * 3.4, lerp(o.a[1], o.b[1], q)); o.m.rotation.x += dt * 9; return true; });
+    G.lobs = G.lobs.filter((o) => { o.t += dt; const q = o.t / o.T; if (q >= 1) { G.scene.remove(o.m, o.g); if (!o.k || !sprite(o.k, o.b[0], o.b[1], o.r)) { dot(o.b[0], 0.4, o.b[1], o.c, 12, 4.5, 0.16, 0.45); flash(G.disc, flatM(o.c, 0.45), o.b[0], o.b[1], o.r, 0.25); } if (G.mp && Math.hypot(o.b[0] - my.m.position.x, o.b[1] - my.m.position.z) < 9) sfx('boom'); return false; } o.m.position.set(lerp(o.a[0], o.b[0], q), 0.7 + Math.sin(q * Math.PI) * 3.4, lerp(o.a[1], o.b[1], q)); o.m.rotation.x += dt * 9; return true; });
     G.areas = G.areas.filter((o) => { o.l -= dt; if (o.l <= 0) { G.scene.remove(o.m); return false; } return true; }); G.fx = G.fx.filter((o) => { o.l -= dt; if (o.l <= 0) { G.scene.remove(o.o); return false; } if (o.grow) o.o.scale.setScalar(o.r * (1 - (o.l / o.m) ** 2)); return true; });
     for (const m of G.items.values()) { m.rotation.y += dt * 2.4; m.position.y = 0.5 + Math.sin(now / 300 + m.position.x) * 0.08; } for (const m of [...G.crates.values(), ...(G.safes || [])]) if (m.userData.hit > 0) { m.userData.hit -= dt * 5; m.rotation.z = Math.sin(now / 25) * 0.06 * Math.max(0, m.userData.hit); }
     if (G.ball && G.bt) { const p = G.ball.position, x = Tx(G.bt[0]), z = Ty(G.bt[1]), k = 1 - Math.exp(-dt * 15), far = Math.hypot(p.x - x, p.z - z) > 6; const px = p.x, pz = p.z; p.x = far ? x : lerp(p.x, x, k); p.z = far ? z : lerp(p.z, z, k); G.ball.rotation.x += (p.z - pz) * 3; G.ball.rotation.z -= (p.x - px) * 3; }
     { const m = new THREE.Matrix4(); G.dotA.forEach((o, i) => { if (o.l <= -1) return; o.l -= dt; if (o.l <= 0) { o.l = -1; m.makeScale(0, 0, 0); } else { o.vy -= 9 * dt; o.x += o.vx * dt; o.y = Math.max(0.05, o.y + o.vy * dt); o.z += o.vz * dt; const r = o.r * Math.min(1, o.l / o.m * 1.6); m.makeScale(r, r, r).setPosition(o.x, o.y, o.z); } G.dots.setMatrixAt(i, m); }); G.dots.instanceMatrix.needsUpdate = true; }
     for (const o of G.turs.values()) { const [x, y] = screen(o.m.position.x, 1.5, o.m.position.z); o.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
-    aimView(my); G.ui.sup.style.setProperty('--p', G.sup * 360 + 'deg'); (G.ui.supB || G.ui.sup.parentElement).classList.toggle('ok', G.sup >= 1); G.gl.render(G.scene, G.cam);
+    stepSprites(now); aimView(my); G.ui.sup.style.setProperty('--p', G.sup * 360 + 'deg'); (G.ui.supB || G.ui.sup.parentElement).classList.toggle('ok', G.sup >= 1); G.gl.render(G.scene, G.cam);
   }
   function aimView(my) { // 겨누는 곳 미리 보기
     const A = G.aims; for (const m of Object.values(A)) m.visible = false; if (!my.on || G.done) return; let x, y, sup = false; if (G.aim) { const R = range(G.aim.sup); x = G.aim.x * R; y = G.aim.y * R; sup = G.aim.sup; } else if (G.ms && !isTouch()) { [x, y] = cursor(); } else return;

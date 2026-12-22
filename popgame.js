@@ -94,7 +94,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   async function ws(uid, m) {
     const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid);
     if (m.a === 'in') { if (!u || M.over || u.gone) return; const x = Number(m.x) || 0, y = Number(m.y) || 0, l = Math.max(1, Math.hypot(x, y)); if (!Number.isFinite(l)) return; if (Math.abs(x / l - u.dx) + Math.abs(y / l - u.dy) > 0.2) u.acts++; u.dx = x / l; u.dy = y / l; u.seq = m.n | 0; u.lastIn = Date.now(); return; }
-    if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q)) u.acts += 2; return; }
+    if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q))) u.acts += 2; return; }
     if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; S(uid, { a: 'start', ...M.intro(u), vs: M.vs }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }
     if (m.a === 'quit') { if (u) quit(uid); return; }
     if (m.a === 'cancel') return unqueue(uid);

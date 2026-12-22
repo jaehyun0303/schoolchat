@@ -16,6 +16,9 @@ for (const f of P.F) for (const sup of [false, true]) {
   assert.ok(!m.fire(a, 0, -1, true, false), '안 차면 못 써요'); a.sup = 1; assert.ok(m.fire(a, 0, -1, true, false)); const Q = P.BY.bang.sup; assert.equal(e.hp, 50000 - Q.dmg); e.y = 13; e.kx = e.ky = 0;
   go(m, 0.4); assert.ok(m.fire(a, 0, -5, false, false)); go(m, 1); assert.equal(e.hp, 50000 - Q.dmg - Q.atk.dmg, '멀리 던지는 폭탄'); assert.equal(a.sup, 0); go(m, 8); assert.ok(m.view(a).u[0][6] & 512); go(m, 1); assert.ok(!(m.view(a).u[0][6] & 512), '10초 뒤엔 원래대로'); assert.equal(m.atkOf(a).k, 'arc');
 }
+{ // 사람이 쏜 소식이 다음 계산 때 빠짐없이 나가요
+  const m = mk('star', ['ruler']), a = m.u[0]; go(m, 0.2); assert.ok(m.act(() => m.fire(a, 0, -3, false, false))); m.step(); assert.ok(m.ev.some((q) => q[0] === 'p' && q[2] === 0) && m.ev.some((q) => q[0] === 's')); m.step(); assert.ok(!m.ev.some((q) => q[0] === 'p'), '한 번만');
+}
 { // 풀숲
   const m = mk('gem'), [a, , , e] = m.u; m.u.forEach((u, k) => { u.x = 1 + k; u.y = k < 3 ? 30 : 2; }); go(m, 0.1); a.x = 10; a.y = 20; e.x = 10; e.y = 12; m.g[12][10] = '"'; m.t = 50;
   assert.ok(!m.view(a).u.some((v) => v[0] === 3), '풀숲에 숨은 상대는 보내지 않아요'); a.y = 13.5; assert.ok(m.view(a).u.some((v) => v[0] === 3)); a.y = 20; m.fire(e, 0, 5, false); assert.ok(m.view(a).u.some((v) => v[0] === 3), '쏘면 보여요');
