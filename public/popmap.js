@@ -26,7 +26,7 @@
   f('comet', '별똥이', 5, '던지기', '하늘에서 별똥별이 연달아 떨어져요', 3400, 3.2, 1.9, { k: 'lob', dmg: 620, n: 3, range: 7.8, t: 0.7, r: 1.3, line: 1 }, 5600, { k: 'lob', name: '유성우', dmg: 1000, n: 9, range: 9, t: 1, r: 1.7, brk: 1, wide: 3.2 }, { t: '소원 하나: 공격이 세져요', dmg: 1.08 });
   f('tick', '째깍이', 5, '암살', '시곗바늘로 찌르고, 3초 전으로 돌아가요', 4000, 3.6, 1.2, { k: 'shot', dmg: 640, burst: 2, gap: 0.15, sp: 14, range: 5.4, r: 0.3, pierce: 1 }, 4600, { k: 'rewind', name: '되감기', heal: 1500, r: 2.4, dmg: 1000 }, { t: '태엽 감기: 필살기가 빨리 차요', sup: 1.3 });
   f('book', '책마루', 5, '지원', '종이새가 적을 살짝 따라가요', 3600, 3.2, 1.6, { k: 'shot', dmg: 520, n: 3, spread: 40, sp: 8, range: 8, r: 0.28, home: 2.6 }, 5400, { k: 'shot', name: '종이새 떼', dmg: 460, n: 12, spread: 300, sp: 7.5, range: 11, r: 0.3, home: 3.4 }, { t: '두꺼운 표지: 체력이 늘어요', hp: 1.12 });
-  f('bang', '뻥이', 5, '무술가', '뻥튀기 무술가! 붙어서 치고, 펑 터지면 변신해요', 5400, 3.75, 1.05, { k: 'arc', dmg: 1500, range: 2.8, ang: 120 }, 6200, { k: 'morph', name: '펑! 대변신', dmg: 2600, r: 4.4, brk: 1, t: 10, atk: { k: 'lob', dmg: 1500, range: 6.2, t: 0.45, r: 1.9 } }, { t: '숨 고르기: 때린 만큼 조금 회복해요', leech: 0.12 });
+  f('bang', '레제', 5, '무술가', '폭탄 무술가! 붙어서 치고, 크게 터뜨리면 변신해요', 5400, 3.75, 1.05, { k: 'arc', dmg: 1500, range: 2.8, ang: 120 }, 6200, { k: 'morph', name: '폭탄 변신', dmg: 2600, r: 4.4, brk: 1, t: 10, atk: { k: 'lob', dmg: 1500, range: 6.2, t: 0.45, r: 1.9 } }, { t: '숨 고르기: 때린 만큼 조금 회복해요', leech: 0.12 });
   const BY = Object.create(null); F.forEach((x, i) => { x.i = i; BY[x.id] = x; });
 
   // ----- 레벨 -----
@@ -39,7 +39,7 @@
   const ODDS = [0, 0.045, 0.022, 0.012, 0.006, 0.003]; // 한 번 뽑을 때 등급별로 새 팡이가 나올 확률
   const PITY = 25; // 이만큼 새 팡이가 없으면 다음 뽑기에서는 꼭 나와요
   const DAYTOK = 500;
-  const rare = (x) => (x.id === 'bang' ? 0.3 : 1); // 뻥이는 전설 중에서도 제일 드물어요
+  const rare = (x) => (x.id === 'bang' ? 0.3 : 1); // 레제는 전설 중에서도 제일 드물어요
   const pick = (l, rnd) => { let s = rnd() * l.reduce((a, x) => a + rare(x), 0); return l.find((x) => (s -= rare(x)) < 0) || l[0]; };
   const oddsOf = (p, id) => { const x = BY[id], l = F.filter((y) => y.rar === x.rar && !p.f[y.id]); return p.f[id] ? 0 : ODDS[x.rar] * rare(x) / l.reduce((a, y) => a + rare(y), 0); };
   function roll(p, k, rnd) { // 가진 것(p.f)을 바꾸고 나온 것 목록을 돌려줘요

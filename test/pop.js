@@ -11,7 +11,7 @@ for (const f of P.F) for (const sup of [false, true]) {
   assert.ok(m.fire(a, 0, -2, sup, false), f.id); const ev = go(m, 2.2);
   const did = ev.some((q) => (q[0] === 'h' && q[3] === 0) || q[0] === 'H') || a.fx.hide > 0; assert.ok(did, `${f.name} ${sup ? '필살기' : '공격'}`);
 }
-{ // 뻥이: 크게 터지고 10초 동안 변신
+{ // 레제: 크게 터지고 10초 동안 변신
   const m = mk('star', ['bang']), [a, , , e] = m.u; m.u.forEach((u, k) => { if (k !== 0 && k !== 3) { u.x = 1; u.y = 1 + k; } }); a.x = e.x = 10.5; a.y = 18; e.y = 15; e.hp = e.max = 50000; go(m, 0.2);
   assert.ok(!m.fire(a, 0, -1, true, false), '안 차면 못 써요'); a.sup = 1; assert.ok(m.fire(a, 0, -1, true, false)); const Q = P.BY.bang.sup; assert.equal(e.hp, 50000 - Q.dmg); e.y = 13; e.kx = e.ky = 0;
   go(m, 0.4); assert.ok(m.fire(a, 0, -5, false, false)); go(m, 1); assert.equal(e.hp, 50000 - Q.dmg - Q.atk.dmg, '멀리 던지는 폭탄'); assert.equal(a.sup, 0); go(m, 8); assert.ok(m.view(a).u[0][6] & 512); go(m, 1); assert.ok(!(m.view(a).u[0][6] & 512), '10초 뒤엔 원래대로'); assert.equal(m.atkOf(a).k, 'arc');

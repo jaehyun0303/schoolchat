@@ -122,7 +122,7 @@ const Pop = (() => {
     const B = [['s', '📦'], ['b', '🎁'], ['m', '👑']];
     return h('div', null, h('div', { class: 'pop-boxes' }, B.map(([k, ic]) => h('button', { type: 'button', disabled: !me.box[k], class: 'pop-bx ' + k, onclick: () => openBox(k) }, h('span', null, ic), h('b', null, P.BOX[k].name), h('i', null, `뽑기 ${P.BOX[k].rolls}번`), h('em', null, me.box[k] ? `열기 (${me.box[k]}개)` : '없어요')))),
       h('section', { class: 'pop-note' }, h('h3', null, '상자는 이렇게 얻어요'), h('p', null, `경기를 하면 토큰을 받아요. ${P.BOX.s.tok}개를 모으면 팡 상자 하나! 모드마다 하루 첫 승리에는 별 토큰을 주고, ${P.BOX.b.star}개면 큰 상자예요. 왕 상자는 트로피 길에 있어요. 돈으로는 살 수 없어요.`),
-        h('h3', null, '확률 (뽑기 한 번)'), h('div', { class: 'pop-odds' }, P.ODDS.map((o, i) => o > 0 && h('span', { style: `--rc:${RAR[i].col}` }, RAR[i].name, h('b', null, (o * 100).toFixed(1) + '%')))), h('p', null, `새 팡이가 나올 확률이에요. ${me.f.bang ? '' : `전설 중에서도 뻥이가 제일 드물어요(지금 ${(P.oddsOf(me, 'bang') * 100).toFixed(3)}%). `}그 등급을 다 모으면 더 나오지 않아요. ${P.PITY}번 연속으로 안 나오면 다음 뽑기에서 꼭 나와요 (지금 ${me.dry}번째). 코인과 파워 포인트는 언제나 나와요.`)));
+        h('h3', null, '확률 (뽑기 한 번)'), h('div', { class: 'pop-odds' }, P.ODDS.map((o, i) => o > 0 && h('span', { style: `--rc:${RAR[i].col}` }, RAR[i].name, h('b', null, (o * 100).toFixed(1) + '%')))), h('p', null, `새 팡이가 나올 확률이에요. ${me.f.bang ? '' : `전설 중에서도 레제가 제일 드물어요(지금 ${(P.oddsOf(me, 'bang') * 100).toFixed(3)}%). `}그 등급을 다 모으면 더 나오지 않아요. ${P.PITY}번 연속으로 안 나오면 다음 뽑기에서 꼭 나와요 (지금 ${me.dry}번째). 코인과 파워 포인트는 언제나 나와요.`)));
   }
   async function openBox(k) {
     if (busy || !me.box[k]) return; busy = true; let r; try { r = await post('box', { k }); } catch (ex) { toast(ex.message); busy = false; return; } busy = false; if (!root) return;
