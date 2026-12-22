@@ -16,6 +16,13 @@ for (const f of P.F) for (const sup of [false, true]) {
   assert.ok(!m.fire(a, 0, -1, true, false), '안 차면 못 써요'); a.sup = 1; assert.ok(m.fire(a, 0, -1, true, false)); const Q = P.BY.bang.sup; assert.equal(e.hp, 50000 - Q.dmg); e.y = 13; e.kx = e.ky = 0;
   go(m, 0.4); assert.ok(m.fire(a, 0, -5, false, false)); go(m, 1); assert.equal(e.hp, 50000 - Q.dmg - Q.atk.dmg, '멀리 던지는 폭탄'); assert.equal(a.sup, 0); go(m, 8); assert.ok(m.view(a).u[0][6] & 512); go(m, 1); assert.ok(!(m.view(a).u[0][6] & 512), '10초 뒤엔 원래대로'); assert.equal(m.atkOf(a).k, 'arc');
 }
+{ // 레제 가젯: 고리에 맞으면 1.5초 묶이고, 태풍은 5초 동안 끌어당겨요
+  const mk3 = (g) => { const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k ? k === 4 ? 'quill' : 'pencil' : 'bang', lv: 9, team: k / 3 | 0, kit: k ? undefined : { g, s: 0, r: [], h: 0 } }); const m = new Match('star', 1, ps); m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); m.u.forEach((u, k) => { u.x = 1; u.y = 1 + k; }); const a = m.u[0], e = m.u[3]; a.x = e.x = 10.5; a.y = 20; e.y = 16; e.hp = e.max = 50000; return [m, a, e]; };
+  let [m, a, e] = mk3(0); assert.ok(m.act(() => m.gadget(a, 0, -1))); let ev = go(m, 0.5); assert.ok(ev.some((q) => q[0] === 'p' && q[10] === 2), '고리가 날아가요'); assert.equal(e.hp, 49750, '만렙 250'); assert.ok(e.fx.root > m.t && m.view(a).u.find((q) => q[0] === 3)[6] & 2097152);
+  e.dx = 1; const x0 = e.x; go(m, 0.5); assert.equal(e.x, x0, '못 움직여요'); assert.equal(m.view(e).me[4], 0); assert.ok(m.fire(e, 0, 3, false), '공격은 할 수 있어요'); go(m, 1.2); assert.ok(e.x > x0 + 0.2, '풀리면 움직여요');
+  [m, a, e] = mk3(0); m.g[18][10] = '#'; m.gadget(a, 0, -1); go(m, 0.8); assert.equal(e.hp, 50000, '벽에 막혀요'); [m, a, e] = mk3(0); m.gadget(a, 0, 0); go(m, 0.5); assert.equal(e.hp, 49750, '저절로 조준');
+  [m, a, e] = mk3(1); e.x = 12.3; assert.ok(m.act(() => m.gadget(a, 0, -4))); ev = go(m, 0.1); const z = ev.find((q) => q[0] === 'ty'); assert.deepEqual(z.slice(2), [10.5, 16, 2.4, 5]); go(m, 2); assert.ok(e.x < 11.2, '빨려 들어요 ' + e.x); assert.ok(e.fx.slow > m.t); go(m, 3.2); assert.equal(m.zones.length, 0, '5초 뒤 사라져요'); const lost = 50000 - e.hp; assert.ok(Math.abs(lost - 170 * 1.4 * 5) < 130, '태풍 피해 ' + lost);
+}
 { // 사람이 쏜 소식이 다음 계산 때 빠짐없이 나가요
   const m = mk('star', ['ruler']), a = m.u[0]; go(m, 0.2); assert.ok(m.act(() => m.fire(a, 0, -3, false, false))); m.step(); assert.ok(m.ev.some((q) => q[0] === 'p' && q[2] === 0) && m.ev.some((q) => q[0] === 's')); m.step(); assert.ok(!m.ev.some((q) => q[0] === 'p'), '한 번만');
 }
