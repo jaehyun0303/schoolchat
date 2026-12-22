@@ -12,6 +12,7 @@ const createKartShop = require('./kartshop');
 const createRacerR = require('./racerr');
 const createSkyIsle = require('./skyisle');
 const createPop = require('./popgame');
+const createYtMini = require('./ytmini');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -412,7 +413,7 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy',
     "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: blob: data:; " +
-    "img-src 'self' data: blob: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.instagram.com; media-src 'self' blob:");
+    "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://www.instagram.com; media-src 'self' blob:");
   next();
 });
 // 3D 라이브러리(three.js) — 디톡 레이서 화면을 열 때만 내려받아요.
@@ -448,6 +449,8 @@ const auth = wrap(async (req, res, next) => {
   req.user = u;
   next();
 });
+
+const ytMini = createYtMini({ app, auth, bad });
 
 app.get('/api/username-check', wrap(async (req, res) => {
   const u = String(req.query.u || '').toLowerCase();
@@ -573,7 +576,7 @@ app.get('/api/state', auth, wrap(async (req, res) => {
     loadConvs(me)
   ]);
   const blocked = (await all('SELECT target_id FROM blocks WHERE user_id = ?', [me])).map((r) => r.target_id);
-  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username }, users: users.map(pubUser), convs, blocked });
+  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username }, users: users.map(pubUser), convs, blocked, yt: ytMini.on() });
 }));
 
 app.get('/api/convs/:id/messages', auth, wrap(async (req, res) => {

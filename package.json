@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/spy.js && node test/kart.js && node test/rr.js && node test/sky.js && node test/skycircuit.js && node test/pop.js"
+    "test": "node test/smoke.js && node test/spy.js && node test/kart.js && node test/rr.js && node test/sky.js && node test/skycircuit.js && node test/pop.js && node test/yt.js"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

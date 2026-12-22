@@ -143,6 +143,7 @@ function openInstagram(ig, url) {
 }
 function openPlayer({ src, title, ext, site, tall, ig }) {
   closeYouTube();
+  if (window.DtalkYouTube) DtalkYouTube.close(); // 소리가 두 개 나지 않게
   YT.frame = h('iframe', { src, title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '',
     referrerpolicy: 'strict-origin-when-cross-origin' });
   const watchUrl = ext;

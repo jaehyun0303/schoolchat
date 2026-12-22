@@ -37,6 +37,7 @@
 - 링크 · 유튜브
   - 메시지 속 주소는 눌러서 열 수 있고, 첫 번째 주소는 미리보기 카드(제목·설명)로 보여요. 미리보기는 서버가 대신 가져오는데, 내부망 주소(공유기, 127.0.0.1, 클라우드 메타데이터 등)는 접속하는 순간의 IP까지 검사해서 막아요
   - 유튜브 링크는 **디톡 안 플레이어**로 재생(youtube-nocookie). 작게 띄워 놓고 채팅하기, 유튜브에서 열기 지원. 쇼츠는 세로 화면
+  - ▶️ 유튜브 미니: 인기·검색·쇼츠·채널·댓글 보기, 작게 띄우고 채팅, 채팅방 공유. 화면 `public/youtube.js`·`youtube.css`, 서버 `ytmini.js`, 테스트 `test/yt.js`. 환경 변수 `YOUTUBE_API_KEY`가 있어야 메뉴에 보여요(유튜브 기본 한도: 새 검색은 모두 합쳐 하루 100번)
 - 스티커
   - 기본 스티커 12개(직접 그린 캐릭터) + **나만의 스티커 만들기**: 사진(동그라미 · 둥근 네모 · ✂️ 손으로 따라 그려 오려내기 · 원본) 또는 글자(팝 글씨 · 말풍선), 하얀 테두리, 글자 색
   - 스티커를 메시지로 보내기, 또는 **메시지 위에 붙이기**(끌어서 위치, 기울기. 한 메시지 6개, 한 사람 2개까지)
@@ -67,7 +68,7 @@ npm start          # http://localhost:3000
 npm test           # 백엔드 스모크 테스트
 ```
 
-환경 변수: `PORT`(기본 3000), `DB_PATH`(로컬 파일 위치, 기본 `data/schoolchat.db`), `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`(클라우드 DB), `NODE_ENV=production`(HTTPS 전용 쿠키).
+환경 변수: `PORT`(기본 3000), `DB_PATH`(로컬 파일 위치, 기본 `data/schoolchat.db`), `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`(클라우드 DB), `YOUTUBE_API_KEY`(유튜브 미니), `NODE_ENV=production`(HTTPS 전용 쿠키).
 
 ## 구조
 ```

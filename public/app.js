@@ -954,6 +954,8 @@ async function refreshState() {
   S.users = new Map(st.users.map((u) => [u.id, u]));
   S.convs = new Map(st.convs.map((c) => [c.id, c]));
   S.blocked = new Set(st.blocked || []);
+  S.yt = !!st.yt; // 서버에 유튜브 키가 있을 때만 유튜브 버튼이 보여요
+  if (window.DtalkYouTube) DtalkYouTube.rail();
   if (S.active && !S.convs.has(S.active)) S.active = null;
   if (el.app) renderAll();
 }
