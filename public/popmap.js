@@ -2,7 +2,7 @@
 /* 💥 디톡 팡팡 — 서버와 화면이 같이 쓰는 규칙: 팡이(캐릭터), 등급, 모드, 맵, 상자 확률, 트로피 길 */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.PopMap = make(); })(this, () => {
   const RAR = [['기본', '#8fb7d9'], ['희귀', '#57c96f'], ['초희귀', '#4b9bff'], ['영웅', '#b06bff'], ['신화', '#ff5470'], ['전설', '#ffc531']].map(([name, col]) => ({ name, col }));
-  // 공격 k: shot 쏘기 · lob 던지기(벽을 넘어요) · arc 휘두르기 / 필살기는 그 밖에 dash, jump, aura, pull, hide, spin, turret, rewind
+  // 공격 k: shot 쏘기 · lob 던지기(벽을 넘어요) · arc 휘두르기 / 필살기는 그 밖에 dash, jump, aura, pull, hide, spin, turret, rewind, morph, grove
   // 거리는 칸, 시간은 초. need = 필살기를 채우는 데 필요한 피해량
   const F = [];
   const f = (id, name, rar, role, say, hp, spd, rel, atk, need, sup, star) => { F.push({ id, name, rar, role, say, hp, spd, rel, atk, need, sup, star }); };
@@ -27,12 +27,57 @@
   f('tick', '째깍이', 5, '암살', '시곗바늘로 찌르고, 3초 전으로 돌아가요', 4000, 3.6, 1.2, { k: 'shot', dmg: 640, burst: 2, gap: 0.15, sp: 14, range: 5.4, r: 0.3, pierce: 1 }, 4600, { k: 'rewind', name: '되감기', heal: 1500, r: 2.4, dmg: 1000 }, { t: '태엽 감기: 필살기가 빨리 차요', sup: 1.3 });
   f('book', '책마루', 5, '지원', '종이새가 적을 살짝 따라가요', 3600, 3.2, 1.6, { k: 'shot', dmg: 520, n: 3, spread: 40, sp: 8, range: 8, r: 0.28, home: 2.6 }, 5400, { k: 'shot', name: '종이새 떼', dmg: 460, n: 12, spread: 300, sp: 7.5, range: 11, r: 0.3, home: 3.4 }, { t: '두꺼운 표지: 체력이 늘어요', hp: 1.12 });
   f('bang', '레제', 5, '무술가', '폭탄 무술가! 붙어서 치고, 크게 터뜨리면 변신해요', 5400, 3.75, 1.05, { k: 'arc', dmg: 1500, range: 2.8, ang: 120 }, 6200, { k: 'morph', name: '폭탄 변신', dmg: 2600, r: 4.4, brk: 1, t: 10, atk: { k: 'lob', dmg: 1500, range: 6.2, t: 0.45, r: 1.9 } }, { t: '숨 고르기: 때린 만큼 조금 회복해요', leech: 0.12 });
+  f('shibuki', '시부키', 5, '사수', '유부초밥을 던져요. 끝까지 날아가면 여러 조각으로 퍼져요', 5500, 3.7, 1.5, { k: 'shot', dmg: 1000, sp: 10, range: 6.4, r: 0.34, split: { n: 5, spread: 150, dmg: 380, sp: 9, range: 2.2, r: 0.2 } }, 5600, { k: 'grove', name: '보랏빛 죽순', dmg: 321, range: 7, w: 3, t: 4 }, { t: '죽순 표식: 필살기에 맞은 상대에게 표식이 남아 일반 공격이 30% 더 아파요', mark: 0.3 });
   const BY = Object.create(null); F.forEach((x, i) => { x.i = i; BY[x.id] = x; });
 
+  BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
+
+  // ----- 가젯 · 스타파워 · 기어 · 하이퍼차지 -----
+  // 가젯 k: heal 회복 · gdash 돌진(벽도 지나가요) · shield 보호 · speed 빠르기 · reload 장전 · ring 둘레 공격 · hide 숨기 · zone 바닥 · power 세지기 · pull 당기기
+  const H = (t, n) => ({ t, k: 'heal', n }), Q = (t, range, dmg) => ({ t, k: 'gdash', range, dmg, sp: 15, r: 0.8 }), D = (t, s, n) => ({ t, k: 'shield', s, n }), V = (t, s, spd) => ({ t, k: 'speed', s, spd }), L = (t) => ({ t, k: 'reload' }), O = (t, r, dmg, o) => ({ t, k: 'ring', r, dmg, ...o }), I = (t, s) => ({ t, k: 'hide', s }), Z = (t, r, s, dps, slow) => ({ t, k: 'zone', r, s, dps, slow }), W = (t, s, m) => ({ t, k: 'power', s, m }), U = (t, r) => ({ t, k: 'pull', r });
+  const KIT = { // [가젯1, 가젯2, 스타파워2, 하이퍼차지 이름]
+    pencil: [L('연필깎이: 총알을 바로 모두 채워요'), Q('데구루루: 짧게 굴러가요', 3.2, 300), { t: '몽당 투지: 체력이 적으면 덜 아파요', low: 0.25 }, '무지개 심'],
+    popcorn: [O('팡!: 둘레를 밀어내요', 2.6, 500, { knock: 1.6 }), H('버터 한 입: 체력 1200 회복', 1200), { t: '바삭바삭: 더 빨리 다시 쏴요', rel: 0.88 }, '초대형 팝콘통'],
+    eraser: [D('말랑 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), V('쓱싹: 3초 동안 빨라져요', 3, 1.35), { t: '흔적 지우기: 상대를 쓰러뜨리면 체력 1200 회복', kill: 1200 }, '모두 지우기'],
+    glue: [Z('풀 흘리기: 발밑이 끈끈해져요', 2.4, 4, 160, 0.45), H('풀칠: 체력 1000 회복', 1000), { t: '단단히 붙기: 체력이 늘어요', hp: 1.12 }, '순간접착제'],
+    ruler: [W('정밀 조준: 4초 동안 공격이 세져요', 4, 1.3), Q('쓱 밀기: 짧게 미끄러져요', 3.2, 300), { t: '긴 자: 사거리가 길어져요', rng: 1.1 }, '1미터 자'],
+    snip: [W('날카롭게: 4초 동안 공격이 세져요', 4, 1.25), O('빙글 가위: 둘레를 베어요', 2.2, 800), { t: '사각사각: 더 빨리 다시 쏴요', rel: 0.88 }, '황금 가위'],
+    bung: [H('팥 한 입: 체력 1200 회복', 1200), O('뜨거운 김: 둘레를 밀어내요', 2.6, 500, { knock: 1.6 }), { t: '두 봉지: 필살기를 쓰면 총알이 가득 차요', supAmmo: 1 }, '슈크림 폭탄'],
+    splash: [V('물 미끄럼: 3초 동안 빨라져요', 3, 1.35), H('물 한 컵: 체력 1200 회복', 1200), { t: '시원한 바람: 필살기를 쓰면 체력 900 회복', supHeal: 900 }, '큰 파도'],
+    tteok: [O('뜨거운 국물: 둘레가 매워요', 2.6, 500, { burn: 420 }), D('단단한 떡: 2.5초 동안 덜 아파요', 2.5, 0.45), { t: '매운 힘: 체력이 적으면 덜 아파요', low: 0.25 }, '불닭 떡볶이'],
+    horn: [O('빵!: 둘레를 크게 밀어내요', 3, 350, { knock: 2.2 }), V('행진곡: 3초 동안 빨라져요', 3, 1.35), { t: '우렁차게: 공격이 세져요', dmg: 1.08 }, '오케스트라'],
+    stapler: [L('철침 갈기: 총알을 바로 모두 채워요'), Q('찰칵 구르기: 짧게 굴러가요', 3.2, 300), { t: '긴 철침: 사거리가 길어져요', rng: 1.1 }, '왕 호치키스'],
+    magnet: [U('살짝 당기기: 가까운 상대를 끌어당겨요', 3.6), D('자석 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), { t: '쇳가루: 상대를 쓰러뜨리면 체력 1500 회복', kill: 1500 }, '초강력 자석'],
+    cotton: [H('솜사탕 한 입: 체력 1200 회복', 1200), Z('구름 깔기: 바닥이 느려져요', 2.8, 4, 100, 0.45), { t: '폭신폭신: 체력이 늘어요', hp: 1.12 }, '무지개 솜사탕'],
+    compa: [Q('콕 돌진: 벽을 지나 돌진해요', 3.6, 500), D('둥근 방패: 2초 동안 덜 아파요', 2, 0.5), { t: '돌고 돌기: 때리면 체력을 조금 채워요', leech: 0.1 }, '원의 달인'],
+    ink: [Z('먹물 웅덩이: 바닥에 먹물을 뿌려요', 2.4, 4, 300, 0.35), I('먹구름 속으로: 2.5초 동안 숨어요', 2.5), { t: '듬뿍 찍기: 더 빨리 다시 쏴요', rel: 0.88 }, '번지는 먹'],
+    bulb: [O('번쩍!: 둘레를 잠깐 멈춰요', 2.8, 200, { stun: 0.8 }), L('새 건전지: 총알을 바로 모두 채워요'), { t: '절전 모드: 필살기가 빨리 차요', sup: 1.25 }, '백만 볼트'],
+    shadow: [Q('그림자 이동: 벽을 지나 돌진해요', 3.8, 400), I('살금: 2.5초 동안 숨어요', 2.5), { t: '그림자 먹기: 상대를 쓰러뜨리면 체력 1500 회복', kill: 1500 }, '한밤중'],
+    comet: [W('소원: 4초 동안 공격이 세져요', 4, 1.25), Q('별똥 이동: 짧게 날아가요', 3.4, 400), { t: '밤하늘: 사거리가 길어져요', rng: 1.1 }, '은하수'],
+    tick: [V('빨리 감기: 3초 동안 빨라져요', 3, 1.4), L('시간 되돌리기: 총알을 바로 모두 채워요'), { t: '1초의 여유: 필살기를 쓰면 총알이 가득 차요', supAmmo: 1 }, '시간 정지'],
+    book: [D('책 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), H('쉬는 시간: 체력 1200 회복', 1200), { t: '다독상: 필살기가 빨리 차요', sup: 1.25 }, '백과사전'],
+    bang: [Q('기습: 벽을 지나 돌진해요', 3.8, 600), O('작은 폭발: 둘레를 터뜨려요', 2.4, 900, { knock: 1 }), { t: '화약 냄새: 필살기를 쓰면 체력 1500 회복', supHeal: 1500 }, '연쇄 폭발'],
+    shibuki: [H('유부초밥 먹기: 체력 1000 회복', 1000), Q('여우 걸음: 벽을 지나 짧게 돌진해요', 3.4, 350), { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력과 공격이 4%씩 세져요 (최대 5개)', berry: 0.04 }, '죽순 숲']
+  };
+  for (const x of F) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
+  const GEAR = [['spd', '👟', '빠르기 기어', '풀숲에서 20% 빨라져요'], ['pow', '💪', '힘 기어', '체력이 절반보다 적으면 공격이 15% 세져요'], ['shd', '🛡️', '보호막 기어', '피해 900을 막는 보호막. 10초 동안 안 맞으면 다시 생겨요'], ['heal', '💚', '회복 기어', '저절로 차는 체력이 50% 늘어요'], ['rel', '🔄', '장전 기어', '12% 빨리 다시 쏴요'], ['eye', '👁️', '눈 기어', '맞힌 상대가 2.5초 동안 숨지 못해요']].map(([id, ic, name, t]) => ({ id, ic, name, t }));
+  const PART = { g: { name: '가젯', lv: 4, coin: 100, n: 2 }, r: { name: '기어', lv: 6, coin: 80, n: GEAR.length }, s: { name: '스타파워', lv: 7, coin: 200, n: 2 }, h: { name: '하이퍼차지', lv: 9, coin: 400, n: 1 } };
+  const GADCD = 16, HYPT = 6; // 가젯 다시 쓰기까지, 하이퍼차지 시간(초)
+  const slots = (lv) => (lv >= 8 ? 2 : lv >= PART.r.lv ? 1 : 0);
+  const owns = (o, k, i, all) => !!all || ((k === 'g' || k === 's') && i === 0) || ((o.own && o.own[k]) || []).includes(i);
+  // 지금 끼고 있는 것. all = 운영자 (레벨과 상관없이 다 써요)
+  function kitOf(o, all) { const lv = all ? 9 : o.lv, u = o.use || {}, one = (k) => (lv < PART[k].lv ? -1 : owns(o, k, u[k] || 0, all) ? u[k] || 0 : 0); return { g: one('g'), s: one('s'), r: (u.r || []).filter((i) => owns(o, 'r', i, all)).slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv && owns(o, 'h', 0, all) ? 1 : 0 }; }
+  function botKit(lv, rnd) { const c = () => Math.floor(rnd() * 2), a = Math.floor(rnd() * GEAR.length); return { g: lv >= PART.g.lv ? c() : -1, s: lv >= PART.s.lv ? c() : -1, r: [a, (a + 2) % GEAR.length].slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv ? 1 : 0 }; }
+  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'grove') { c.w += 1.4; c.range += 1; } return c; }
+
   // ----- 레벨 -----
-  const MAXLV = 9, STARLV = 7; // 7레벨이 되면 별능력이 열려요
+  const MAXLV = 9, STARLV = 7; // 7레벨이 되면 스타파워가 열려요
   const UP = [[20, 20], [30, 35], [50, 75], [80, 140], [130, 290], [210, 480], [340, 800], [550, 1250]].map(([pp, coin]) => ({ pp, coin }));
-  function statOf(x, lv) { const k = 1 + (lv - 1) * 0.05, s = lv >= STARLV ? x.star : {}; return { hp: Math.round(x.hp * k * (s.hp || 1)), dmg: k * (s.dmg || 1), spd: x.spd * (s.spd || 1), rel: x.rel * (s.rel || 1), rng: s.rng || 1, sup: s.sup || 1, leech: s.leech || 0 }; }
+  function statOf(x, lv, kit) { kit = kit || kitOf({ lv }); const k = 1 + (lv - 1) * 0.05, s = kit.s >= 0 ? x.stars[kit.s] : {}; return { hp: Math.round(x.hp * k * (s.hp || 1)), dmg: k * (s.dmg || 1), spd: x.spd * (s.spd || 1), rel: x.rel * (s.rel || 1) * (kit.r.includes('rel') ? 0.88 : 1), rng: s.rng || 1, sup: s.sup || 1, leech: (x.leech || 0) + (s.leech || 0), st: s }; }
+
+  // 팡이마다 트로피로 오르는 랭크 (1~35)
+  const RANKS = [0, 10, 20, 30, 40, 60, 80, 100, 120, 140, 160, 180, 220, 260, 300, 340, 380, 420, 460, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250];
+  const rankOf = (tr) => RANKS.filter((n) => tr >= n).length;
 
   // ----- 상자 (플레이로만 얻어요. 돈으로는 못 사요) -----
   const BOX = { s: { name: '팡 상자', rolls: 1, tok: 100 }, b: { name: '큰 상자', rolls: 3, star: 5 }, m: { name: '왕 상자', rolls: 10 } };
@@ -110,7 +155,7 @@
 
   // ----- 움직임 (서버와 화면이 똑같이 써요) -----
   const HALF = 0.36;
-  const solid = (c) => c === '#' || c === 'B' || c === '~' || c === 'x' || c === 'S' || c === undefined;
+  const solid = (c) => c === '#' || c === 'B' || c === '~' || c === 'x' || c === 'S' || c === '^' || c === undefined;
   function free(g, x, y) { for (const a of [-HALF, HALF]) for (const b of [-HALF, HALF]) { const l = g[Math.floor(y + b)]; if (!l || solid(l[Math.floor(x + a)])) return false; } return true; }
   function move(g, o, dx, dy) { // 벽을 만나면 미끄러져요. 모서리에 살짝 걸리면 비켜 가요
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 0.2)); dx /= n; dy /= n;
@@ -119,5 +164,5 @@
       if (free(g, o.x, o.y + dy)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy) && free(g, o.x + Math.sign(s) * 0.05, o.y)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { RAR, F, BY, MAXLV, STARLV, UP, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { RAR, F, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });

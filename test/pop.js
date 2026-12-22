@@ -19,6 +19,23 @@ for (const f of P.F) for (const sup of [false, true]) {
 { // 사람이 쏜 소식이 다음 계산 때 빠짐없이 나가요
   const m = mk('star', ['ruler']), a = m.u[0]; go(m, 0.2); assert.ok(m.act(() => m.fire(a, 0, -3, false, false))); m.step(); assert.ok(m.ev.some((q) => q[0] === 'p' && q[2] === 0) && m.ev.some((q) => q[0] === 's')); m.step(); assert.ok(!m.ev.some((q) => q[0] === 'p'), '한 번만');
 }
+{ // 시부키: 끝까지 가면 퍼지고, 맞히면 회복, 죽순은 321씩 아프고 벽이 돼요
+  const full = { g: 0, s: 0, r: [], h: 1 }, mk2 = (kit) => { const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k ? 'pencil' : 'shibuki', lv: 1, team: k / 3 | 0, kit: k ? undefined : { ...full, ...kit } }); const m = new Match('star', 1, ps); m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); m.u.forEach((u, k2) => { u.x = 1; u.y = 1 + k2 * 1.2; }); m.u[0].x = 10.5; m.u[0].y = 20; return m; };
+  let m = mk2(), [a, , , e] = m.u; assert.equal(a.max, 5500); m.act(() => m.fire(a, 0, -3, false)); let ev = go(m, 1.5); assert.equal(ev.filter((q) => q[0] === 'p').length, 6, '다섯 조각'); assert.equal(m.shots.size, 0);
+  a.hp = 3000; e.x = 10.5; e.y = 17; e.hp = e.max = 50000; m.fire(a, 0, -3, false); go(m, 0.6); assert.equal(e.hp, 49000); assert.equal(a.hp, 3220, '맞히면 회복');
+  a.sup = 1; m.fire(a, 0, -3, true); ev = go(m, 0.3); assert.equal(e.hp, 49000 - 321); ev = go(m, 3); const w = m.g.flat().filter((c) => c === '^').length; assert.ok(w >= 5, '죽순 벽 ' + w); assert.ok(P.free(m.g, e.x, e.y) && P.free(m.g, a.x, a.y), '사람은 안 끼어요'); const c = m.g.flatMap((l, y) => l.map((v, x) => [v, x, y])).find((q) => q[0] === '^'); assert.ok(!P.free(m.g, c[1] + 0.5, c[2] + 0.5) && m.wall(c[1] + 0.5, c[2] + 0.5));
+  go(m, 1.2); assert.equal(m.g.flat().filter((q) => q === '^').length, 0, '사라져요'); assert.ok(e.fx.mark > m.t); const h0 = e.hp; e.last = m.t; m.hurt(e, 1000, a); assert.equal(h0 - e.hp, 1300, '표식 추가 피해');
+  a.hp = 2000; assert.ok(m.gadget(a)); assert.equal(a.hp, 3000); assert.ok(!m.gadget(a), '다시 쓰려면 기다려요');
+  m = mk2({ g: 1, s: 1 }); a = m.u[0]; for (let x = 0; x < m.W; x++) m.g[18][x] = '#'; e = m.u[3]; e.x = 10.5; e.y = 17.2; const hp = e.hp; assert.ok(m.gadget(a, 0, -1)); go(m, 0.5); assert.ok(a.y < 18 && P.free(m.g, a.x, a.y), '벽을 지나가요'); assert.equal(hp - e.hp, 350);
+  e.x = e.y = 1; go(m, 60); for (let k = 0; k < 300; k++) { const i = [...m.items.values()].find((q) => q.k === 'b'); if (i) { a.x = i.x; a.y = i.y; } else a.bt = 0; m.step(); if (m.over) break; } assert.equal(a.berry, 5, '딸기는 다섯 개까지'); assert.equal(a.max, 6600);
+  // 하이퍼차지
+  m = mk2(); a = m.u[0]; assert.ok(!m.hyper(a)); a.hyp = 1; assert.ok(m.hyper(a)); assert.equal(Math.round(m.dmgOf(a, { dmg: 1000 })), 1200); go(m, 1); assert.ok(m.view(a).u[0][6] & 1024); go(m, 6); assert.ok(!(m.view(a).u[0][6] & 1024));
+  // 기어
+  m = mk2({ r: ['shd', 'pow'] }); a = m.u[0]; m.hurt(a, 1000, null); assert.equal(a.hp, 5400); a.hp = 2000; assert.equal(Math.round(m.dmgOf(a, { dmg: 1000 })), 1150);
+}
+for (const f of P.F) for (const g of [0, 1]) { // 모든 가젯이 뭔가를 해요
+  assert.ok(f.gad[g] && f.stars[g] && f.hyper, f.id); const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k ? 'pencil' : f.id, lv: 1, team: k / 3 | 0, kit: { g, s: 1, r: [], h: 1 } }); const m = new Match('star', 1, ps), a = m.u[0]; m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); a.x = 10.5; a.y = 20; m.u[3].x = 10.5; m.u[3].y = 18.5; a.hp = 1000; a.ammo = 0; assert.ok(m.gadget(a, 0, -1), f.name + ' 가젯' + (g + 1)); go(m, 0.6); a.hyp = 1; m.hyper(a); a.sup = 1; assert.ok(m.fire(a, 0, -2, true), f.name + ' 하이퍼 필살기'); go(m, 6);
+}
 { // 풀숲
   const m = mk('gem'), [a, , , e] = m.u; m.u.forEach((u, k) => { u.x = 1 + k; u.y = k < 3 ? 30 : 2; }); go(m, 0.1); a.x = 10; a.y = 20; e.x = 10; e.y = 12; m.g[12][10] = '"'; m.t = 50;
   assert.ok(!m.view(a).u.some((v) => v[0] === 3), '풀숲에 숨은 상대는 보내지 않아요'); a.y = 13.5; assert.ok(m.view(a).u.some((v) => v[0] === 3)); a.y = 20; m.fire(e, 0, 5, false); assert.ok(m.view(a).u.some((v) => v[0] === 3), '쏘면 보여요');
@@ -44,6 +61,8 @@ async function rewards() {
   const data = async (u) => JSON.parse((await q('SELECT data FROM pop_players WHERE user_id = ?', [u]))[0].data);
   let tok = 0, coins = 50; const won = new Set();
   for (const mode of ['gem', 'solo', 'star']) { const [a, b] = await play(mode); assert.ok(a.tok >= 8 && a.coins >= 3, '움직이면 보상'); assert.equal(b.tok, 0, '가만히 있으면 없어요'); assert.equal(b.idle, 1); assert.ok(b.tr <= 0); assert.equal(a.star, a.res > 0 && !won.has(mode) ? 1 : 0); if (a.res > 0) won.add(mode); tok += a.tok; coins += a.coins; }
+  { // 부품 사기와 끼우기
+    const kit = P.kitOf({ lv: 9, own: { g: [1], r: [0, 2, 4], h: [0] }, use: { g: 1, s: 1, r: [2, 4, 0] } }); assert.deepEqual(kit, { g: 1, s: 0, r: ['shd', 'rel'], h: 1 }); assert.deepEqual(P.kitOf({ lv: 1 }), { g: -1, s: -1, r: [], h: 0 }); assert.equal(P.kitOf({ lv: 1 }, true).h, 1); }
   const d = await data(1); assert.equal(d.tok + (d.box.s - 1) * P.BOX.s.tok, tok); assert.equal(d.coins, coins); assert.equal(d.plays, 3); assert.equal(d.stars, won.size); assert.ok(d.f.pencil.tr >= 0);
   const [v] = await play('ball', true); assert.ok(v.vs && v.tr === 0 && v.tok === 0); assert.equal((await data(1)).plays, 3, '친선 경기는 저장 안 해요');
 }
@@ -62,7 +81,7 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   assert.equal((await call('', '/api/pop/me')).status, 401);
   const me = (await call(a.cookie, '/api/pop/me')).json; assert.deepEqual(Object.keys(me.f), ['pencil']); assert.equal(me.box.s, 1);
   const two = await Promise.all([call(a.cookie, '/api/pop/box', { k: 's' }), call(a.cookie, '/api/pop/box', { k: 's' })]); assert.deepEqual(two.map((r) => r.status).sort(), [200, 400], '상자 하나는 한 번만');
-  for (const [p, d] of [['box', { k: '__proto__' }], ['up', { f: 'constructor' }], ['road', { i: 0 }], ['road', { i: -1 }], ['sel', { f: 'comet' }], ['up', { f: 'comet' }]]) assert.equal((await call(a.cookie, '/api/pop/' + p, d)).status, 400, p + JSON.stringify(d));
+  for (const [p, d] of [['box', { k: '__proto__' }], ['up', { f: 'constructor' }], ['road', { i: 0 }], ['road', { i: -1 }], ['sel', { f: 'comet' }], ['up', { f: 'comet' }], ['part', { f: 'pencil', k: 'g', i: 1 }], ['part', { f: 'pencil', k: '__proto__', i: 0 }], ['part', { f: 'pencil', k: 'r', i: 99 }]]) assert.equal((await call(a.cookie, '/api/pop/' + p, d)).status, 400, p + JSON.stringify(d));
   await connect(a); await connect(b);
   // 같이하기 방
   send(a, { a: 'mk', mode: 'gem', f: 'comet' }); const r = await wait(a, (e) => e.a === 'room', '방'); assert.equal(r.ps[0].f, 'pencil', '없는 팡이는 못 써요');
@@ -74,6 +93,14 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   send(a, { a: 'f', x: 0, y: -3 }); await wait(a, (e) => e.a === 't' && e.ev.some((q) => q[0] === 'p' && q[2] === sa.you), '쏘기');
   // 끊겼다가 다시
   a.ws.close(); await sleep(300); await connect(a); send(a, { a: 'hi' }); const re = await wait(a, (e) => e.a === 'start', '다시 들어오기'); assert.equal(re.you, sa.you); send(a, { a: 'quit' }); await sleep(100); send(a, { a: 'hi' }); await wait(a, (e) => e.a === 'room', '방으로'); send(a, { a: 'out' }); await wait(a, (e) => e.a === 'idle', '나가기');
+  // 파티 초대
+  const ids = {}; for (const u of [a, b]) { const st = (await call(u.cookie, '/api/state')).json; ids[u === a ? 'a' : 'b'] = st.me.id; }
+  send(a, { a: 'inv', uid: ids.b }); await wait(a, (e) => e.a === 'no' && /경기 중/.test(e.t), '경기 중인 친구'); send(b, { a: 'quit' }); await sleep(100);
+  send(a, { a: 'inv', uid: ids.b, mode: 'gem', f: 'pencil' }); const iv = await wait(b, (e) => e.a === 'inv', '초대'); assert.equal(iv.nick, '가온'); send(a, { a: 'inv', uid: ids.b }); await wait(a, (e) => e.a === 'no', '연달아 초대 막기'); send(a, { a: 'inv', uid: 9999 }); await wait(a, (e) => e.a === 'no', '없는 사람'); send(b, { a: 'jn', code: iv.code, f: 'pencil' }); await wait(a, (e) => e.a === 'room' && e.ps.length === 2, '초대로 들어오기'); send(b, { a: 'out' }); send(a, { a: 'out' }); await sleep(150);
+  // 클랜
+  const C = (u, p, d) => call(u.cookie, '/api/pop/clan' + p, d); assert.equal((await C(a, '/new', { name: 'x' })).status, 400); let c = (await C(a, '/new', { name: '별별 클랜', ic: '🦊', about: '같이 해요', need: 0 })).json; assert.equal(c.mine.name, '별별 클랜'); assert.equal((await C(b, '/new', { name: '별별 클랜' })).status, 400, '같은 이름'); assert.equal((await C(b, '/say', { t: '안녕' })).status, 400);
+  assert.equal((await C(b, '/join', { id: c.mine.id })).json.mine.ms.length, 2); assert.equal((await C(b, '/kick', { uid: ids.a })).status, 400, '클랜장만'); assert.equal((await C(b, '/say', { t: ' 안녕  <b> ' })).json.mine.chat[0].t, '안녕 <b>'); assert.equal((await call(a.cookie, '/api/pop/me')).json.clan.name, '별별 클랜');
+  await C(a, '/leave', {}); c = (await C(b, '')).json; assert.equal(c.mine.owner, ids.b, '이어받기'); await C(b, '/leave', {}); assert.equal((await C(b, '')).json.list.length, 0, '빈 클랜은 사라져요');
   // 짝 찾기: 혼자여도 로봇과 시작
   send(a, { a: 'q', mode: 'solo', f: 'pencil' }); await wait(a, (e) => e.a === 'q', '기다리기'); const st = await wait(a, (e) => e.a === 'start', '로봇과 시작', 14); assert.equal(st.ps.length, 10);
   srv.kill(); console.log('디톡 팡팡 테스트 통과'); process.exit(0);

@@ -15,24 +15,25 @@ const BOTS = ['몽당연필', '젤리곰', '초코우유', '달고나', '새콤�
 const MAXM = 14, WAIT = 7000, day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const mkCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...crypto.randomBytes(5)].map((x) => A[x % A.length]).join(''); };
 
-module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isAdmin = async () => false, speed = 1 }) {
-  async function init() { await client.executeMultiple(SCHEMA); }
+module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isAdmin = async () => false, isOnline = () => false, speed = 1 }) {
+  async function init() { await client.executeMultiple(SCHEMA); await clan.init(); }
   const S = (uid, o) => sendTo(uid, { type: 'pop', ...o });
 
   // ---------- 저장 (한 사람의 저장은 차례대로) ----------
   const jobs = new Map();
   function lock(uid, fn) { const j = (jobs.get(uid) || Promise.resolve()).catch(() => {}).then(fn); jobs.set(uid, j); j.catch(() => {}).finally(() => { if (jobs.get(uid) === j) jobs.delete(uid); }); return j; }
+  const clan = require('./popclan')({ client, get, run, all, S, lock, isOnline });
   const fresh = () => ({ coins: 50, tok: 0, stars: 0, f: { pencil: { lv: 1, pp: 0, tr: 0 } }, box: { s: 1, b: 0, m: 0 }, road: [], best: 0, dry: 0, day: '', dayTok: 0, starDay: {}, plays: 0, wins: 0, sel: 'pencil' });
-  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; if (await isAdmin(uid)) for (const f of P.F) if (!p.f[f.id]) p.f[f.id] = { lv: 1, pp: 0, tr: 0 }; return p; }
+  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; if (await isAdmin(uid)) for (const f of P.F) if (!p.f[f.id]) p.f[f.id] = { lv: 1, pp: 0, tr: 0 }; p.adm = await isAdmin(uid) || undefined; return p; }
   const total = (p) => Object.values(p.f).reduce((a, x) => a + x.tr, 0);
-  const save = (uid, p) => { p.best = Math.max(p.best, total(p)); return run('INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, trophies = excluded.trophies', [uid, JSON.stringify(p), total(p)]); };
+  const save = (uid, p) => { p.best = Math.max(p.best, total(p)); return run('INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, trophies = excluded.trophies', [uid, JSON.stringify({ ...p, adm: undefined }), total(p)]); };
   const show = (p) => ({ ...p, tr: total(p), today: p.day === day() ? p.dayTok : 0, stars1: Object.keys(P.MODES).filter((m) => p.starDay[m] !== day()) });
 
   // ---------- 방과 짝 찾기 ----------
   const live = new Map(); // uid → 경기
-  const matches = new Set(), queues = new Map(), rooms = new Map(), inRoom = new Map();
+  const matches = new Set(), queues = new Map(), rooms = new Map(), inRoom = new Map(), invT = new Map();
   const mineF = (p, f) => (Object.hasOwn(p.f, f) ? f : Object.hasOwn(p.f, p.sel) ? p.sel : 'pencil');
-  async function person(uid, f) { const p = await lock(uid, () => load(uid)); f = mineF(p, String(f)); return { uid, nick: await nickOf(uid), f, lv: p.f[f].lv, tr: p.f[f].tr }; }
+  async function person(uid, f) { const p = await lock(uid, () => load(uid)); f = mineF(p, String(f)); return { uid, nick: await nickOf(uid), f, lv: p.f[f].lv, tr: p.f[f].tr, kit: P.kitOf(p.f[f], p.adm) }; }
   function unqueue(uid) { for (const [m, q] of queues) { const k = q.ps.findIndex((x) => x.uid === uid); if (k >= 0) { q.ps.splice(k, 1); if (!q.ps.length) queues.delete(m); else tell(m, q); } } }
   const tell = (m, q) => { for (const x of q.ps) S(x.uid, { a: 'q', mode: m, n: q.ps.length, max: P.MODES[m].n, left: Math.max(0, Math.ceil((q.at - Date.now()) / 1000)) }); };
   function outRoom(uid) {
@@ -46,7 +47,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     const Md = P.MODES[mode], n = Md.n, slots = Array.from({ length: n }, (_, k) => ({ team: Math.floor(k / Md.team), p: null })), hs = [...humans];
     if (o.vs || o.mix) { const order = [...slots].sort((a, b) => slots.indexOf(a) % Md.team - slots.indexOf(b) % Md.team || a.team - b.team); hs.forEach((h, k) => { order[k].p = h; }); } else hs.forEach((h, k) => { slots[k].p = h; });
     const avg = Math.round(hs.reduce((a, h) => a + h.lv, 0) / hs.length), tr = hs.reduce((a, h) => a + h.tr, 0) / hs.length, names = [...BOTS].sort(() => Math.random() - 0.5);
-    const people = slots.map(({ team, p }) => (p ? { ...p, team } : { uid: 0, nick: names.pop() || '로봇', f: P.F[Math.floor(Math.random() * P.F.length)].id, lv: Math.max(1, Math.min(9, avg + Math.floor(Math.random() * 3) - 1)), team }));
+    const people = slots.map(({ team, p }) => (p ? { ...p, team } : { uid: 0, nick: names.pop() || '로봇', f: P.F[Math.floor(Math.random() * P.F.length)].id, lv: Math.max(1, Math.min(9, avg + Math.floor(Math.random() * 3) - 1)), team })).map((p) => (p.uid ? p : { ...p, kit: P.botKit(p.lv, Math.random) }));
     const m = new Match(mode, 1 + Math.floor(Math.random() * 12), people); m.vs = !!o.vs; m.room = o.room || null; m.tr = tr;
     for (const u of m.u) u.ai.err = Math.max(0.07, 0.34 - tr * 0.0007) + (u.team === 0 && hs.length < n ? 0.02 : 0); // 트로피가 높을수록 로봇이 잘 쏴요
     matches.add(m); for (const u of m.u) if (u.uid) { live.set(u.uid, m); S(u.uid, { a: 'start', ...m.intro(u), vs: m.vs }); }
@@ -95,6 +96,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid);
     if (m.a === 'in') { if (!u || M.over || u.gone) return; const x = Number(m.x) || 0, y = Number(m.y) || 0, l = Math.max(1, Math.hypot(x, y)); if (!Number.isFinite(l)) return; if (Math.abs(x / l - u.dx) + Math.abs(y / l - u.dy) > 0.2) u.acts++; u.dx = x / l; u.dy = y / l; u.seq = m.n | 0; u.lastIn = Date.now(); return; }
     if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q))) u.acts += 2; return; }
+    if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, lim(m.x), lim(m.y))))) u.acts += 2; return; }
     if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; S(uid, { a: 'start', ...M.intro(u), vs: M.vs }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }
     if (m.a === 'quit') { if (u) quit(uid); return; }
     if (m.a === 'cancel') return unqueue(uid);
@@ -102,6 +104,14 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     if (M && !M.over) return;
     if (m.a === 'q') { const mode = String(m.mode); if (!Object.hasOwn(P.MODES, mode)) return; unqueue(uid); outRoom(uid); const x = await person(uid, m.f); if (live.has(uid)) return; if (!queues.has(mode)) queues.set(mode, { at: Date.now() + WAIT, ps: [] }); const q = queues.get(mode); q.ps = q.ps.filter((y) => y.uid !== uid); q.ps.push(x); return tell(mode, q); }
     if (m.a === 'mk') { unqueue(uid); outRoom(uid); const x = await person(uid, m.f); let code; do code = mkCode(); while (rooms.has(code)); const r = { code, mode: Object.hasOwn(P.MODES, String(m.mode)) ? String(m.mode) : 'gem', vs: false, host: uid, ps: [x] }; rooms.set(code, r); inRoom.set(uid, code); return showRoom(r); }
+    if (m.a === 'inv') { // 파티 초대: 지금 디톡에 있는 사람에게 바로 알려요
+      const to = Number(m.uid); if (!Number.isInteger(to) || to === uid) return; if (!isOnline(to)) return S(uid, { a: 'no', t: '지금 디톡에 없는 친구예요.' });
+      if (live.has(to)) return S(uid, { a: 'no', t: '지금 경기 중인 친구예요.' });
+      const k = uid + '>' + to; if (Date.now() - (invT.get(k) || 0) < 8000) return S(uid, { a: 'no', t: '방금 초대했어요. 조금만 기다려 주세요.' }); if (invT.size > 5000) invT.clear(); invT.set(k, Date.now());
+      if (await get('SELECT 1 AS x FROM blocks WHERE (user_id = ? AND target_id = ?) OR (user_id = ? AND target_id = ?)', [to, uid, uid, to])) return S(uid, { a: 'no', t: '지금은 이 친구를 초대할 수 없어요.' });
+      if (!rooms.has(inRoom.get(uid))) await ws(uid, { a: 'mk', mode: m.mode, f: m.f }); const r = rooms.get(inRoom.get(uid)); if (!r) return; if (r.ps.length >= cap(r)) return S(uid, { a: 'no', t: '파티가 꽉 찼어요.' }); if (r.ps.some((x) => x.uid === to)) return;
+      S(to, { a: 'inv', uid, nick: await nickOf(uid), code: r.code, mode: r.mode }); return S(uid, { a: 'ok', t: '초대를 보냈어요!' });
+    }
     if (m.a === 'jn') { const r = rooms.get(String(m.code || '').trim().toUpperCase()); if (!r) return S(uid, { a: 'no', t: '방을 찾을 수 없어요. 코드를 확인해 주세요.' }); const x = await person(uid, m.f); if (!rooms.has(r.code)) return; if (!r.ps.some((y) => y.uid === uid) && r.ps.length >= cap(r)) return S(uid, { a: 'no', t: '방이 꽉 찼어요.' }); unqueue(uid); if (inRoom.get(uid) !== r.code) outRoom(uid); r.ps = r.ps.filter((y) => y.uid !== uid); r.ps.push(x); inRoom.set(uid, r.code); return showRoom(r); }
     const r = rooms.get(inRoom.get(uid)); if (!r) return;
     if (m.a === 'out') { outRoom(uid); return S(uid, { a: 'idle' }); }
@@ -116,14 +126,21 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
 
   // ---------- 주소 ----------
   function routes(app, auth, wrap, bad) {
-    app.get('/api/pop/me', auth, wrap(async (req, res) => res.json(show(await lock(req.user.id, () => load(req.user.id))))));
+    app.get('/api/pop/me', auth, wrap(async (req, res) => { const c = await clan.of(req.user.id); res.json({ ...show(await lock(req.user.id, () => load(req.user.id))), clan: c ? { id: c.id, name: c.name, ic: c.ic } : null }); }));
+    clan.routes(app, auth, wrap, bad);
     app.get('/api/pop/rank', auth, wrap(async (req, res) => { const rows = await all('SELECT p.user_id, p.trophies, u.nickname FROM pop_players p JOIN users u ON u.id = p.user_id WHERE p.trophies > 0 ORDER BY p.trophies DESC, p.user_id LIMIT 50'); res.json({ list: rows.map((r) => ({ id: r.user_id, nick: r.nickname, tr: r.trophies })) }); }));
     const act = (path, fn) => app.post('/api/pop/' + path, auth, wrap(async (req, res) => { const r = await lock(req.user.id, async () => { const p = await load(req.user.id), o = await fn(p, req.body || {}); if (typeof o === 'string') return o; await save(req.user.id, p); return { ...o, me: show(p) }; }); return typeof r === 'string' ? bad(res, r) : res.json(r); }));
     act('box', (p, b) => { const k = String(b.k); if (!Object.hasOwn(P.BOX, k) || !(p.box[k] > 0)) return '열 수 있는 상자가 없어요.'; p.box[k]--; return { got: P.roll(p, k, rnd) }; });
     act('up', (p, b) => { const f = String(b.f), o = Object.hasOwn(p.f, f) ? p.f[f] : null; if (!o) return '아직 없는 팡이예요.'; const u = P.UP[o.lv - 1]; if (!u) return '이미 최고 레벨이에요.'; if (o.pp < u.pp) return '파워 포인트가 부족해요. 상자에서 나와요.'; if (p.coins < u.coin) return '코인이 부족해요.'; o.pp -= u.pp; p.coins -= u.coin; o.lv++; return {}; });
     act('road', (p, b) => { const i = Number(b.i), r = P.ROAD[i]; if (!Number.isInteger(i) || !r) return '없는 보상이에요.'; if (p.road.includes(i)) return '이미 받았어요.'; if (Math.max(p.best, total(p)) < r.at) return '트로피를 더 모아야 해요.'; p.road.push(i); if (r.k === 'c') p.coins += r.v; else if (r.k === 'f') { if (Object.hasOwn(p.f, r.v)) p.coins += 100; else p.f[r.v] = { lv: 1, pp: 0, tr: 0 }; } else p.box[r.k] += r.v; return { got: r }; });
+    act('part', (p, b) => { // 가젯·스타파워·기어·하이퍼차지: 없으면 코인으로 사고, 있으면 끼워요
+      const f = String(b.f), o = Object.hasOwn(p.f, f) ? p.f[f] : null, k = String(b.k), i = Number(b.i); if (!o) return '아직 없는 팡이예요.'; if (!Object.hasOwn(P.PART, k) || !Number.isInteger(i) || i < 0 || i >= P.PART[k].n) return '없는 부품이에요.';
+      const T = P.PART[k]; if (!p.adm && o.lv < T.lv) return `${T.name}은(는) ${T.lv}레벨부터 쓸 수 있어요.`; let buy = false;
+      if (!P.owns(o, k, i, p.adm)) { if (p.coins < T.coin) return '코인이 부족해요.'; p.coins -= T.coin; o.own = o.own || {}; o.own[k] = [...(o.own[k] || []), i]; buy = true; }
+      o.use = o.use || {}; if (k === 'r') { const L = o.use.r || []; o.use.r = L.includes(i) && !buy ? L.filter((x) => x !== i) : [...L, i].slice(-P.slots(p.adm ? 9 : o.lv)); } else if (k !== 'h') o.use[k] = i; return { buy };
+    });
     act('sel', (p, b) => { const f = String(b.f); if (!Object.hasOwn(p.f, f)) return '아직 없는 팡이예요.'; p.sel = f; return {}; });
   }
-  async function removeUser(t, uid) { quit(uid); unqueue(uid); outRoom(uid); await t.execute({ sql: 'DELETE FROM pop_players WHERE user_id = ?', args: [uid] }); }
+  async function removeUser(t, uid) { quit(uid); unqueue(uid); outRoom(uid); await clan.removeUser(t, uid); await t.execute({ sql: 'DELETE FROM pop_players WHERE user_id = ?', args: [uid] }); }
   return { init, routes, ws, drop, removeUser };
 };

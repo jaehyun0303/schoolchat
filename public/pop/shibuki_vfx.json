@@ -1,0 +1,292 @@
+{
+ "_설명": "프레임은 왼쪽 위에서 오른쪽, 다음 줄 순서. anchor는 칸 안의 픽셀 좌표. straight 알파.",
+ "shibuki_inari": {
+  "file": "shibuki_inari.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 1,
+  "rows": 1,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   128,
+   136
+  ],
+  "note": "일반 공격 투사체. 날아가며 코드로 회전"
+ },
+ "shibuki_split": {
+  "file": "shibuki_split.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.3,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "사거리 끝에서 갈라지는 순간. 이때 piece를 여러 방향으로 발사"
+ },
+ "shibuki_piece": {
+  "file": "shibuki_piece.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 1,
+  "rows": 1,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   158,
+   128
+  ],
+  "note": "갈라진 조각 투사체. 오른쪽을 향함"
+ },
+ "shibuki_hit": {
+  "file": "shibuki_hit.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.22,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": ""
+ },
+ "shibuki_heal": {
+  "file": "shibuki_heal.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 0.6,
+  "loop": false,
+  "anchor": [
+   128,
+   141
+  ],
+  "note": "패시브: 평타 적중 시 시부키 위치에서"
+ },
+ "shibuki_ult_zone": {
+  "file": "shibuki_ult_zone.png",
+  "cell": [
+   768,
+   256
+  ],
+  "cols": 1,
+  "rows": 1,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   0,
+   128
+  ],
+  "note": "궁극기 범위 표시. 오른쪽 방향, anchor=시전 위치. 실제 범위 크기로 늘려서 사용"
+ },
+ "shibuki_bamboo_rise": {
+  "file": "shibuki_bamboo_rise.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.35,
+  "loop": false,
+  "anchor": [
+   128,
+   210
+  ],
+  "note": "anchor=바닥 중심. 마지막 프레임을 벽이 있는 동안 계속 표시"
+ },
+ "shibuki_bamboo_break": {
+  "file": "shibuki_bamboo_break.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.4,
+  "loop": false,
+  "anchor": [
+   128,
+   210
+  ],
+  "note": "벽이 사라질 때"
+ },
+ "shibuki_dot": {
+  "file": "shibuki_dot.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.3,
+  "loop": false,
+  "anchor": [
+   128,
+   148
+  ],
+  "note": "도트딜 321 틱마다 적 위에서"
+ },
+ "shibuki_eat": {
+  "file": "shibuki_eat.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 1.0,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "가젯1: 회복 1000"
+ },
+ "shibuki_dash": {
+  "file": "shibuki_dash.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.3,
+  "loop": false,
+  "anchor": [
+   190,
+   128
+  ],
+  "note": "가젯2: 오른쪽 방향, anchor=캐릭터 위치"
+ },
+ "shibuki_wallbreak": {
+  "file": "shibuki_wallbreak.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.35,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "가젯2로 벽을 뚫을 때"
+ },
+ "shibuki_mark": {
+  "file": "shibuki_mark.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 0.8,
+  "loop": true,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "스타파워1: 표식 유지"
+ },
+ "shibuki_mark_hit": {
+  "file": "shibuki_mark_hit.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.25,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "표식 추가 피해"
+ },
+ "shibuki_strawberry": {
+  "file": "shibuki_strawberry.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 1,
+  "rows": 1,
+  "frames": 1,
+  "duration": null,
+  "loop": false,
+  "anchor": [
+   128,
+   133
+  ],
+  "note": "스타파워2: 맵 아이템. 코드로 위아래 흔들기"
+ },
+ "shibuki_pickup": {
+  "file": "shibuki_pickup.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.35,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "딸기 획득"
+ },
+ "shibuki_power": {
+  "file": "shibuki_power.png",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 0.8,
+  "loop": true,
+  "anchor": [
+   128,
+   192
+  ],
+  "note": "강화 상태. 모은 수(1~5)에 따라 크기나 투명도를 키우기"
+ }
+}

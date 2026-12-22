@@ -40,7 +40,7 @@ const run = async (sql, args = []) => {
 };
 const kartShop = createKartShop({ client, get, run, all });
 const racerR = createRacerR({ client, get, run, all });
-const pop = createPop({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id) });
+const pop = createPop({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
 const skyIsle = createSkyIsle({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
 
 const SCHEMA = `
