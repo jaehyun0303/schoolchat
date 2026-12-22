@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS pop_players (
   data TEXT NOT NULL,
   trophies INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS pop_players_tr ON pop_players(trophies DESC);`;
+CREATE INDEX IF NOT EXISTS pop_players_tr ON pop_players(trophies DESC);
+CREATE TABLE IF NOT EXISTS pop_gifts (user_id INTEGER NOT NULL, f TEXT NOT NULL, PRIMARY KEY (user_id, f));`;
+const GIFTS = [['서울한우', 'shibuki']]; // 아이디어를 준 사람에게 팡이만 선물해요 (닉네임, 팡이). 처음 한 번 찾아서 계정에 묶어 둬요
 const rnd = () => crypto.randomInt(0, 2 ** 40) / 2 ** 40;
 const BOTS = ['몽당연필', '젤리곰', '초코우유', '달고나', '새콤이', '콩떡', '바나나킥', '말랑이', '쫀드기', '호두과자', '알사탕', '메추리알', '깍두기', '뽀송이', '왕눈이', '꿀호떡', '소다팝', '감자칩', '망고', '찰떡이'];
 const MAXM = 14, WAIT = 7000, day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -23,7 +25,12 @@ const botRar = (tr) => (tr < 30 ? 1 : tr < 100 ? 3 : tr < 250 ? 4 : 5);
 const botLv = (lv, tr) => Math.max(1, Math.min(9, Math.round((lv + Math.min(9, 1 + tr / 75)) / 2) + Math.floor(Math.random() * 3) - 1));
 
 module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isAdmin = async () => false, isOnline = () => false, speed = 1 }) {
-  async function init() { await client.executeMultiple(SCHEMA); await clan.init(); }
+  const gifts = new Map(); // uid → [팡이]
+  async function init() {
+    await client.executeMultiple(SCHEMA); await clan.init();
+    for (const [nick, f] of GIFTS) { if (await get('SELECT 1 AS y FROM pop_gifts WHERE f = ?', [f])) continue; const l = await all('SELECT id FROM users WHERE TRIM(nickname) = ?', [nick]); if (l.length === 1) await run('INSERT OR IGNORE INTO pop_gifts (user_id, f) VALUES (?,?)', [l[0].id, f]); console.log(`팡이 선물(${f}): ${l.length === 1 ? '줬어요' : `계정이 ${l.length}개라 안 줬어요`}`); }
+    for (const r of await all('SELECT user_id, f FROM pop_gifts')) gifts.set(r.user_id, [...(gifts.get(r.user_id) || []), r.f]);
+  }
   const S = (uid, o) => sendTo(uid, { type: 'pop', ...o });
 
   // ---------- 저장 (한 사람의 저장은 차례대로) ----------
@@ -31,7 +38,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   function lock(uid, fn) { const j = (jobs.get(uid) || Promise.resolve()).catch(() => {}).then(fn); jobs.set(uid, j); j.catch(() => {}).finally(() => { if (jobs.get(uid) === j) jobs.delete(uid); }); return j; }
   const clan = require('./popclan')({ client, get, run, all, S, lock, isOnline });
   const fresh = () => ({ coins: 50, tok: 0, stars: 0, f: { pencil: { lv: 1, pp: 0, tr: 0 } }, box: { s: 1, b: 0, m: 0 }, road: [], best: 0, dry: 0, day: '', dayTok: 0, starDay: {}, plays: 0, wins: 0, sel: 'pencil' });
-  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; if (await isAdmin(uid)) for (const f of P.F) if (!p.f[f.id]) p.f[f.id] = { lv: 1, pp: 0, tr: 0 }; p.adm = await isAdmin(uid) || undefined; return p; }
+  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; for (const f of gifts.get(uid) || []) if (P.BY[f] && !p.f[f]) p.f = { ...p.f, [f]: { lv: 1, pp: 0, tr: 0 } }; if (await isAdmin(uid)) for (const f of P.F) if (!p.f[f.id]) p.f[f.id] = { lv: 1, pp: 0, tr: 0 }; p.adm = await isAdmin(uid) || undefined; return p; }
   const total = (p) => Object.values(p.f).reduce((a, x) => a + x.tr, 0);
   const save = (uid, p) => { p.best = Math.max(p.best, total(p)); return run('INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, trophies = excluded.trophies', [uid, JSON.stringify({ ...p, adm: undefined }), total(p)]); };
   const show = (p) => ({ ...p, tr: total(p), today: p.day === day() ? p.dayTok : 0, stars1: Object.keys(P.MODES).filter((m) => p.starDay[m] !== day()) });
@@ -152,7 +159,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     });
     act('sel', (p, b) => { const f = String(b.f); if (!Object.hasOwn(p.f, f)) return '아직 없는 팡이예요.'; p.sel = f; return {}; });
   }
-  async function removeUser(t, uid) { quit(uid); unqueue(uid); outRoom(uid); await clan.removeUser(t, uid); await t.execute({ sql: 'DELETE FROM pop_players WHERE user_id = ?', args: [uid] }); }
-  return { init, routes, ws, drop, removeUser };
+  async function removeUser(t, uid) { quit(uid); unqueue(uid); outRoom(uid); await clan.removeUser(t, uid); await t.execute({ sql: 'DELETE FROM pop_players WHERE user_id = ?', args: [uid] }); await t.execute({ sql: 'DELETE FROM pop_gifts WHERE user_id = ?', args: [uid] }); gifts.delete(uid); }
+  return { init, routes, ws, drop, removeUser, load };
 };
 module.exports.near = near;

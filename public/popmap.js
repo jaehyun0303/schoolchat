@@ -29,10 +29,12 @@
   f('tick', '째깍이', 5, '암살', '시곗바늘로 찌르고, 3초 전으로 돌아가요', 4000, 3.6, 1.2, { k: 'shot', dmg: 510, burst: 2, gap: 0.15, sp: 14, range: 5.4, r: 0.3, pierce: 1 }, 4600, { k: 'rewind', name: '되감기', heal: 1500, r: 2.4, dmg: 1000 }, { t: '태엽 감기: 필살기가 빨리 차요', sup: 1.3 });
   f('book', '책마루', 5, '지원', '종이새가 적을 살짝 따라가요', 3600, 3.2, 1.6, { k: 'shot', dmg: 410, n: 3, spread: 40, sp: 8, range: 8, r: 0.28, home: 2.6 }, 5400, { k: 'shot', name: '종이새 떼', dmg: 360, n: 12, spread: 300, sp: 7.5, range: 11, r: 0.3, home: 3.4 }, { t: '두꺼운 표지: 체력이 늘어요', hp: 1.12 });
   f('bang', '레제', 5, '무술가', '폭탄 무술가! 붙어서 치고, 크게 터뜨리면 변신해요', 5400, 3.75, 1.05, { k: 'arc', dmg: 1500, range: 2.8, ang: 120 }, 6200, { k: 'morph', name: '폭탄 변신', dmg: 2600, r: 4.4, brk: 1, t: 10, atk: { k: 'lob', dmg: 1500, range: 6.2, t: 0.45, r: 1.9 } }, { t: '숨 고르기: 때린 만큼 조금 회복해요', leech: 0.12 });
-  f('shibuki', '시부키', 5, '사수', '유부초밥을 던져요. 끝까지 날아가면 여러 조각으로 퍼져요', 5500, 3.7, 1.5, { k: 'shot', dmg: 1000, sp: 10, range: 6.4, r: 0.34, split: { n: 5, spread: 150, dmg: 380, sp: 9, range: 2.2, r: 0.2 } }, 5600, { k: 'grove', name: '보랏빛 죽순', dmg: 321, range: 7.8, w: 3.6, t: 4 }, { t: '죽순 표식: 필살기에 맞은 상대에게 표식이 남아 일반 공격이 30% 더 아파요', mark: 0.3 });
+  f('shibuki', '시부키', 5, '사수', '유부초밥을 던져요. 끝까지 날아가면 여러 조각으로 퍼져요', 5500, 3.3, 1.5, { k: 'shot', dmg: 1500, sp: 10, range: 6.4, r: 0.34, split: { n: 5, spread: 150, dmg: 143, sp: 9, range: 2.2, r: 0.2 } }, 5600, { k: 'grove', name: '보랏빛 죽순', dmg: 321, range: 7.8, w: 3.6, t: 4 }, { t: '죽순 표식: 필살기에 맞은 상대에게 표식이 남아 일반 공격이 30% 더 아파요. 죽순 안에서는 느려져요', mark: 0.3, gslow: 0.25 });
   const BY = Object.create(null); F.forEach((x, i) => { x.i = i; BY[x.id] = x; });
 
   BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
+  // 하이퍼차지 동안: 체력 +hp, 빠르기 spd배, 공격할 때마다 그쪽으로 step만큼 대쉬(피해 없음, 벽은 못 지나가요)하고 late초 뒤에 던져요
+  BY.shibuki.hyp = { hp: 1000, spd: 1.5, late: 0.1, step: { k: 'dash', range: 1.6, sp: 1.6 / 0.15, r: 0, free: 1 }, t: '여우로 변해요! 체력 +1000, 아주 빨라지고, 공격할 때마다 그쪽으로 대쉬해요. 필살기 죽순이 훨씬 빨리, 넓게 돋아요' };
 
   BY.froggy.pas = '세 번째 공격이 맞으면 가까운 적들이 이어지고, 1초 동안 감전돼요 (모두 640)';
   const LINK = { every: 3, reach: 3.6, max: 4, dmg: 160, ticks: 4, gap: 0.25 }, BLIND = 2.6; // 감전 연결: 몇 번째마다, 이어지는 거리, 몇 명까지, gap초마다 피해 / 상대 연못 안에서 보이는 거리
@@ -64,7 +66,7 @@
     tick: [V('빨리 감기: 3초 동안 빨라져요', 3, 1.4), L('시간 되돌리기: 총알을 바로 모두 채워요'), { t: '1초의 여유: 필살기를 쓰면 총알이 가득 차요', supAmmo: 1 }, '시간 정지'],
     book: [D('책 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), H('쉬는 시간: 체력 1200 회복', 1200), { t: '다독상: 필살기가 빨리 차요', sup: 1.25 }, '백과사전'],
     bang: [Q('기습: 벽을 지나 돌진해요', 3.8, 600), O('작은 폭발: 둘레를 터뜨려요', 2.4, 900, { knock: 1 }), { t: '화약 냄새: 필살기를 쓰면 체력 1500 회복', supHeal: 1500 }, '연쇄 폭발'],
-    shibuki: [H('유부초밥 먹기: 체력 1000 회복', 1000), Q('여우 걸음: 벽을 지나 짧게 돌진해요', 3.4, 350), { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력과 공격이 4%씩 세져요 (최대 5개)', berry: 0.04 }, '죽순 숲']
+    shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 100 회복', 100), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
   };
   for (const x of F) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
   const GEAR = [['spd', '👟', '빠르기 기어', '풀숲에서 20% 빨라져요'], ['pow', '💪', '힘 기어', '체력이 절반보다 적으면 공격이 15% 세져요'], ['shd', '🛡️', '보호막 기어', '피해 900을 막는 보호막. 10초 동안 안 맞으면 다시 생겨요'], ['heal', '💚', '회복 기어', '저절로 차는 체력이 50% 늘어요'], ['rel', '🔄', '장전 기어', '12% 빨리 다시 쏴요'], ['eye', '👁️', '눈 기어', '맞힌 상대가 2.5초 동안 숨지 못해요']].map(([id, ic, name, t]) => ({ id, ic, name, t }));
@@ -75,7 +77,7 @@
   // 지금 끼고 있는 것. all = 운영자 (레벨과 상관없이 다 써요)
   function kitOf(o, all) { const lv = all ? 9 : o.lv, u = o.use || {}, one = (k) => (lv < PART[k].lv ? -1 : owns(o, k, u[k] || 0, all) ? u[k] || 0 : 0); return { g: one('g'), s: one('s'), r: (u.r || []).filter((i) => owns(o, 'r', i, all)).slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv && owns(o, 'h', 0, all) ? 1 : 0 }; }
   function botKit(lv, rnd) { const c = () => Math.floor(rnd() * 2), a = Math.floor(rnd() * GEAR.length); return { g: lv >= PART.g.lv ? c() : -1, s: lv >= PART.s.lv ? c() : -1, r: [a, (a + 2) % GEAR.length].slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv ? 1 : 0 }; }
-  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'grove') { c.w += 1.4; c.range += 1; } return c; }
+  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } return c; }
 
   // ----- 레벨 -----
   const MAXLV = 9, STARLV = 7; // 7레벨이 되면 스타파워가 열려요

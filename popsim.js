@@ -47,7 +47,7 @@ class Match {
   }
   heal(u, n) { if (u.dead || u.hp >= u.max) return; n = Math.round(Math.min(n, u.max - u.hp)); if (n < 1) return; u.hp += n; this.ev.push(['H', u.id, n]); }
   kill(u, by) {
-    u.dead = true; u.hp = 0; u.deaths++; u.fx = {}; u.burn = u.shock = null; u.combo = 0; u.dash = null; u.spin = null; u.q = null; if (by) { by.kills++; if (by.s.st.kill) this.heal(by, by.s.st.kill); }
+    u.dead = true; u.hp = 0; if (u.berry) { u.berry = 0; this.remax(u); } u.deaths++; u.fx = {}; u.burn = u.shock = null; u.combo = 0; u.dash = null; u.spin = null; u.q = null; if (by) { by.kills++; if (by.s.st.kill) this.heal(by, by.s.st.kill); }
     this.ev.push(['k', u.id, by ? by.id : -1, f2(u.x), f2(u.y)]);
     if (this.ball && this.ball.own === u.id) { this.ball.own = -1; this.ball.vx = this.ball.vy = 0; }
     if (this.mode === 'gem') { for (let k = 0; k < u.gems; k++) this.drop('g', u.x, u.y); u.gems = 0; }
@@ -73,7 +73,7 @@ class Match {
     if (b && b.own === u.id) { b.own = -1; b.by = u.id; b.lock = this.t + 0.35; const p = sup ? 20 : 13; b.vx = vx / len * p; b.vy = vy / len * p; b.x = u.x; b.y = u.y; if (sup) u.sup = 0; else { u.cool = this.t + 0.4; } u.ang = Math.atan2(vy, vx); this.ev.push(['s', u.id, 'kick']); return true; }
     if (sup) u.sup = 0; else { u.ammo -= 1; u.cool = this.t + 0.3; if (a.link) u.combo = u.combo % P.LINK.every + 1; }
     u.ang = Math.atan2(vy, vx); u.seen = u.last = this.t; if (u.fx.hide > this.t && !(sup && a.k === 'hide')) u.fx.hide = 0;
-    this.ev.push(['s', u.id, sup ? 'sup' : mo ? 'mo' : 'atk', f2(u.ang)]); this[a.k](u, a, vx, vy, len, sup || mo); if (sup) { if (u.s.st.supHeal) this.heal(u, u.s.st.supHeal); if (u.s.st.supAmmo) u.ammo = 3; } return true;
+    this.ev.push(['s', u.id, sup ? 'sup' : mo ? 'mo' : 'atk', f2(u.ang)]); const fox = !sup && u.d.hyp && u.fx.hyp > this.t; if (fox) this.later.push({ at: this.t + u.d.hyp.late - 1e-6, f: () => { if (!u.dead) this[a.k](u, a, vx, vy, len, mo); } }); else this[a.k](u, a, vx, vy, len, sup || mo); if (fox) { u.dash = { a: u.d.hyp.step, x: vx / len, y: vy / len, left: u.d.hyp.step.range, hit: new Set() }; this.ev.push(['d', u.id, f2(u.ang), 0]); } if (sup) { if (u.s.st.supHeal) this.heal(u, u.s.st.supHeal); if (u.s.st.supAmmo) u.ammo = 3; } return true;
   }
   aim(u, a, sup) { // 자동 조준: 제일 가까운 상대 (없으면 금고·상자)
     let best = null, bd = 1e9; const rg = (a.range || a.r || 6) * (sup ? 1 : u.s.rng) + 1.5;
@@ -94,35 +94,37 @@ class Match {
     this.ev.push(['E', on.map((o) => o.id)]);
   }
   atkOf(u) { if (u.d.sup.k === 'pond' && this.inPond(u)) return u.d.sup.atk; return u.fx.morph > this.t ? u.d.sup.atk : u.d.atk; }
-  morph(u, a) { this.ev.push(['B', f2(u.x), f2(u.y), a.r]); u.fx.morph = this.t + a.t; u.ammo = 3; this.boom(u, a, u.x, u.y, true); } // 크게 터지고 변신. 변신 중에는 필살기가 안 차요
-  powOf(u) { const t = this.t; return u.s.dmg * (1 + u.cubes * 0.1 + u.berry * (u.s.st.berry || 0)) * (u.fx.hyp > t ? 1.2 : 1) * (u.fx.pow > t ? u.fx.powN : 1) * (u.kit.r.includes('pow') && u.hp < u.max / 2 ? 1.15 : 1); }
-  dmgOf(u, a) { return (a.dmg || 0) * this.powOf(u); }
-  remax(u) { u.max = Math.round(u.s.hp * (1 + u.cubes * 0.1 + u.berry * (u.s.st.berry || 0))); u.hp = Math.min(u.hp, u.max); }
+  morph(u, a) { this.ev.push(['B', f2(u.x), f2(u.y), a.r, u.id]); u.fx.morph = this.t + a.t; u.ammo = 3; this.boom(u, a, u.x, u.y, true); } // 크게 터지고 변신. 변신 중에는 필살기가 안 차요
+  powOf(u) { const t = this.t; return u.s.dmg * (1 + u.cubes * 0.1) * (u.fx.hyp > t ? 1.2 : 1) * (u.fx.pow > t ? u.fx.powN : 1) * (u.kit.r.includes('pow') && u.hp < u.max / 2 ? 1.15 : 1); }
+  dmgOf(u, a) { return ((a.dmg || 0) + (u.berry && a === u.d.atk ? u.berry * u.s.st.berry.dmg : 0)) * this.powOf(u); }
+  remax(u) { u.max = Math.round(u.s.hp * (1 + u.cubes * 0.1)) + (u.berry ? u.berry * u.s.st.berry.hp : 0) + (u.fox ? u.d.hyp.hp : 0); u.hp = Math.min(u.hp, u.max); }
 
   // ----- 가젯 · 하이퍼차지 -----
   gadget(u, vx = 0, vy = 0) {
     const t = this.t; if (u.dead || this.wait > 0 || this.over || u.kit.g < 0 || u.gadT > t || u.fx.stun > t || u.dash || u.spin || u.air) return false;
     const a = u.d.gad[u.kit.g], k = u.s.dmg; let len = Math.hypot(vx, vy); if (len < 0.05) { vx = Math.cos(u.ang); vy = Math.sin(u.ang); len = 1; } vx /= len; vy /= len;
-    if (a.k === 'heal') { if (u.hp >= u.max) return false; this.heal(u, a.n * k); } else if (a.k === 'reload') { if (u.ammo >= 3) return false; u.ammo = 3; } else if (a.k === 'shield') { u.fx.shield = t + a.s; u.fx.shieldN = a.n; } else if (a.k === 'speed') { u.fx.spd = t + a.s; u.fx.spdN = a.spd; } else if (a.k === 'power') { u.fx.pow = t + a.s; u.fx.powN = a.m; } else if (a.k === 'hide') { u.fx.hide = t + a.s; u.seen = -9; } else if (a.k === 'zone') { this.zones.push({ x: u.x, y: u.y, r: a.r, u, sup: true, until: t + a.s, at: t + 0.5, dps: a.dps, slow: a.slow }); this.ev.push(['a', u.id, f2(u.x), f2(u.y), a.r, a.s]); } else if (a.k === 'ghost') u.fx.ghost = t + a.s; else if (a.k === 'ring' && a.ammo) { if (u.ammo < a.ammo) return false; u.ammo -= a.ammo; u.q = null; this.later.push({ at: t + a.wait, f: () => { if (u.dead) return; this.ev.push(['o', u.id, a.r]); this.boom(u, a, u.x, u.y, true); } }); } else if (a.k === 'ring') { this.ev.push(['o', u.id, a.r]); this.boom(u, a, u.x, u.y, true); } else if (a.k === 'pull') this.pull(u, { r: a.r, dmg: 200 });
+    if (a.k === 'heal') { if (u.hp >= u.max || u.ammo < (a.ammo || 0)) return false; u.ammo -= a.ammo || 0; this.heal(u, a.n * k); } else if (a.k === 'reload') { if (u.ammo >= 3) return false; u.ammo = 3; } else if (a.k === 'shield') { u.fx.shield = t + a.s; u.fx.shieldN = a.n; } else if (a.k === 'speed') { u.fx.spd = t + a.s; u.fx.spdN = a.spd; } else if (a.k === 'power') { u.fx.pow = t + a.s; u.fx.powN = a.m; } else if (a.k === 'hide') { u.fx.hide = t + a.s; u.seen = -9; } else if (a.k === 'zone') { this.zones.push({ x: u.x, y: u.y, r: a.r, u, sup: true, until: t + a.s, at: t + 0.5, dps: a.dps, slow: a.slow }); this.ev.push(['a', u.id, f2(u.x), f2(u.y), a.r, a.s]); } else if (a.k === 'ghost') u.fx.ghost = t + a.s; else if (a.k === 'ring' && a.ammo) { if (u.ammo < a.ammo) return false; u.ammo -= a.ammo; u.q = null; this.later.push({ at: t + a.wait, f: () => { if (u.dead) return; this.ev.push(['o', u.id, a.r]); this.boom(u, a, u.x, u.y, true); } }); } else if (a.k === 'ring') { this.ev.push(['o', u.id, a.r]); this.boom(u, a, u.x, u.y, true); } else if (a.k === 'pull') this.pull(u, { r: a.r, dmg: 200 });
     else if (a.k === 'gdash') { let L = a.range; while (L > 0.3 && !P.free(this.g, u.x + vx * L, u.y + vy * L)) L -= 0.1; if (L <= 0.3) return false; u.q = null; u.ang = Math.atan2(vy, vx); u.dash = { a, x: vx, y: vy, left: L, hit: new Set(), ghost: [u.x + vx * L, u.y + vy * L] }; } // 내릴 자리가 있으면 벽도 지나가요
+    else if (a.k === 'bdash') { u.q = null; u.ang = Math.atan2(vy, vx); u.dash = { a, x: vx, y: vy, left: a.range, hit: new Set() }; }
     let w = null; if (a.k === 'gdash') for (let q = 0.2; q < u.dash.left && !w; q += 0.2) if (P.solid((this.g[Math.floor(u.y + vy * q)] || [])[Math.floor(u.x + vx * q)])) w = [f2(u.x + vx * q), f2(u.y + vy * q)]; // 처음 뚫는 벽
     u.gadT = t + P.GADCD; this.ev.push(['D', u.id, ...(w || [])]); return true;
   }
-  hyper(u) { if (u.dead || this.wait > 0 || this.over || !u.kit.h || u.hyp < 1) return false; u.hyp = 0; u.fx.hyp = this.t + P.HYPT; this.ev.push(['Y', u.id]); return true; }
+  hyper(u) { if (u.dead || this.wait > 0 || this.over || !u.kit.h || u.hyp < 1) return false; u.hyp = 0; u.fx.hyp = this.t + P.HYPT; if (u.d.hyp) { u.fox = true; this.remax(u); u.hp += u.d.hyp.hp; } this.ev.push(['Y', u.id]); return true; }
 
   // ----- 죽순: 네모난 자리에서 계속 돋아나요. 돋은 자리는 벽이 돼요 -----
-  grove(u, a, vx, vy) { const an = Math.atan2(vy, vx), q = { u, a, an, x: u.x, y: u.y, n: 0, at: this.t + 0.2, until: this.t + a.t, cells: [] }; this.groves.push(q); this.ev.push(['v', u.id, f2(u.x), f2(u.y), f2(an), a.range, a.w, a.t]); }
+  grove(u, a, vx, vy) { if (u.berry) a = { ...a, t: Math.round((a.t + u.berry * u.s.st.berry.t) * 10) / 10 }; const an = Math.atan2(vy, vx), q = { u, a, an, x: u.x, y: u.y, n: 0, at: this.t + (a.fast ? 0.15 : 0.2), gat: this.t + (a.fast ? 0.05 : 0.2), until: this.t + a.t, cells: [] }; this.groves.push(q); this.ev.push(['v', u.id, f2(u.x), f2(u.y), f2(an), a.range, a.w, a.t, ...(a.fast ? [1] : [])]); }
   inGrove(q, x, y, ex = 0) { const dx = x - q.x, dy = y - q.y, f = dx * Math.cos(q.an) + dy * Math.sin(q.an), s = -dx * Math.sin(q.an) + dy * Math.cos(q.an); return f > 0.3 - ex && f < q.a.range + ex && Math.abs(s) < q.a.w / 2 + ex; }
   stepGroves() {
     for (const q of this.groves) {
       if (this.t >= q.until) { for (const [x, y, c] of q.cells) if (this.g[y][x] === '^') { this.g[y][x] = c; this.ev.push(['W', x, y, c]); } this.fields.clear(); q.end = true; continue; }
-      if (this.t < q.at) continue; q.at += 0.5; const n = this.dmgOf(q.u, q.a);
-      for (const o of this.foes(q.u.team)) if (this.inGrove(q, o.x, o.y, 0.3)) this.strike(o, n, q.u, { gr: 1 }, true, 0, 0);
+      if (this.t >= q.at) { q.at += q.a.fast ? 0.3 : 0.5; const n = this.dmgOf(q.u, q.a);
+      for (const o of this.foes(q.u.team)) if (this.inGrove(q, o.x, o.y, 0.3)) this.strike(o, n, q.u, { gr: 1, slow: q.u.s.st.gslow }, true, 0, 0);
       for (const i of [...this.boxes.keys()]) { const x = i % this.W + 0.5, y = Math.floor(i / this.W) + 0.5; if (this.inGrove(q, x, y, 0.3)) this.hitBox(x, y, n, q.u); }
-      if (this.safes) { const z = this.safes[1 - q.u.team]; if (this.inGrove(q, z.x, z.y, 1)) this.hitSafe(z, n, q.u); }
+      if (this.safes) { const z = this.safes[1 - q.u.team]; if (this.inGrove(q, z.x, z.y, 1)) this.hitSafe(z, n, q.u); } }
+      if (this.t < q.gat) continue; q.gat += q.a.fast ? 0.05 : 0.5;
       const can = [], R2 = Math.ceil(q.a.range + 2), near = (x, y) => this.u.some((o) => !o.dead && Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 1.15) || [...this.items.values(), ...(this.ball ? [this.ball] : [])].some((o) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 0.9); // 사람이 끼지 않게 비켜서 돋아요
       for (let y = Math.max(0, Math.floor(q.y) - R2); y < Math.min(this.H, q.y + R2); y++) for (let x = Math.max(0, Math.floor(q.x) - R2); x < Math.min(this.W, q.x + R2); x++) if (['.', '"'].includes(this.g[y][x]) && this.inGrove(q, x + 0.5, y + 0.5) && !near(x + 0.5, y + 0.5)) can.push([x, y]);
-      for (let k = 0; k < 2 && can.length && q.cells.length < q.a.range * q.a.w * 0.45; k++) { const [x, y] = can.splice(Math.floor(this.rnd() * can.length), 1)[0]; q.cells.push([x, y, this.g[y][x]]); this.g[y][x] = '^'; this.ev.push(['W', x, y, '^']); this.fields.clear(); }
+      for (let k = 0; k < (q.a.fast ? 8 : 2) && can.length && q.cells.length < q.a.range * q.a.w * 0.45; k++) { const [x, y] = can.splice(Math.floor(this.rnd() * can.length), 1)[0]; q.cells.push([x, y, this.g[y][x]]); this.g[y][x] = '^'; this.ev.push(['W', x, y, '^']); this.fields.clear(); }
     }
     this.groves = this.groves.filter((q) => !q.end);
   }
@@ -235,11 +237,11 @@ class Match {
     this.stepMode();
   }
   stepUnit(u) {
-    const t = this.t;
+    const t = this.t; if (u.fox && !(u.fx.hyp > t)) { u.fox = false; this.remax(u); }
     if (u.dead) { if (u.back && t >= u.back) { u.back = 0; u.dead = false; u.hp = u.max; u.ammo = 3; u.kx = u.ky = 0; let sp = this.spawns[u.team]; if (this.M.surv) { const m = this.u.find((v) => v.team === u.team && !v.dead); if (m) sp = [m.x, m.y]; } u.x = sp[0]; u.y = sp[1]; if (!this.M.surv) { const x = u.x + (u.slot - 1) * 1.5; if (P.free(this.g, x, u.y)) u.x = x; } u.fx = { safe: t + 2 }; u.hist = []; this.ev.push(['n', u.id, f2(u.x), f2(u.y)]); } return; }
     if (u.q) this.burst(u);
-    const stun = u.fx.stun > t, ox = u.x, oy = u.y; let v = u.s.spd * (u.fx.slow > t ? 1 - u.fx.slowN : 1) * (u.fx.spd > t ? u.fx.spdN : 1) * (u.fx.hyp > t ? 1.2 : 1) * (u.kit.r.includes('spd') && this.cell(u.x, u.y) === '"' ? 1.2 : 1); if (this.ball && this.ball.own === u.id) v *= 0.88; u.v = v;
-    if (u.dash) { const d = u.dash, s = d.a.sp * DT; const bx = u.x, by = u.y; if (d.ghost) { if (d.left <= s) [u.x, u.y] = d.ghost; else { u.x += d.x * s; u.y += d.y * s; } } else P.move(this.g, u, d.x * s, d.y * s); d.left -= s; for (const o of this.foes(u.team)) if (!d.hit.has(o) && dist(o, u) < d.a.r + 0.3) { d.hit.add(o); this.strike(o, this.dmgOf(u, d.a), u, d.a, true, d.x, d.y); if (d.third) { d.third = false; this.link(u, o, true); } } if (this.safes) { const z = this.safes[1 - u.team]; if (!d.hit.has('z') && dist(z, u) < 2.3) { d.hit.add('z'); this.hitSafe(z, this.dmgOf(u, d.a), u); } } if (d.left <= 0 || (!d.ghost && Math.hypot(u.x - bx, u.y - by) < s * 0.2)) { if (d.ghost && !P.free(this.g, u.x, u.y)) this.unstick(u); u.dash = null; } } else if (!stun) P.move(this.g, u, u.dx * v * DT, u.dy * v * DT);
+    const stun = u.fx.stun > t, ox = u.x, oy = u.y; let v = u.s.spd * (u.fx.slow > t ? 1 - u.fx.slowN : 1) * (u.fx.spd > t ? u.fx.spdN : 1) * (u.fx.hyp > t ? (u.d.hyp ? u.d.hyp.spd : 1.2) : 1) * (u.kit.r.includes('spd') && this.cell(u.x, u.y) === '"' ? 1.2 : 1); if (this.ball && this.ball.own === u.id) v *= 0.88; u.v = v;
+    if (u.dash) { const d = u.dash, s = d.a.free ? Math.min(d.left, d.a.sp * DT) : d.a.sp * DT; const bx = u.x, by = u.y; if (d.ghost) { if (d.left <= s) [u.x, u.y] = d.ghost; else { u.x += d.x * s; u.y += d.y * s; } } else { if (d.a.brk) this.smash(u.x + d.x * 0.9, u.y + d.y * 0.9, 0.6); P.move(this.g, u, d.x * s, d.y * s); } d.left -= s; if (!d.a.free) for (const o of this.foes(u.team)) if (!d.hit.has(o) && dist(o, u) < d.a.r + 0.3) { d.hit.add(o); this.strike(o, this.dmgOf(u, d.a), u, d.a, true, d.x, d.y); if (d.third) { d.third = false; this.link(u, o, true); } } if (this.safes && !d.a.free) { const z = this.safes[1 - u.team]; if (!d.hit.has('z') && dist(z, u) < 2.3) { d.hit.add('z'); this.hitSafe(z, this.dmgOf(u, d.a), u); } } if (d.left <= 1e-6 || (!d.ghost && Math.hypot(u.x - bx, u.y - by) < s * 0.2)) { if (d.ghost && !P.free(this.g, u.x, u.y)) this.unstick(u); u.dash = null; } } else if (!stun) P.move(this.g, u, u.dx * v * DT, u.dy * v * DT);
     if (u.dash && u.dash.ghost) u.kx = u.ky = 0;
     if (u.kx || u.ky) { P.move(this.g, u, u.kx * DT, u.ky * DT); u.kx *= 0.82; u.ky *= 0.82; if (Math.hypot(u.kx, u.ky) < 0.3) u.kx = u.ky = 0; }
     u.mx = (u.x - ox) / DT; u.my = (u.y - oy) / DT; if (!u.q && Math.hypot(u.dx, u.dy) > 0.1 && t - u.seen > 0.35) u.ang = Math.atan2(u.dy, u.dx);
