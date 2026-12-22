@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const M = require('../public/rrmap.js');
 
-const PORT = 4900 + Math.floor(Math.random() * 400);
+const PORT = 5070 + Math.floor(Math.random() * 220); // 5060·5061은 fetch가 막는 번호라 피해요
 const base = `http://127.0.0.1:${PORT}`;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dtalk-rr-'));
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {

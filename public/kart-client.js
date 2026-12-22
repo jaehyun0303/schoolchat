@@ -1270,6 +1270,7 @@ const Kart = (() => {
     V.sparkGeo.attributes.position.needsUpdate = true;
     V.sparkMat.color.set(V.st.mode === 'speed' && me.gauge > 0.7 ? 0x7fe3ff : 0xffd34d);
     camera(dt, t);
+    clearView();
     V.renderer.render(V.scene, V.camera);
     hudTick(t);
     audioTick();
@@ -1299,6 +1300,14 @@ const Kart = (() => {
     const spin = (o.spd || 0) * o.dt * 2.6;
     for (const w of km.wheels) w.children.forEach((c) => { c.rotation.x += spin; });
     if (km.wheels.length) { km.wheels[0].rotation.y = (o.steer || 0) * 0.4; km.wheels[1].rotation.y = (o.steer || 0) * 0.4; }
+  }
+  // 카메라 코앞에 온 것은 화면을 통째로 가려요(아이템 상자의 주황색 면 등). 가까워지면 작아지다가 숨어요
+  function clearView() {
+    const c = V.camera.position, s = (p, up) => clamp((Math.hypot(p.x - c.x, p.y + up - c.y, p.z - c.z) - 2.8) / 1.8, 0, 1);
+    for (const m of V.boxMeshes) { if (!m.visible) continue; const k = s(m.position, 0); m.visible = k > 0; if (k > 0) m.scale.setScalar(k); }
+    for (const [, hz] of V.hz) hz.m.visible = s(hz.m.position, 0.9) > 0;
+    for (const f of V.fx) f.m.visible = s(f.m.position, 0) > 0;
+    for (const [, o] of V.others) if (o.km.g.visible && s(o.km.g.position, 0.9) <= 0) o.km.g.visible = false;
   }
   function camera(dt, t) {
     const me = V.me, cam = V.camera, T = V.T;
