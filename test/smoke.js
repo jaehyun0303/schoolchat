@@ -480,6 +480,10 @@ function connect(cookie) {
   assert.ok(!(await call(b.cookie, '/api/stickers')).json.mine.length, '저장해 둔 남의 스티커도 정리');
   assert.equal((await call('', '/api/login', { username: 'jehyun', password: 'password123' })).status, 401, '탈퇴 후 로그인 불가');
   assert.equal((await (await fetch(base + '/api/config')).json()).operator, '', '설정 API');
+  // 바뀌지 않은 파일은 서버를 새로 올려도 다시 받지 않게: 표식(ETag)은 저장 시각이 아니라 내용으로 만들어요
+  const tag = (await fetch(base + '/style.css')).headers.get('etag');
+  assert.equal(tag, '"' + crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'))).digest('base64url') + '"', '내용으로 만든 파일 표식');
+  assert.equal((await fetch(base + '/style.css', { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })).status, 304, '그대로면 다시 안 받음');
   for (const pg of ['/terms.html', '/privacy.html']) assert.equal((await fetch(base + pg)).status, 200, pg);
 
   wsB2.close();

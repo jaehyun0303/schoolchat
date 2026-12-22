@@ -50,14 +50,14 @@ module.exports = function createGames(d) {
   }
   async function broadcast(g) {
     const v = view(g);
-    for (const id of await d.memberIds(g.convId)) d.sendTo(id, { type: 'game', game: v });
+    d.sendMany(await d.memberIds(g.convId), { type: 'game', game: v });
   }
   async function remove(g) {
     clearTimeout(g.timer);
     if (g.type === 'spy') spy.stop(g);
     if (g.type === 'kart') kart.stop(g);
     games.delete(g.id);
-    for (const id of await d.memberIds(g.convId)) d.sendTo(id, { type: 'game_removed', id: g.id, convId: g.convId });
+    d.sendMany(await d.memberIds(g.convId), { type: 'game_removed', id: g.id, convId: g.convId });
   }
   async function say(g, text) {
     const mem = await d.memberIds(g.convId);
@@ -305,7 +305,7 @@ module.exports = function createGames(d) {
       s.x = num(m.x, -1e5, 1e5); s.y = num(m.y, -1e5, 1e5);
       s.hp = num(m.hp, 0, 1000); s.lvl = num(m.lvl, 1, 999); s.kills = Math.max(s.kills, num(m.kills, 0, 1e5));
       const tick = { type: 'game_tick', id: g.id, uid, x: s.x, y: s.y, hp: s.hp, lvl: s.lvl, kills: s.kills };
-      for (const p of g.players) if (p !== uid) d.sendTo(p, tick);
+      d.sendMany(g.players.filter((p) => p !== uid), tick);
       if (m.dead) {
         s.alive = false; s.hp = 0;
         s.time = Math.min(SURVIVE_MS, now - g.st.startAt);

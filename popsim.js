@@ -282,8 +282,8 @@ class Match {
   // ----- 로봇 -----
   field(gx, gy) { // 목표까지 남은 칸 수
     gx = Math.max(0, Math.min(this.W - 1, Math.floor(gx))); gy = Math.max(0, Math.min(this.H - 1, Math.floor(gy))); const k = gy * this.W + gx; let f = this.fields.get(k); if (f) return f;
-    if (this.fields.size > 300) this.fields.clear(); f = new Int16Array(this.W * this.H).fill(-1); f[k] = 0; const q = [k];
-    for (let i = 0; i < q.length; i++) { const c = q[i], x = c % this.W, y = Math.floor(c / this.W); for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const n = b * this.W + a; if (a >= 0 && b >= 0 && a < this.W && b < this.H && f[n] < 0 && !P.solid(this.g[b][a])) { f[n] = f[c] + 1; q.push(n); } } }
+    if (this.fields.size > 300) this.fields.clear(); const W = this.W, H = this.H, q = new Int32Array(W * H); f = new Int16Array(W * H).fill(-1); f[k] = 0; q[0] = k; let m = 1;
+    for (let i = 0; i < m; i++) { const c = q[i], x = c % W, y = (c - x) / W; for (let s = 0; s < 4; s++) { const a = x + (s === 0 ? 1 : s === 1 ? -1 : 0), b = y + (s === 2 ? 1 : s === 3 ? -1 : 0), n = b * W + a; if (a >= 0 && b >= 0 && a < W && b < H && f[n] < 0 && !P.solid(this.g[b][a])) { f[n] = f[c] + 1; q[m++] = n; } } }
     this.fields.set(k, f); return f;
   }
   walkTo(u, x, y, stop = 0.4) {

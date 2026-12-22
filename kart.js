@@ -23,7 +23,7 @@ const fmt = (ms) => { const s = ms / 1000; return `${Math.floor(s / 60)}:${(s % 
 const num = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null; };
 
 module.exports = function createKart(d, hooks) {
-  const sendP = (g, o) => { for (const p of g.players) d.sendTo(p, o); };
+  const sendP = (g, o) => d.sendMany(g.players, o);
 
   function start(g) {
     const opt = g.opt || {};

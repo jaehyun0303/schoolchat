@@ -126,7 +126,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
 
   // ---------- 주소 ----------
   function routes(app, auth, wrap, bad) {
-    app.get('/api/pop/me', auth, wrap(async (req, res) => { const c = await clan.of(req.user.id); res.json({ ...show(await lock(req.user.id, () => load(req.user.id))), clan: c ? { id: c.id, name: c.name, ic: c.ic } : null }); }));
+    app.get('/api/pop/me', auth, wrap(async (req, res) => { const [c, p] = await Promise.all([clan.of(req.user.id), lock(req.user.id, () => load(req.user.id))]); res.json({ ...show(p), clan: c ? { id: c.id, name: c.name, ic: c.ic } : null }); }));
     clan.routes(app, auth, wrap, bad);
     app.get('/api/pop/rank', auth, wrap(async (req, res) => { const rows = await all('SELECT p.user_id, p.trophies, u.nickname FROM pop_players p JOIN users u ON u.id = p.user_id WHERE p.trophies > 0 ORDER BY p.trophies DESC, p.user_id LIMIT 50'); res.json({ list: rows.map((r) => ({ id: r.user_id, nick: r.nickname, tr: r.trophies })) }); }));
     const act = (path, fn) => app.post('/api/pop/' + path, auth, wrap(async (req, res) => { const r = await lock(req.user.id, async () => { const p = await load(req.user.id), o = await fn(p, req.body || {}); if (typeof o === 'string') return o; await save(req.user.id, p); return { ...o, me: show(p) }; }); return typeof r === 'string' ? bad(res, r) : res.json(r); }));
