@@ -1271,10 +1271,13 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .pop-game,.pop-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .pop-fog{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(circle at var(--x,50%) var(--y,50%),transparent calc(var(--r,120px)*.75),rgba(70,120,112,.8) calc(var(--r,120px)*1.15),rgba(34,66,66,.96) calc(var(--r,120px)*1.9))}
 .pop-fog.on{opacity:1}
+.pop-low,.pop-low i,.pop-ouch{position:absolute;inset:0;pointer-events:none}.pop-low{opacity:0;transition:opacity .3s}
+.pop-low i{background:radial-gradient(ellipse at center,transparent 48%,rgba(226,24,48,.38) 78%,rgba(190,8,34,.85) 112%)}
+.pop-ouch{opacity:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(255,40,64,.7) 115%)}
 .pop-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pop-tag{position:absolute;left:0;top:0;width:74px;display:flex;flex-direction:column;align-items:center;font-size:11px;color:#fff;text-shadow:0 1px 2px #33244f,0 0 3px #33244f;will-change:transform}
 .pop-tag>b{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pop-tag.hid{opacity:.55}
-.pop-tag .hp{position:relative;width:100%;height:13px;border-radius:4px;background:#33244f;overflow:hidden}.pop-tag .hp u{position:absolute;inset:1px auto 1px 0;border-radius:3px;background:#ff4d63}.pop-tag.ally .hp u{background:#4b9bff}.pop-tag.you .hp u{background:#3fcf6b}.pop-tag .hp i{position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;font-weight:700}
+.pop-tag .hp{position:relative;width:100%;height:13px;border-radius:4px;background:#33244f;overflow:hidden}.pop-tag .hp u{position:absolute;inset:1px auto 1px 0;border-radius:3px;background:#ff4d63}.pop-tag.ally .hp u{background:#4b9bff}.pop-tag.you .hp u{background:#3fcf6b}.pop-tag.you .hp.low u{background:#ff3b52}.pop-tag.you .hp.low{box-shadow:0 0 0 2px #fff}.pop-tag .hp i{position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;font-weight:700}
 .pop-tag .am{display:flex;gap:2px;width:100%;margin-top:2px}.pop-tag .am s{flex:1;height:6px;border-radius:2px;background:linear-gradient(90deg,#ff9a3c var(--f,0%),#33244f 0)}.pop-tag .am .ok{background:#ffd23f}
 .pop-tag em{font-weight:800;font-size:13px}.pop-tag .emo{font-size:34px;line-height:1}
 .pop-n{position:absolute;font-weight:900;font-size:17px;color:#fff;text-shadow:0 0 3px #33244f,0 2px 2px #33244f;animation:popn .7s ease-out forwards}.pop-n.me{color:#ff8494}.pop-n.heal{color:#8dffab}
