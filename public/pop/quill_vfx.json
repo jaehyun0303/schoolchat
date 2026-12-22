@@ -1,0 +1,212 @@
+{
+ "_설명": "프레임은 왼쪽 위에서 오른쪽, 다음 줄 순서. anchor는 칸 안의 픽셀 좌표. straight 알파.",
+ "_가정": {
+  "일반공격": "6발 연사, 발사 간격 0.09초",
+  "가젯1": "탄환 3칸 소모",
+  "궁극기": "강한 탄 12발 연사, 발사 간격 0.07초, 벽 파괴"
+ },
+ "quill_bullet": {
+  "file": "quill_bullet.webp",
+  "cell": [
+   256,
+   128
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.25,
+  "loop": true,
+  "anchor": [
+   184,
+   64
+  ],
+  "note": "일반 탄환. 오른쪽 방향, 진행 방향으로 회전"
+ },
+ "quill_muzzle": {
+  "file": "quill_muzzle.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.14,
+  "loop": false,
+  "anchor": [
+   77,
+   128
+  ],
+  "note": "발사 순간. anchor=총구, 탄환마다 재생"
+ },
+ "quill_hit": {
+  "file": "quill_hit.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.22,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": ""
+ },
+ "quill_ult_bullet": {
+  "file": "quill_ult_bullet.webp",
+  "cell": [
+   384,
+   192
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.3,
+  "loop": true,
+  "anchor": [
+   280,
+   96
+  ],
+  "note": "궁극기 탄. 오른쪽 방향. 연발"
+ },
+ "quill_ult_muzzle": {
+  "file": "quill_ult_muzzle.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.16,
+  "loop": false,
+  "anchor": [
+   77,
+   128
+  ],
+  "note": "anchor=총구, 탄환마다 재생"
+ },
+ "quill_ult_hit": {
+  "file": "quill_ult_hit.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.25,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "궁극기 탄 착탄"
+ },
+ "quill_wallbreak": {
+  "file": "quill_wallbreak.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.35,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "궁극기가 벽을 부술 때(부수지 않는 설정이면 빼기)"
+ },
+ "quill_g1_absorb": {
+  "file": "quill_g1_absorb.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.3,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "가젯1: 탄환 3칸이 몸으로 모임. anchor=캐릭터"
+ },
+ "quill_g1_nova": {
+  "file": "quill_g1_nova.webp",
+  "cell": [
+   512,
+   512
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 0.5,
+  "loop": false,
+  "anchor": [
+   256,
+   256
+  ],
+  "note": "가젯1: 주위 폭발. 고리 최대 반지름 약 220px"
+ },
+ "quill_g2_aura": {
+  "file": "quill_g2_aura.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "duration": 1.0,
+  "loop": true,
+  "anchor": [
+   128,
+   140
+  ],
+  "note": "가젯2 켜진 동안 캐릭터에"
+ },
+ "quill_g2_bullet": {
+  "file": "quill_g2_bullet.webp",
+  "cell": [
+   256,
+   128
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.3,
+  "loop": true,
+  "anchor": [
+   179,
+   64
+  ],
+  "note": "벽 통과 탄환"
+ },
+ "quill_g2_pass": {
+  "file": "quill_g2_pass.webp",
+  "cell": [
+   256,
+   256
+  ],
+  "cols": 4,
+  "rows": 2,
+  "frames": 8,
+  "duration": 0.25,
+  "loop": false,
+  "anchor": [
+   128,
+   128
+  ],
+  "note": "벽에 들어갈 때와 나올 때. 진행 방향으로 회전"
+ }
+}
