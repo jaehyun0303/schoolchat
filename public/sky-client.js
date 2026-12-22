@@ -110,12 +110,27 @@ const Sky = (() => {
     tile('pot', (g) => { wash(g, '#5b5fa8'); pillow(g, 0, 4, TS, 12, 5, '#8186d6', '#c9ccff'); star(g, 32, 38, 13, '#ffd1ec'); });
     tile('potT', (g, r) => { wash(g, '#5b5fa8'); blob(g, 32, 32, 25, 25, '#ff9fd0'); spots(g, r, 1, '#ffd1ec', 0.9, 6, 8); blob(g, 24, 26, 6, 5, '#ffe3f3'); blob(g, 41, 38, 4, 4, '#ffe3f3'); });
     tile('rune', (g) => { wash(g, '#3f3a86', '#5a4fb8'); star(g, 32, 34, 15, '#ffe59a'); }); tile('runeT', (g) => { wash(g, '#4a43a0'); g.strokeStyle = '#ffe59a'; g.lineWidth = 3; for (const r of [27, 17]) { g.beginPath(); g.arc(32, 32, r, 0, 7); g.stroke(); } for (let i = 0; i < 6; i++) blob(g, 32 + Math.cos(i * 1.047) * 22, 32 + Math.sin(i * 1.047) * 22, 4, 4, '#fff'); star(g, 32, 32, 8, '#fff'); });
+    const wireT = (a, b, on) => (g) => { wash(g, '#3b3566'); g.strokeStyle = a; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 32); g.lineTo(64, 32); g.moveTo(32, 0); g.lineTo(32, 64); g.stroke(); blob(g, 32, 32, 13, 13, b); if (on) for (const [x, y] of [[10, 32], [54, 32], [32, 10], [32, 54]]) blob(g, x, y, 4, 4, '#fff'); };
+    tile('wire', wireT('#6b8f7a', '#87ab93')); tile('wireOn', wireT('#c6ff5e', '#f4ffc9', 1));
+    const knob = (a, b, x) => (g) => { wash(g, a); pillow(g, 6, 6, 52, 52, 14, '#fff6e4'); blob(g, x, 32, 15, 15, b); };
+    tile('swOff', knob('#7a6fb0', '#87ab93', 22)); tile('swOn', knob('#7a6fb0', '#a8ec3f', 42)); tile('btOff', knob('#c9677a', '#ff9fb0', 32)); tile('btOn', knob('#8f3f55', '#ffe59a', 32));
+    tile('plOff', (g) => { wash(g, '#d8a48a'); pillow(g, 5, 5, 54, 54, 14, '#f0c3ab'); star(g, 32, 32, 13, '#c98f74'); }); tile('plOn', (g) => { wash(g, '#b98468'); pillow(g, 9, 9, 46, 46, 12, '#dcae95'); star(g, 32, 32, 13, '#c6ff5e'); });
+    tile('blOff', (g) => { wash(g, '#5d6f66'); pillow(g, 6, 6, 52, 52, 18, '#7f9488'); blob(g, 32, 34, 11, 11, '#9db3a6'); }); tile('blOn', (g) => { wash(g, '#c6e95c'); pillow(g, 6, 6, 52, 52, 18, '#eaffa8'); blob(g, 32, 34, 14, 14, '#ffffff'); });
+    const torch = (a, m) => (g) => { wash(g, a); blob(g, 32, 28, 17, 17, '#ffffff', 0.7); g.fillStyle = '#4a4470'; g.font = '900 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m, 32, 30); };
+    tile('invOff', torch('#8a8399', '!')); tile('invOn', torch('#ff9f5e', '!')); tile('dlOff', torch('#8397a8', '…')); tile('dlOn', torch('#5ec8ff', '…'));
+    tile('ghost', (g) => { wash(g, '#b9a9f0'); for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) pillow(g, x * 32 + 3, y * 32 + 3, 26, 26, 9, (x + y) % 2 ? '#d5caff' : '#c7b9fa'); });
+    tile('ghostO', (g) => { g.strokeStyle = '#d5caff'; g.lineWidth = 5; for (const [x, y] of [[6, 6], [46, 6], [6, 46], [46, 46]]) { g.beginPath(); g.roundRect(x, y, 12, 12, 4); g.stroke(); } });
+    tile('note', (g, r) => { plank(g, r); blob(g, 32, 32, 20, 20, '#fff4e2'); g.fillStyle = '#7b5bd6'; g.font = '900 32px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('♪', 32, 34); });
+    tile('cmd', (g) => { wash(g, '#ff8f5e', '#ff6f91'); pillow(g, 7, 11, 50, 42, 10, '#3a2a5e', '#6d559e'); g.strokeStyle = '#ffe59a'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(17, 24); g.lineTo(26, 32); g.lineTo(17, 40); g.moveTo(32, 42); g.lineTo(46, 42); g.stroke(); });
+    tile('pushF', (g) => { wash(g, '#6fc3ff'); pillow(g, 5, 5, 54, 54, 14, '#a6dcff'); g.fillStyle = '#3b7fc4'; g.beginPath(); g.moveTo(32, 15); g.lineTo(49, 36); g.lineTo(38, 36); g.lineTo(38, 49); g.lineTo(26, 49); g.lineTo(26, 36); g.lineTo(15, 36); g.fill(); }); tile('pushS', (g) => { wash(g, '#8f88bd'); pillow(g, 4, 4, 56, 24, 8, '#b3add9'); pillow(g, 4, 34, 56, 26, 8, '#a59ecf'); });
     const same = (id, t) => { FACE[id] = [t, t, t].map((k) => TILE[k]); };
     const three = (id, a, b, c) => { FACE[id] = [a, b, c].map((k) => TILE[k]); };
     three(1, 'grass', 'grassS', 'soil'); same(2, 'soil'); same(3, 'moon'); same(4, 'water'); three(5, 'trunkT', 'trunk', 'trunkT'); same(6, 'leaf'); same(7, 'plank'); same(8, 'sand'); same(9, 'glass'); same(10, 'ember'); same(11, 'green'); same(12, 'starO');
     three(13, 'benchT', 'benchS', 'plank'); three(14, 'kilnT', 'kiln', 'kilnT'); same(15, 'box'); same(16, 'lamp'); same(17, 'bed'); same(18, 'beacon'); three(19, 'wind', 'ruin', 'ruin'); same(20, 'cloud'); same(21, 'mbrick'); for (let i = 0; i < 6; i++) same(22 + i, 'wall' + i);
     same(28, 'crop0'); same(29, 'crop1'); same(30, 'crop2'); same(31, 'flower'); same(32, 'shroom'); three(33, 'frost', 'frostS', 'soil'); same(34, 'leafF'); same(35, 'ruin'); same(36, 'door'); same(37, 'door'); same(38, 'sapling');
     same(39, 'echo'); same(40, 'song'); same(41, 'echoO'); three(42, 'moss', 'mossS', 'echo'); same(43, 'night'); same(44, 'lampOff'); same(45, 'lampOn'); same(46, 'bell'); same(47, 'sbell'); three(48, 'potT', 'pot', 'pot'); three(49, 'runeT', 'rune', 'rune');
+    ['wire', 'wireOn', 'swOff', 'swOn', 'btOff', 'btOn', 'plOff', 'plOn', 'blOff', 'blOn', 'invOff', 'invOn', 'dlOff', 'dlOn', 'ghost', 'ghostO', 'note', 'cmd'].forEach((t, i) => same(50 + i, t)); same(78, 'pushF');
+    for (let d = 0; d < 10; d++) { three(68 + d, 'pushS', 'pushF', 'pushS'); const f = [0, 1, 4, 5, 2][d % 5]; FACE[68 + d].six = [0, 1, 2, 3, 4, 5].map((k) => TILE[k === f ? 'pushF' : 'pushS']); }
   }
   function star(g, x, y, r, c) { g.fillStyle = c; g.strokeStyle = c; g.lineJoin = 'round'; g.lineWidth = r * 0.35; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.5708, q = i % 2 ? r * 0.45 : r * 0.85; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.stroke(); }
   // 물건 그림 (가방·손)
@@ -124,7 +139,7 @@ const Sky = (() => {
     if (ICON.has(id)) return ICON.get(id);
     paint();
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), it = I[id];
-    if (it.block && !['cross', 'open'].includes(B[id].shape) && id !== 46 && id !== 47) {
+    if (it.block && !['cross', 'open', 'flat', 'stub'].includes(B[id].shape) && id !== 46 && id !== 47) {
       const [t, s] = FACE[id], low = B[id].shape === 'low' ? 0.5 : 1;
       const face = (k, m, dark) => { g.save(); g.setTransform(...m); g.drawImage(tiles[k], 0, 0, 64, 64); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(35,20,70,${dark})`; g.fillRect(0, 0, 64, 64); } g.restore(); };
       const k = 26 / 64, y0 = 5 + (1 - low) * 26;
@@ -151,6 +166,7 @@ const Sky = (() => {
       outC=vec4(mix(min(c.rgb,1.0)*l,fogC,smoothstep(fog.x,fog.y,vF)),alpha); }`;
   const DIRS = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
   const SHADE = [0.86, 0.86, 1, 0.62, 0.78, 0.78], CORNER = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const BOX = { lamp: [0.32, 0, 0.32, 0.68, 0.55, 0.68], low: [0, 0, 0, 1, 0.45, 1], flat: [0, 0, 0, 1, 0.07, 1], stub: [0.25, 0, 0.25, 0.75, 0.3, 0.75], arm: [0.2, 0.2, 0.2, 0.8, 0.8, 0.8] };
   const OPQ = new Uint8Array(256), SOL = new Uint8Array(256), EMI = new Uint8Array(256);
   for (const k in B) { OPQ[k] = B[k].opaque ? 1 : 0; SOL[k] = B[k].solid ? 1 : 0; EMI[k] = B[k].light; }
   const at = (x, y, z) => (inside(x, y, z) ? G.D[idx(x, y, z)] : 0);
@@ -187,7 +203,7 @@ const Sky = (() => {
         for (const [ax, az, bx, bz] of q) for (const f of [0, 1]) o.quad([[ax, 0, az], [bx, 0, bz], [bx, 1, bz], [ax, 1, az]].map((p) => [x + p[0], y + p[1], z + p[2]]), F[1], [s, s, s, s], [e, e, e, e], [1, 1, 1, 1], f);
         continue;
       }
-      const box = d.shape === 'lamp' ? [0.32, 0, 0.32, 0.68, 0.55, 0.68] : d.shape === 'low' ? [0, 0, 0, 1, 0.45, 1] : b === 4 && at(x, y + 1, z) !== 4 ? [0, 0, 0, 1, 0.86, 1] : null;
+      const box = BOX[d.shape] || (b === 4 && at(x, y + 1, z) !== 4 ? [0, 0, 0, 1, 0.86, 1] : null);
       for (let f = 0; f < 6; f++) {
         const [n, u, v] = DIRS[f], nx = x + n[0], ny = y + n[1], nz = z + n[2], nb = at(nx, ny, nz);
         if (!(box && b !== 4) && (OPQ[nb] || nb === b)) continue;
@@ -203,7 +219,7 @@ const Sky = (() => {
           inc(lAt(nx, ny, nz)); if (!s1) inc(lAt(nx + ux, ny + uy, nz + uz)); if (!s2) inc(lAt(nx + vx, ny + vy, nz + vz)); if (!s3 && !(s1 && s2)) inc(lAt(nx + ux + vx, ny + uy + vy, nz + uz + vz));
           sl.push(S1 / c1 / 15); bl.push(Math.max(B1 / c1, EMI[b] * 0.8) / 15); ao.push(SHADE[f] * (1 - (s1 && s2 ? 3 : s1 + s2 + s3) * 0.13));
         }
-        o.quad(P, F[f === 2 ? 0 : f === 3 ? 2 : 1], sl, bl, ao, 0);
+        o.quad(P, F.six ? F.six[f] : F[f === 2 ? 0 : f === 3 ? 2 : 1], sl, bl, ao, 0);
       }
     }
     const ch = G.chunks[cx + cz * CN];
@@ -224,12 +240,12 @@ const Sky = (() => {
       if (flip) t2.reverse(); for (const q of t2) this.i.push(n + q);
     }
   }
-  function setAt(i, b) {
+  function setAt(i, b, quiet) {
     if (G.D[i] === b) return;
     const old = G.D[i]; G.D[i] = b;
     const x = i % W, z = Math.floor(i / W) % W, y = Math.floor(i / WW);
     if (OPQ[old] !== OPQ[b] || EMI[old] !== EMI[b]) G.relit.push([x, z]); else touch(x, z, 1);
-    if (!b && old !== 4) puff(x + 0.5, y + 0.5, z + 0.5, old);
+    if (!b && old !== 4 && !quiet) puff(x + 0.5, y + 0.5, z + 0.5, old);
   }
   function touch(x, z, r) { for (let cz = Math.max(0, (z - r) >> 4); cz <= Math.min(CN - 1, (z + r) >> 4); cz++) for (let cx = Math.max(0, (x - r) >> 4); cx <= Math.min(CN - 1, (x + r) >> 4); cx++) G.dirty.add(cx + cz * CN); }
 
@@ -351,7 +367,7 @@ const Sky = (() => {
   // 서버에서 온 소식
   function on(d) {
     if (!G) return;
-    const f = { init, tick, set: () => setAt(d.i, d.b), give: () => { d.items.forEach(gain); }, join: () => { addP(d.p); say(`👋 ${d.p.nick} 등장!`); }, left: () => { const o = G.ps.get(d.id); if (o) { drop(o); G.ps.delete(d.id); } },
+    const f = { init, tick, set: () => setAt(d.i, d.b), sets: () => { for (let k = 0; k < d.l.length; k += 2) setAt(d.l[k], d.l[k + 1], 1); }, note: () => tone(d), tp: () => { const m = G.me; [m.x, m.y, m.z] = d.p; m.vx = m.vy = m.vz = 0; m.peak = m.y; }, heal: () => { G.hp = G.en = 20; }, fx: () => { G.fx = G.fx || {}; G.fx[d.k] = performance.now() + d.s * 1000; }, cmd: () => { G.cmd = d; openUi('cmd'); }, cmdr: () => { G.cmdOut = d.t; if (G.ui === 'con') drawUi(); else say(d.t); }, give: () => { d.items.forEach(gain); }, join: () => { addP(d.p); say(`👋 ${d.p.nick} 등장!`); }, left: () => { const o = G.ps.get(d.id); if (o) { drop(o); G.ps.delete(d.id); } },
       hurt: () => hurt(d.n, d.from), mhit: () => { const o = G.mobs.get(d.id); if (o) o.hurt = 1; sfx('hit'); }, say: () => say(d.t), chest: () => { G.chest = d; if (G.ui !== 'chest') openUi('chest'); else drawUi(); },
       flags: () => { G.flags = d.f; if (d.party) say(`🌟 ${d.party}이(가) 별등대를 켰어요! 밤하늘에 빛이 흘러요`, 6000); if (d.won) say('🎼 밤고래가 별이 되었어요! 하늘섬의 전설 완성!', 9000); },
       ride: () => { G.ride = d.id; G.H.off.hidden = false; say('🦌 바람사슴을 탔어요! C 키나 내리기 버튼으로 내려요'); }, tamed: () => { const o = G.mobs.get(d.id); if (o) for (let q = 0; q < 10; q++) spark(o.x + Math.random() - 0.5, o.y + 0.6 + Math.random() * 0.6, o.z + Math.random() - 0.5); sfx('good'); },
@@ -362,7 +378,7 @@ const Sky = (() => {
   function init(d) {
     const first = !G.me; clearTimeout(G.wait);
     G.mobs.forEach(drop); G.mobs.clear(); G.ps.forEach(drop); G.ps.clear(); G.chest = null;
-    G.dim = d.dim; G.mode = d.mode; G.flags = d.f; G.time = d.t; G.day = d.day; G.name = d.name; G.code = d.code; G.wspawn = d.spawn;
+    G.dim = d.dim; G.mode = d.mode; G.own = d.own; G.flags = d.f; G.time = d.t; G.day = d.day; G.name = d.name; G.code = d.code; G.wspawn = d.spawn;
     G.D = M.generate(d.seed, d.dim).data; for (let i = 0; i < d.e.length; i += 2) G.D[d.e[i]] = d.e[i + 1];
     G.L = new Uint8Array(G.D.length); light(0, 0, W - 1, W - 1); G.relit = [];
     for (let k = 0; k < CN * CN; k++) G.dirty.add(k);
@@ -446,11 +462,19 @@ const Sky = (() => {
     const win = (title, ...k) => fill(box, h('div', { class: 'sky-win', role: 'dialog', 'aria-label': title }, h('div', { class: 'sky-wh' }, h('b', null, title), h('button', { type: 'button', class: 'sky-x', 'aria-label': '닫기', onclick: closeUi }, '✕')), ...k));
     if (G.ui === 'menu') {
       win(G.name, h('p', { class: 'sky-dim' }, `초대 코드 `, h('b', null, G.code), ' — 친구가 이 코드로 들어와요. 자동으로 저장돼요.'),
-        h('div', { class: 'sky-mbtn' }, h('button', { type: 'button', class: 'sky-go', onclick: closeUi }, '계속하기'), h('button', { type: 'button', onclick: () => { navigator.clipboard?.writeText(G.code).catch(() => {}); toast('초대 코드: ' + G.code); } }, '초대 코드 복사'), h('button', { type: 'button', onclick: () => menu() }, '저장하고 나가기')),
+        h('div', { class: 'sky-mbtn' }, h('button', { type: 'button', class: 'sky-go', onclick: closeUi }, '계속하기'), h('button', { type: 'button', onclick: () => { navigator.clipboard?.writeText(G.code).catch(() => {}); toast('초대 코드: ' + G.code); } }, '초대 코드 복사'), G.own ? h('button', { type: 'button', onclick: () => openUi('con') }, '⌨️ 명령 쓰기') : null, h('button', { type: 'button', onclick: () => menu() }, '저장하고 나가기')),
         h('label', { class: 'sky-opt' }, '둘러보기 속도', h('input', { type: 'range', min: 0.4, max: 2, step: 0.1, value: CFG.sens, oninput: (e) => { CFG.sens = +e.target.value; saveCfg(); } })));
     } else if (G.ui === 'chest' && G.chest) {
       const i = G.chest.i, pos = { x: i % W, y: Math.floor(i / WW), z: Math.floor(i / W) % W };
       win('보관함', h('div', { class: 'sky-grid' }, G.chest.c.map((s, k) => cell(s, false, () => { if (s) tx({ a: 'ctake', ...pos, k }); }))), h('h4', null, '내 가방 (누르면 넣어요)'), bag((k) => { const s = G.inv[k]; if (!s) return; G.inv[k] = null; tx({ a: 'cput', ...pos, s }); bar(); drawUi(); }));
+    } else if (G.ui === 'cmd' || G.ui === 'con') {
+      const con = G.ui === 'con', inp = h('input', { type: 'text', maxlength: 200, value: con ? '' : G.cmd.t, placeholder: '예: 시간 밤', 'aria-label': '명령' });
+      const go = () => { if (con) { if (inp.value.trim()) tx({ a: 'say!', t: inp.value }); } else { tx({ a: 'cmd', i: G.cmd.i, t: inp.value }); closeUi(); } };
+      inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) go(); if (e.key === 'Escape') closeUi(); });
+      const out = con ? G.cmdOut : G.cmd.last, m = G.me;
+      win(con ? '명령 쓰기' : '명령 블록', h('p', { class: 'sky-dim' }, con ? `지금 자리: ${Math.floor(m.x)} ${Math.floor(m.y)} ${Math.floor(m.z)}` : '반디 신호가 들어올 때마다 이 명령을 한 번 실행해요.'), h('div', { class: 'sky-join' }, inp, h('button', { type: 'button', class: 'sky-go', onclick: go }, con ? '실행' : '저장')), out && h('p', { class: 'sky-note' }, (con ? '' : '지난 결과: ') + out),
+        h('h4', null, '쓸 수 있는 명령'), h('ul', { class: 'sky-cmds sky-scroll' }, [['시간 밤', '아침·낮·저녁·밤'], ['말 문이 열렸어요!', '모두에게 보여요'], ['이동 @가까이 ~ ~5 ~', '~는 이 자리에서 몇 칸'], ['주기 @모두 별조각 5', '아이템 주기'], ['회복 @모두', '체력과 기운 채우기'], ['효과 @가까이 점프 30', '빠르게·회복·깃털·밤눈·단단·점프'], ['소환 바람사슴 ~ ~1 ~', '생물 부르기'], ['몹지우기', '길들이지 않은 생물 보내기'], ['블록 ~ ~2 ~ 등불', '블록 하나 놓기 (빈칸이면 지워요)'], ['채우기 80 32 80 84 35 84 맑은유리', '한 번에 2000칸까지'], ['만약 80 32 80 등불 이면 말 켜졌다!', '조건이 맞을 때만']].map(([c, d]) => h('li', null, h('button', { type: 'button', onclick: () => { inp.value = c; inp.focus(); } }, c), h('span', null, d))), h('li', null, h('span', null, '대상: @모두 · @가까이 · @나 · 친구 이름'))));
+      if (!isTouch()) inp.focus();
     } else if (G.ui === 'rune') {
       const L = G.inv.map((s, i) => [s, i]).filter(([s]) => s && M.runesFor(s[0]).length), cur = L.find(([, i]) => i === G.cur) || L[0];
       win('별무늬 새기기', h('p', { class: 'sky-dim' }, '도구나 갑옷에 무늬를 하나 새겨요. 같은 무늬는 3단계까지 올리고, 다른 무늬를 고르면 바뀌어요.'),
@@ -476,6 +500,7 @@ const Sky = (() => {
     const cv = G.gl.domElement, K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'up', ShiftLeft: 'run', KeyC: 'down' };
     listen(window, 'keydown', (e) => {
       if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
+      if (e.key === '/' && !G.ui && G.own) { e.preventDefault(); return openUi('con'); }
       if (e.code === 'Escape') { if (G.ui) closeUi(); else openUi('menu'); return e.preventDefault(); }
       if (e.code === 'KeyE' && !e.repeat) { if (G.ui) closeUi(); else openUi('bag'); return; }
       if (G.ui) return; wake();
@@ -521,6 +546,8 @@ const Sky = (() => {
     let t = a.currentTime; for (const [f, d] of N) { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f * (0.94 + Math.random() * 0.12), t); g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.06); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.08); t += d; }
   }
 
+  function tone(d) { const a = G.au, x = d.i % W + 0.5, y = Math.floor(d.i / WW) + 0.5, z = Math.floor(d.i / W) % W + 0.5, dist = Math.hypot(x - G.me.x, y - G.me.y, z - G.me.z); spark(x, y + 0.8, z); if (!a || a.state !== 'running' || dist > 32) return; const f = 261.63 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24][d.n] / 12), o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.22 * (1 - dist / 34), a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.8); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.85); }
+
   // =========================================================  움직임
   const HW = 0.3, TALL = 1.7, EYE = 1.5;
   const topOf = (b) => (b === 17 ? 0.45 : 1);
@@ -530,6 +557,7 @@ const Sky = (() => {
   }
   function walk(dt) {
     const m = G.me, k = G.keys, low = G.dim === 1;
+    if (blocked(m.x, m.y, m.z)) for (const [a, b, c] of [[0, 0.55, 0], [0, 1.01, 0], [0.7, 0, 0], [-0.7, 0, 0], [0, 0, 0.7], [0, 0, -0.7], [1.01, 0, 0], [-1.01, 0, 0], [0, 0, 1.01], [0, 0, -1.01], [0, 2.01, 0]]) if (!blocked(m.x + a, m.y + b, m.z + c)) { m.x += a; m.y += b; m.z += c; m.peak = m.y; break; } // 밀대가 밀면 옆으로 비켜요
     let fx = (k.r ? 1 : 0) - (k.l ? 1 : 0) + G.pad[0], fz = (k.b ? 1 : 0) - (k.f ? 1 : 0) + G.pad[1]; const d = Math.hypot(fx, fz); if (d > 1) { fx /= d; fz /= d; }
     const wet = at(Math.floor(m.x), Math.floor(m.y + 0.5), Math.floor(m.z)) === 4, run = (k.run || Math.hypot(...G.pad) > 0.95) && G.en > 3;
     const glide = !m.ground && !m.fly && !wet && k.up && m.vy < 0 && count(140) > 0;

@@ -56,6 +56,19 @@
   def(47, '별종', { opaque: false, hard: 2, tool: 0, light: 13, use: 'bell' });
   def(48, '향기솥', { opaque: false, hard: 2.4, tool: 0, light: 6, use: 'craft' });
   def(49, '별무늬 탁자', { hard: 2.4, tool: 0, light: 9, use: 'rune' });
+  // 반디 회로 (skycircuit.js)
+  const wire = { solid: false, opaque: false, hard: 0.15 };
+  def(50, '반디줄', { ...wire, shape: 'flat' }); def(51, '켜진 반디줄', { ...wire, shape: 'flat', drop: 50, place: false });
+  def(52, '반디 스위치', { ...wire, shape: 'stub', use: 'flip' }); def(53, '켜진 반디 스위치', { ...wire, shape: 'stub', drop: 52, place: false, use: 'flip' });
+  def(54, '반디 단추', { ...wire, shape: 'stub', use: 'flip' }); def(55, '눌린 반디 단추', { ...wire, shape: 'stub', drop: 54, place: false });
+  def(56, '반디 발판', { ...wire, shape: 'flat' }); def(57, '눌린 반디 발판', { ...wire, shape: 'flat', drop: 56, place: false });
+  def(58, '반디등', { hard: 0.6 }); def(59, '켜진 반디등', { hard: 0.6, light: 15, drop: 58, place: false });
+  def(60, '꺼진 거꾸로 등불', { ...wire, shape: 'lamp', drop: 61, place: false }); def(61, '거꾸로 등불', { ...wire, shape: 'lamp' });
+  def(62, '느림 등불', { ...wire, shape: 'lamp' }); def(63, '켜진 느림 등불', { ...wire, shape: 'lamp', drop: 62, place: false });
+  def(64, '사라짐 블록', { hard: 1 }); def(65, '사라진 사라짐 블록', { solid: false, opaque: false, hard: 1, drop: 64, place: false });
+  def(66, '소리 블록', { hard: 1, tool: 1, use: 'tone' }); def(67, '명령 블록', { hard: 3, use: 'cmd' });
+  for (let d = 0; d < 5; d++) { def(68 + d, '밀대', { hard: 1.5, tool: 0, drop: 68, place: !d }); def(73 + d, '뻗은 밀대', { hard: 1.5, tool: 0, drop: 68, place: false }); }
+  def(78, '밀대 팔', { opaque: false, hard: Infinity, place: false, shape: 'arm' });
 
   // ----- 아이템 (100번부터) -----
   const I = {};
@@ -115,6 +128,10 @@
   rec(48, 1, [[103, 4], [3, 4]], 13); rec(49, 1, [[104, 3], [21, 4], [7, 4]], 13);
   rec(143, 1, [[100, 3], [109, 2], [103, 1]], 13); rec(144, 1, [[100, 3], [109, 2]], 13); rec(115, 1, [[114, 1]], 14);
   [[[108, 2], [31, 1]], [[108, 3], [104, 1]], [[109, 2]], [[32, 2]], [[103, 1], [110, 1]], [[106, 2], [110, 1]]].forEach((n, i) => rec(150 + i, 2, [[9, 1], ...n], 48));
+
+  rec(50, 8, [[101, 1], [102, 1]], 13); rec(52, 1, [[50, 1], [100, 1]], 13); rec(54, 1, [[50, 1], [3, 1]], 13); rec(56, 1, [[50, 1], [7, 2]], 13);
+  rec(58, 1, [[50, 2], [16, 1]], 13); rec(61, 1, [[50, 1], [101, 1]], 13); rec(62, 1, [[50, 2], [8, 1]], 13); rec(64, 2, [[50, 1], [9, 2]], 13);
+  rec(66, 1, [[50, 1], [7, 4]], 13); rec(68, 1, [[50, 2], [103, 1], [3, 4]], 13);
 
   const canGet = (b, held) => { const d = B[b], t = I[held]; return d.tier < 0 || !!(t && t.kind === 0 && t.tier >= d.tier); };
   function digTime(b, held, u) {

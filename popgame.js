@@ -1,0 +1,129 @@
+'use strict';
+// 💥 디톡 팡팡 — 저장(팡이·상자·트로피), 짝 찾기, 방, 경기 진행
+const crypto = require('node:crypto');
+const P = require('./public/popmap.js');
+const { Match, DT } = require('./popsim');
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS pop_players (
+  user_id INTEGER PRIMARY KEY,
+  data TEXT NOT NULL,
+  trophies INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS pop_players_tr ON pop_players(trophies DESC);`;
+const rnd = () => crypto.randomInt(0, 2 ** 40) / 2 ** 40;
+const BOTS = ['몽당연필', '젤리곰', '초코우유', '달고나', '새콤이', '콩떡', '바나나킥', '말랑이', '쫀드기', '호두과자', '알사탕', '메추리알', '깍두기', '뽀송이', '왕눈이', '꿀호떡', '소다팝', '감자칩', '망고', '찰떡이'];
+const MAXM = 14, WAIT = 7000, day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const mkCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...crypto.randomBytes(5)].map((x) => A[x % A.length]).join(''); };
+
+module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isAdmin = async () => false, speed = 1 }) {
+  async function init() { await client.executeMultiple(SCHEMA); }
+  const S = (uid, o) => sendTo(uid, { type: 'pop', ...o });
+
+  // ---------- 저장 (한 사람의 저장은 차례대로) ----------
+  const jobs = new Map();
+  function lock(uid, fn) { const j = (jobs.get(uid) || Promise.resolve()).catch(() => {}).then(fn); jobs.set(uid, j); j.catch(() => {}).finally(() => { if (jobs.get(uid) === j) jobs.delete(uid); }); return j; }
+  const fresh = () => ({ coins: 50, tok: 0, stars: 0, f: { pencil: { lv: 1, pp: 0, tr: 0 } }, box: { s: 1, b: 0, m: 0 }, road: [], best: 0, dry: 0, day: '', dayTok: 0, starDay: {}, plays: 0, wins: 0, sel: 'pencil' });
+  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; if (await isAdmin(uid)) for (const f of P.F) if (!p.f[f.id]) p.f[f.id] = { lv: 1, pp: 0, tr: 0 }; return p; }
+  const total = (p) => Object.values(p.f).reduce((a, x) => a + x.tr, 0);
+  const save = (uid, p) => { p.best = Math.max(p.best, total(p)); return run('INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, trophies = excluded.trophies', [uid, JSON.stringify(p), total(p)]); };
+  const show = (p) => ({ ...p, tr: total(p), today: p.day === day() ? p.dayTok : 0, stars1: Object.keys(P.MODES).filter((m) => p.starDay[m] !== day()) });
+
+  // ---------- 방과 짝 찾기 ----------
+  const live = new Map(); // uid → 경기
+  const matches = new Set(), queues = new Map(), rooms = new Map(), inRoom = new Map();
+  const mineF = (p, f) => (Object.hasOwn(p.f, f) ? f : Object.hasOwn(p.f, p.sel) ? p.sel : 'pencil');
+  async function person(uid, f) { const p = await lock(uid, () => load(uid)); f = mineF(p, String(f)); return { uid, nick: await nickOf(uid), f, lv: p.f[f].lv, tr: p.f[f].tr }; }
+  function unqueue(uid) { for (const [m, q] of queues) { const k = q.ps.findIndex((x) => x.uid === uid); if (k >= 0) { q.ps.splice(k, 1); if (!q.ps.length) queues.delete(m); else tell(m, q); } } }
+  const tell = (m, q) => { for (const x of q.ps) S(x.uid, { a: 'q', mode: m, n: q.ps.length, max: P.MODES[m].n, left: Math.max(0, Math.ceil((q.at - Date.now()) / 1000)) }); };
+  function outRoom(uid) {
+    const r = rooms.get(inRoom.get(uid)); inRoom.delete(uid); if (!r) return; r.ps = r.ps.filter((x) => x.uid !== uid);
+    if (!r.ps.length) rooms.delete(r.code); else { if (r.host === uid) r.host = r.ps[0].uid; showRoom(r); }
+  }
+  const showRoom = (r) => { for (const x of r.ps) S(x.uid, { a: 'room', code: r.code, mode: r.mode, vs: r.vs, host: r.host, ps: r.ps.map(({ uid, nick, f, lv }) => ({ uid, nick, f, lv })) }); };
+  const cap = (r) => (r.vs ? P.MODES[r.mode].n : P.MODES[r.mode].team === 1 ? 10 : P.MODES[r.mode].team);
+
+  function begin(mode, humans, o = {}) {
+    const Md = P.MODES[mode], n = Md.n, slots = Array.from({ length: n }, (_, k) => ({ team: Math.floor(k / Md.team), p: null })), hs = [...humans];
+    if (o.vs || o.mix) { const order = [...slots].sort((a, b) => slots.indexOf(a) % Md.team - slots.indexOf(b) % Md.team || a.team - b.team); hs.forEach((h, k) => { order[k].p = h; }); } else hs.forEach((h, k) => { slots[k].p = h; });
+    const avg = Math.round(hs.reduce((a, h) => a + h.lv, 0) / hs.length), tr = hs.reduce((a, h) => a + h.tr, 0) / hs.length, names = [...BOTS].sort(() => Math.random() - 0.5);
+    const people = slots.map(({ team, p }) => (p ? { ...p, team } : { uid: 0, nick: names.pop() || '로봇', f: P.F[Math.floor(Math.random() * P.F.length)].id, lv: Math.max(1, Math.min(9, avg + Math.floor(Math.random() * 3) - 1)), team }));
+    const m = new Match(mode, 1 + Math.floor(Math.random() * 12), people); m.vs = !!o.vs; m.room = o.room || null; m.tr = tr;
+    for (const u of m.u) u.ai.err = Math.max(0.07, 0.34 - tr * 0.0007) + (u.team === 0 && hs.length < n ? 0.02 : 0); // 트로피가 높을수록 로봇이 잘 쏴요
+    matches.add(m); for (const u of m.u) if (u.uid) { live.set(u.uid, m); S(u.uid, { a: 'start', ...m.intro(u), vs: m.vs }); }
+    return m;
+  }
+  function tick() {
+    const now = Date.now();
+    for (const [mode, q] of queues) if (now >= q.at || q.ps.length >= P.MODES[mode].n) { if (matches.size >= MAXM) { q.at = now + 3000; tell(mode, q); continue; } const ps = q.ps.splice(0, P.MODES[mode].n); if (!q.ps.length) queues.delete(mode); else q.at = now + WAIT; begin(mode, ps, { mix: 1 }); }
+    for (const m of matches) {
+      try { m.step(); } catch (e) { console.error('팡팡 오류:', e); m.over = { win: -1, rank: [...new Set(m.u.map((u) => u.team))], broken: 1 }; }
+      for (const u of m.u) if (u.uid && !u.gone && !u.done) S(u.uid, { a: 't', ...m.view(u) });
+      if (m.M.surv && !m.over && m.rank.length) for (const u of m.u) if (u.uid && !u.done && m.rank.includes(u.team)) settle(m, u).catch((e) => console.error('팡팡 저장 오류:', e.message)); // 탈락하면 바로 결과
+      if (m.over) { matches.delete(m); end(m).catch((e) => console.error('팡팡 저장 오류:', e.message)); }
+    }
+  }
+  let last = Date.now(), acc = 0; // 늦어져도 실제 시간에 맞춰 따라가요
+  const timer = setInterval(() => { const n = Date.now(); acc = Math.min(0.25 * speed, acc + (n - last) / 1000 * speed); last = n; while (acc >= DT) { acc -= DT; tick(); } }, 25); timer.unref();
+
+  // ---------- 결과 ----------
+  async function end(m) {
+    const Md = m.M, best = Md.surv ? null : m.u.filter((u) => m.over.win < 0 || u.team === m.over.win).sort((a, b) => b.dealt + b.kills * 1500 - a.dealt - a.kills * 1500)[0];
+    for (const u of m.u) if (u.uid && !u.done) await settle(m, u, best);
+    const room = m.room && rooms.get(m.room); if (room) { room.on = false; showRoom(room); }
+  }
+  async function settle(m, u, best) {
+      const Md = m.M; u.done = true; u.bot = true; if (live.get(u.uid) === m) live.delete(u.uid);
+      const rank = Md.surv ? Md.teams - m.rank.indexOf(u.team) : 0, res = Md.surv ? (rank <= Md.teams / 2 ? 1 : -1) : m.over.win < 0 ? 0 : m.over.win === u.team ? 1 : -1;
+      const r = { a: 'end', mode: m.mode, res, rank, teams: Md.teams, score: Md.surv ? null : m.safes ? m.safes.map((z) => z.hp) : m.score.map((v) => Math.floor(v)), team: u.team, best: best ? best.id : -1, f: u.f, st: m.u.map((v) => ({ id: v.id, k: v.kills, d: v.deaths, n: Math.round(v.dealt) })), tr: 0, tok: 0, coins: 0, star: 0, vs: m.vs, room: m.room };
+      if (!m.vs && !(m.over && m.over.broken)) await lock(u.uid, async () => {
+        const p = await load(u.uid), o = p.f[u.f]; if (!o) return; const before = o.tr;
+        o.tr = Math.max(0, o.tr + (u.gone ? -Math.max(2, Math.abs(P.teamTr(-1, o.tr))) : u.acts < 15 ? Math.min(0, Md.surv ? P.survTr(rank, Md.teams, o.tr) : P.teamTr(res, o.tr)) : Md.surv ? P.survTr(rank, Md.teams, o.tr) : P.teamTr(res, o.tr))); r.tr = o.tr - before;
+        if (!u.gone && u.acts >= 15) { // 가만히 있으면 보상이 없어요
+          if (p.day !== day()) { p.day = day(); p.dayTok = 0; }
+          const want = Md.surv ? Math.round(34 - (rank - 1) / (Md.teams - 1) * 26) : res > 0 ? 30 : res ? 12 : 20; r.tok = Math.min(want, Math.max(0, P.DAYTOK - p.dayTok)); p.dayTok += r.tok; p.tok += r.tok; r.coins = res > 0 ? 6 : 3; p.coins += r.coins;
+          if (res > 0) { p.wins++; if (p.starDay[m.mode] !== day()) { p.starDay[m.mode] = day(); p.stars++; r.star = 1; } }
+          while (p.tok >= P.BOX.s.tok) { p.tok -= P.BOX.s.tok; p.box.s++; r.box = (r.box || 0) + 1; } while (p.stars >= P.BOX.b.star) { p.stars -= P.BOX.b.star; p.box.b++; r.big = (r.big || 0) + 1; }
+        }
+        else r.idle = 1;
+        p.plays++; await save(u.uid, p); r.me = show(p);
+      });
+      if (!u.gone) S(u.uid, r); else if (u.lost) outRoom(u.uid);
+  }
+
+  // ---------- 실시간 ----------
+  async function ws(uid, m) {
+    const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid);
+    if (m.a === 'in') { if (!u || M.over || u.gone) return; const x = Number(m.x) || 0, y = Number(m.y) || 0, l = Math.max(1, Math.hypot(x, y)); if (!Number.isFinite(l)) return; if (Math.abs(x / l - u.dx) + Math.abs(y / l - u.dy) > 0.2) u.acts++; u.dx = x / l; u.dy = y / l; u.seq = m.n | 0; u.lastIn = Date.now(); return; }
+    if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q)) u.acts += 2; return; }
+    if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; S(uid, { a: 'start', ...M.intro(u), vs: M.vs }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }
+    if (m.a === 'quit') { if (u) quit(uid); return; }
+    if (m.a === 'cancel') return unqueue(uid);
+    if (m.a === 'emo') { if (u && Date.now() - (u.emoT || 0) > 1500) { u.emoT = Date.now(); const k = Math.max(0, Math.min(5, m.k | 0)); for (const o of M.u) if (o.uid && !o.gone && (o.team === u.team || M.sees(o.team, u))) S(o.uid, { a: 'emo', id: u.id, k }); } return; }
+    if (M && !M.over) return;
+    if (m.a === 'q') { const mode = String(m.mode); if (!Object.hasOwn(P.MODES, mode)) return; unqueue(uid); outRoom(uid); const x = await person(uid, m.f); if (live.has(uid)) return; if (!queues.has(mode)) queues.set(mode, { at: Date.now() + WAIT, ps: [] }); const q = queues.get(mode); q.ps = q.ps.filter((y) => y.uid !== uid); q.ps.push(x); return tell(mode, q); }
+    if (m.a === 'mk') { unqueue(uid); outRoom(uid); const x = await person(uid, m.f); let code; do code = mkCode(); while (rooms.has(code)); const r = { code, mode: Object.hasOwn(P.MODES, String(m.mode)) ? String(m.mode) : 'gem', vs: false, host: uid, ps: [x] }; rooms.set(code, r); inRoom.set(uid, code); return showRoom(r); }
+    if (m.a === 'jn') { const r = rooms.get(String(m.code || '').trim().toUpperCase()); if (!r) return S(uid, { a: 'no', t: '방을 찾을 수 없어요. 코드를 확인해 주세요.' }); const x = await person(uid, m.f); if (!rooms.has(r.code)) return; if (!r.ps.some((y) => y.uid === uid) && r.ps.length >= cap(r)) return S(uid, { a: 'no', t: '방이 꽉 찼어요.' }); unqueue(uid); if (inRoom.get(uid) !== r.code) outRoom(uid); r.ps = r.ps.filter((y) => y.uid !== uid); r.ps.push(x); inRoom.set(uid, r.code); return showRoom(r); }
+    const r = rooms.get(inRoom.get(uid)); if (!r) return;
+    if (m.a === 'out') { outRoom(uid); return S(uid, { a: 'idle' }); }
+    if (m.a === 'pick') { const x = await person(uid, m.f), k = r.ps.findIndex((y) => y.uid === uid); if (k >= 0) r.ps[k] = x; return showRoom(r); }
+    if (r.host !== uid) return;
+    if (m.a === 'set') { const o = { mode: r.mode, vs: r.vs }; if (Object.hasOwn(P.MODES, String(m.mode))) r.mode = String(m.mode); if (m.vs != null) r.vs = !!m.vs; if (r.ps.length > cap(r)) { Object.assign(r, o); S(uid, { a: 'no', t: '사람이 너무 많아요. 서로 대결로 바꿔 보세요.' }); } return showRoom(r); }
+    if (m.a === 'go') { if (matches.size >= MAXM) return S(uid, { a: 'no', t: '지금 경기가 너무 많아요. 잠시 후 다시 해 주세요.' }); if (r.ps.some((x) => live.has(x.uid))) return S(uid, { a: 'no', t: '아직 경기 중인 친구가 있어요.' }); const hs = []; for (const x of [...r.ps]) hs.push(await person(x.uid, x.f)); const still = hs.filter((x) => r.ps.some((y) => y.uid === x.uid) && !live.has(x.uid)); if (!still.length || !rooms.has(r.code)) return; r.on = true; begin(r.mode, still, { vs: r.vs, room: r.code }); }
+  }
+  function quit(uid) { const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid); if (!u || u.done) return; u.gone = true; u.bot = true; live.delete(uid); }
+  // 연결이 끊기면 로봇이 대신하고, 다시 들어오면 이어서 해요
+  function drop(uid) { unqueue(uid); const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid); if (u) { u.gone = u.lost = true; u.bot = true; } else outRoom(uid); }
+
+  // ---------- 주소 ----------
+  function routes(app, auth, wrap, bad) {
+    app.get('/api/pop/me', auth, wrap(async (req, res) => res.json(show(await lock(req.user.id, () => load(req.user.id))))));
+    app.get('/api/pop/rank', auth, wrap(async (req, res) => { const rows = await all('SELECT p.user_id, p.trophies, u.nickname FROM pop_players p JOIN users u ON u.id = p.user_id WHERE p.trophies > 0 ORDER BY p.trophies DESC, p.user_id LIMIT 50'); res.json({ list: rows.map((r) => ({ id: r.user_id, nick: r.nickname, tr: r.trophies })) }); }));
+    const act = (path, fn) => app.post('/api/pop/' + path, auth, wrap(async (req, res) => { const r = await lock(req.user.id, async () => { const p = await load(req.user.id), o = await fn(p, req.body || {}); if (typeof o === 'string') return o; await save(req.user.id, p); return { ...o, me: show(p) }; }); return typeof r === 'string' ? bad(res, r) : res.json(r); }));
+    act('box', (p, b) => { const k = String(b.k); if (!Object.hasOwn(P.BOX, k) || !(p.box[k] > 0)) return '열 수 있는 상자가 없어요.'; p.box[k]--; return { got: P.roll(p, k, rnd) }; });
+    act('up', (p, b) => { const f = String(b.f), o = Object.hasOwn(p.f, f) ? p.f[f] : null; if (!o) return '아직 없는 팡이예요.'; const u = P.UP[o.lv - 1]; if (!u) return '이미 최고 레벨이에요.'; if (o.pp < u.pp) return '파워 포인트가 부족해요. 상자에서 나와요.'; if (p.coins < u.coin) return '코인이 부족해요.'; o.pp -= u.pp; p.coins -= u.coin; o.lv++; return {}; });
+    act('road', (p, b) => { const i = Number(b.i), r = P.ROAD[i]; if (!Number.isInteger(i) || !r) return '없는 보상이에요.'; if (p.road.includes(i)) return '이미 받았어요.'; if (Math.max(p.best, total(p)) < r.at) return '트로피를 더 모아야 해요.'; p.road.push(i); if (r.k === 'c') p.coins += r.v; else if (r.k === 'f') { if (Object.hasOwn(p.f, r.v)) p.coins += 100; else p.f[r.v] = { lv: 1, pp: 0, tr: 0 }; } else p.box[r.k] += r.v; return { got: r }; });
+    act('sel', (p, b) => { const f = String(b.f); if (!Object.hasOwn(p.f, f)) return '아직 없는 팡이예요.'; p.sel = f; return {}; });
+  }
+  async function removeUser(t, uid) { quit(uid); unqueue(uid); outRoom(uid); await t.execute({ sql: 'DELETE FROM pop_players WHERE user_id = ?', args: [uid] }); }
+  return { init, routes, ws, drop, removeUser };
+};

@@ -38,6 +38,7 @@ const MOBS = {
   bang: { hp: 16, v: 3.6, dmg: 4, fly: 1, drop: [[110, 2]] }, // 종나방 (울림골)
   whale: { hp: 160, v: 7, dmg: 6, fly: 1, drop: [] } // 밤고래 (별바다)
 };
+const createCircuit = require('./skycircuit');
 const num = (v, a, b, d = 0) => { v = Number(v); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
 const mkCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...crypto.randomBytes(6)].map((x) => A[x % A.length]).join(''); };
 
@@ -65,9 +66,9 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
   // ---------- 세계 열기 / 저장 ----------
   function dimOf(w, d) {
     if (w.dims[d]) return w.dims[d];
-    const g = M.generate(w.seed, d), ed = new Map(), D = { data: g.data, edits: ed, spawn: g.spawn, loot: new Set(g.loot), mobs: new Map(), crops: new Map() };
+    const g = M.generate(w.seed, d), ed = new Map(), D = { data: g.data, edits: ed, spawn: g.spawn, loot: new Set(g.loot), mobs: new Map(), crops: new Map(), circ: new Set(), timer: new Map(), slow: new Map(), flip: new Map(), pw: new Set(), wake: true };
     const saved = w.saved[d] || [];
-    for (let i = 0; i + 1 < saved.length; i += 2) { D.data[saved[i]] = saved[i + 1]; ed.set(saved[i], saved[i + 1]); if (B[saved[i + 1]] && B[saved[i + 1]].crop) D.crops.set(saved[i], w.t + 30 + Math.random() * 40); }
+    for (let i = 0; i + 1 < saved.length; i += 2) { D.data[saved[i]] = saved[i + 1]; ed.set(saved[i], saved[i + 1]); if (C.isC(saved[i + 1])) D.circ.add(saved[i]); if (B[saved[i + 1]] && B[saved[i + 1]].crop) D.crops.set(saved[i], w.t + 30 + Math.random() * 40); }
     w.dims[d] = D;
     for (const p of w.pets.filter((q) => q.dim === d)) { add(w, D, p.k, p.x, p.y, p.z); const m = D.mobs.get(w.mid - 1); m.pet = p.uid; m.sit = !!p.sit; }
     w.pets = w.pets.filter((q) => q.dim !== d);
@@ -80,7 +81,7 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
       const row = await get('SELECT * FROM sky_worlds WHERE id = ?', [id]);
       if (!row) return null;
       let st = {}; try { st = JSON.parse(row.state); } catch { /* 새 세계 */ }
-      const w = { id, owner: row.owner_id, name: row.name, seed: row.seed, mode: row.mode, code: row.code, saved: st.e || {}, dims: {}, chests: new Map(st.c || []), t: num(st.t, 0, 1e12, DAY * 0.08), flags: st.f || {}, pets: (Array.isArray(st.p) ? st.p : []).filter((q) => q && MOBS[q.k] && MOBS[q.k].tame), players: new Map(), dirty: false, mid: 1, n: 0 };
+      const w = { id, owner: row.owner_id, name: row.name, seed: row.seed, mode: row.mode, code: row.code, saved: st.e || {}, dims: {}, chests: new Map(st.c || []), t: num(st.t, 0, 1e12, DAY * 0.08), flags: st.f || {}, pets: (Array.isArray(st.p) ? st.p : []).filter((q) => q && MOBS[q.k] && MOBS[q.k].tame), cmds: st.k && typeof st.k === 'object' ? st.k : {}, tones: st.n && typeof st.n === 'object' ? st.n : {}, cmdLast: {}, players: new Map(), dirty: false, mid: 1, n: 0 };
       dimOf(w, 0);
       live.set(id, w);
       return w;
@@ -98,7 +99,7 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
     w.dirty = false;
     const e = { ...w.saved };
     for (const d in w.dims) { const a = []; for (const [i, b] of w.dims[d].edits) a.push(i, b); e[d] = a; }
-    const st = JSON.stringify({ e, c: [...w.chests], t: Math.round(w.t), f: w.flags, p: petList(w) });
+    const st = JSON.stringify({ e, c: [...w.chests], t: Math.round(w.t), f: w.flags, p: petList(w), k: w.cmds, n: w.tones });
     try { await run('UPDATE sky_worlds SET state = ? WHERE id = ?', [st, w.id]); } catch (x) { w.dirty = true; console.error('하늘섬 저장 오류:', x.message); }
   }
   const saveP = (w, p) => (w.gone ? null : run('UPDATE sky_players SET data = ?, seen_at = ? WHERE world_id = ? AND user_id = ?', [JSON.stringify({ ...p.d, dim: p.dim, ret: p.ret }), Date.now(), w.id, p.uid]).catch(() => {}));
@@ -111,17 +112,21 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
   function flat(D) { const a = []; for (const [i, b] of D.edits) a.push(i, b); return a; }
   function sendDim(w, p, a) {
     const D = dimOf(w, p.dim);
-    S(p.uid, { a, w: w.id, name: w.name, code: w.code, seed: w.seed, mode: w.mode, dim: p.dim, e: flat(D), t: w.t, f: w.flags, d: p.d, spawn: D.spawn, day: DAY,
+    S(p.uid, { a, w: w.id, own: p.uid === w.owner ? 1 : 0, name: w.name, code: w.code, seed: w.seed, mode: w.mode, dim: p.dim, e: flat(D), t: w.t, f: w.flags, d: p.d, spawn: D.spawn, day: DAY,
       ps: [...w.players.values()].filter((q) => q.uid !== p.uid && q.dim === p.dim).map(info), ms: mobList(D) });
   }
 
   // ---------- 블록 바꾸기 ----------
-  function put(w, dim, i, b) {
+  function put(w, dim, i, b, quiet) {
     const D = dimOf(w, dim), old = D.data[i];
     if (old === b) return;
     D.data[i] = b; D.edits.set(i, b); w.dirty = true;
     if (B[b] && B[b].crop) D.crops.set(i, w.t + (b === 38 ? 60 : 45) + Math.random() * 60); else D.crops.delete(i);
-    cast(w, dim, { a: 'set', i, b });
+    if (old === 67) delete w.cmds[dim + ':' + i];
+    if (old === 66) delete w.tones[dim + ':' + i];
+    if (old === 15) w.chests.delete(dim + ':' + i);
+    if (D.circ.size || C.isC(b)) C.reg(D, i, b);
+    if (!quiet) cast(w, dim, { a: 'set', i, b });
   }
   const water = (D, i) => D.data[i] === 4;
   function flow(w, dim, i) { // 빈칸이 되면 옆·위의 물이 들어와서 아래로 흘러요
@@ -132,7 +137,7 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
   const give = (uid, items) => { if (items.length) S(uid, { a: 'give', items }); };
   function chestOf(w, dim, i) {
     const k = dim + ':' + i;
-    if (!w.chests.has(k)) w.chests.set(k, slots(dim === 0 && dimOf(w, 0).loot.has(i) ? M.lootOf(w.seed, i).map((s) => slot(s)) : [], 27));
+    if (!w.chests.has(k)) w.chests.set(k, slots(dim === 0 && dimOf(w, 0).loot.has(i) && !dimOf(w, 0).edits.has(i) ? M.lootOf(w.seed, i).map((s) => slot(s)) : [], 27));
     return w.chests.get(k);
   }
   const near = (p, x, y, z, r) => Math.hypot(p.p[0] - x - 0.5, p.p[1] + 1.4 - y - 0.5, p.p[2] - z - 0.5) <= r;
@@ -146,9 +151,11 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
     if (++p.setN > 30 || !near(p, x, y, z, 8) || D.edits.size >= MAX_EDITS) return deny();
     if (b === 0) {
       if (!cur || cur === 4 || !B[cur] || B[cur].hard === Infinity) return deny();
-      put(w, p.dim, i, 0);
+      if (cur === 67 && p.uid !== w.owner) { S(p.uid, { a: 'say', t: '명령 블록은 세계 주인만 부술 수 있어요' }); return deny(); }
+      const box = B[cur].use === 'chest' ? chestOf(w, p.dim, i) : [], arm = C.armOf(i, cur);
+      put(w, p.dim, i, 0); if (arm >= 0 && D.data[arm] === 78) put(w, p.dim, arm, 0);
       const out = cr ? [] : M.dropOf(cur, m.h | 0, Math.random, m.u | 0);
-      if (B[cur].use === 'chest') { const k = p.dim + ':' + i; for (const s of chestOf(w, p.dim, i)) if (s) out.push(s); w.chests.delete(k); }
+      if (B[cur].use === 'chest') for (const s of box) if (s) out.push(s);
       if (cur === 18 && w.flags.lit === p.dim + ':' + i) { delete w.flags.lit; cast(w, null, { a: 'flags', f: w.flags }); }
       const up = i + W * W; // 위에 있던 풀·꽃도 같이 떨어져요
       if (y < HT - 1 && B[D.data[up]] && B[D.data[up]].shape === 'cross') { if (!cr) out.push(...M.dropOf(D.data[up], 0, Math.random)); put(w, p.dim, up, 0); }
@@ -156,11 +163,13 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
       flow(w, p.dim, i);
       return;
     }
+    if (b === 67 && p.uid !== w.owner) { S(p.uid, { a: 'say', t: '명령 블록은 세계 주인만 놓을 수 있어요' }); return deny(); }
     const d = B[b], seed = m.item && I[m.item] && I[m.item].plant === b, below = y > 0 ? D.data[i - W * W] : 0;
     if (!d || !(d.place || seed) || (cur && cur !== 4 && B[cur].shape !== 'cross')) return deny();
     if (d.shape === 'cross' && !([1, 2, 33].includes(below) || (b === 32 && B[below] && B[below].opaque))) return deny();
     if (d.solid) for (const q of w.players.values()) if (q.uid !== p.uid && q.dim === p.dim && Math.abs(q.p[0] - x - 0.5) < 0.78 && Math.abs(q.p[2] - z - 0.5) < 0.78 && q.p[1] < y + 1 && q.p[1] + 1.7 > y) return deny();
-    put(w, p.dim, i, b);
+    const lx = -Math.sin(p.r[0]), lz = -Math.cos(p.r[0]); // 밀대는 보는 쪽으로 밀어요 (아래를 보고 놓으면 위로)
+    put(w, p.dim, i, b === 68 ? 68 + (p.r[1] < -0.9 ? 4 : Math.abs(lx) > Math.abs(lz) ? (lx > 0 ? 0 : 1) : lz > 0 ? 2 : 3) : b);
     if (b === 18 && p.dim === 0 && !w.flags.lit) { w.flags.lit = p.dim + ':' + i; w.dirty = true; cast(w, null, { a: 'flags', f: w.flags, party: p.nick }); }
   }
 
@@ -273,7 +282,7 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
         if (!ps.length) return;
         const D = dimOf(w, dim);
         if (w.n % 8 === 0) spawnMobs(w, dim, D, ps);
-        stepMobs(w, dim, D, ps, dt);
+        stepMobs(w, dim, D, ps, dt); C.step(w, dim, D, ps);
         const pl = ps.map((p) => [p.uid, ...p.p, p.r[0], p.r[1], p.held]);
         const ms = mobList(D);
         for (const p of ps) S(p.uid, { a: 'tick', t: w.t, ps: pl, ms });
@@ -289,6 +298,7 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
     const b = D.data[i]; D.crops.delete(i);
     if (b === 38) { const x = i % W, y = Math.floor(i / W / W), z = Math.floor(i / W) % W; for (const [k, v] of M.growTree(D.data, x, y, z, w.seed)) { D.edits.set(k, v); cast(w, dim, { a: 'set', i: k, b: v }); } w.dirty = true; } else if (B[b] && B[b].crop) put(w, dim, i, B[b].crop);
   }
+  const C = createCircuit({ put, dimOf, cast, S, give, add, DAY, MAX_EDITS });
   const timer = setInterval(tick, TICK); timer.unref();
 
   // ---------- 들어오기 / 나가기 ----------
@@ -363,6 +373,13 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
     else if (m.a === 'mob') mobUse(w, p, m);
     else if (m.a === 'off') p.ride = 0;
     else if (m.a === 'fish') fish(w, p);
+    else if (m.a === 'say!') { // 주인이 메뉴에서 바로 쓰는 명령
+      if (uid !== w.owner) return S(uid, { a: 'say', t: '명령은 세계 주인만 쓸 수 있어요' });
+      S(uid, { a: 'cmdr', t: C.command(w, { dim: p.dim, at: p.p.map(Math.floor), self: p }, String(m.t || '').slice(0, 200)) });
+    } else if (m.a === 'cmd') {
+      const i = m.i | 0, D = dimOf(w, p.dim); if (uid !== w.owner || D.data[i] !== 67) return;
+      w.cmds[p.dim + ':' + i] = String(m.t || '').replace(/[\r\n]+/g, ' ').slice(0, 200); w.dirty = true; S(uid, { a: 'say', t: '⌨️ 명령을 저장했어요. 신호가 오면 실행돼요' });
+    }
     else if (m.a === 'save') { if (m.dim === p.dim) p.d = cleanData(m.d); }
     else if (m.a === 'leave') await leave(uid);
     else if (m.a === 'sleep') { p.sleep = !!m.on && isNight(w) && p.dim === 0; if (p.sleep) { const all = [...w.players.values()].filter((q) => q.dim === 0); cast(w, 0, { a: 'say', t: `🛏️ ${p.nick} 자는 중 (${all.filter((q) => q.sleep).length}/${all.length})` }); } }
@@ -385,6 +402,12 @@ module.exports = function createSkyIsle({ client, get, run, all, sendTo, nickOf 
         p.look = i;
       } else if (m.a !== 'use') { if (m.a === 'cput') { const s = slot(m.s); if (s) give(uid, [s]); } } else if (b === 36 || b === 37) {
         put(w, p.dim, i, b === 36 ? 37 : 36);
+      } else if (b === 52 || b === 53) put(w, p.dim, i, b === 52 ? 53 : 52);
+      else if (b === 54) { D.timer.set(i, w.t + 1); put(w, p.dim, i, 55); }
+      else if (b === 66) { const k = p.dim + ':' + i; w.tones[k] = ((w.tones[k] ?? -1) + 1) % 15; w.dirty = true; cast(w, p.dim, { a: 'note', i, n: w.tones[k] }); }
+      else if (b === 67) {
+        if (uid !== w.owner) return S(uid, { a: 'say', t: '명령 블록은 세계 주인만 열 수 있어요' });
+        S(uid, { a: 'cmd', i, t: w.cmds[p.dim + ':' + i] || '', last: w.cmdLast[p.dim + ':' + i] || '' });
       } else if (b === 44) {
         if (w.flags.whale) return S(uid, { a: 'say', t: '밤고래는 이미 별이 되었어요 ✨' });
         put(w, p.dim, i, 45);

@@ -11,6 +11,7 @@ const createGames = require('./games');
 const createKartShop = require('./kartshop');
 const createRacerR = require('./racerr');
 const createSkyIsle = require('./skyisle');
+const createPop = require('./popgame');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -39,6 +40,7 @@ const run = async (sql, args = []) => {
 };
 const kartShop = createKartShop({ client, get, run, all });
 const racerR = createRacerR({ client, get, run, all });
+const pop = createPop({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id) });
 const skyIsle = createSkyIsle({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
 
 const SCHEMA = `
@@ -135,6 +137,7 @@ async function initDb() {
   await kartShop.init();
   await racerR.init();
   await skyIsle.init();
+  await pop.init();
 }
 
 // ---------- 푸시 알림 (Web Push) ----------
@@ -512,6 +515,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await kartShop.removeUser(t, id);
     await racerR.removeUser(t, id);
     await skyIsle.removeUser(t, id);
+    await pop.removeUser(t, id);
     if (u.avatar) await t.execute({ sql: 'DELETE FROM images WHERE name = ?', args: [u.avatar] });
     await t.execute({ sql: 'DELETE FROM blocks WHERE user_id = ? OR target_id = ?', args: [id, id] });
     await t.execute({ sql: 'DELETE FROM votes WHERE voter_id = ? OR target_id = ?', args: [id, id] });
@@ -544,6 +548,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
 kartShop.routes(app, auth, wrap, bad);
 racerR.routes(app, auth, wrap, bad);
 skyIsle.routes(app, auth, wrap, bad);
+pop.routes(app, auth, wrap, bad);
 app.get('/api/push/key', auth, (req, res) => res.json({ key: VAPID_PUBLIC }));
 app.post('/api/push/subscribe', auth, wrap(async (req, res) => {
   const { endpoint, keys } = req.body.subscription || {};
@@ -1103,6 +1108,7 @@ async function validMentions(convId, uid, text, ids) {
 async function handleWs(uid, m) {
   if (m.type === 'game' && m.action === 'mv') return games.fast(uid, m);
   if (m.type === 'sky') return skyIsle.ws(uid, m);
+  if (m.type === 'pop') return pop.ws(uid, m);
   const convId = Number(m.convId);
   if (!convId || !(await isMember(convId, uid))) return;
   if (m.type === 'send') {
@@ -1194,6 +1200,7 @@ wss.on('connection', (ws) => {
     if (set.size === 0) {
       sockets.delete(uid);
       skyIsle.leave(uid).catch(() => {});
+      pop.drop(uid);
       const now = Date.now();
       run('UPDATE users SET last_seen = ? WHERE id = ?', [now, uid]).catch(() => {});
       broadcast({ type: 'presence', userId: uid, online: false, lastSeen: now });
