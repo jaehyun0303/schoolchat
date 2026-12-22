@@ -52,21 +52,26 @@ const Pop = (() => {
   LOOK.froggy = [['s', 0x4fd08a, 0, 0.66, 0, 0.52, 0.5, 0.46], ['s', 0xe9ffd8, 0, 0.56, 0.16, 0.4, 0.36, 0.34], ['s', 0x4fd08a, 0, 1.12, 0, 0.5, 0.32, 0.42], ['s', 0x4fd08a, -0.27, 1.38, 0.06, 0.2, 0.2, 0.2], ['s', 0x4fd08a, 0.27, 1.38, 0.06, 0.2, 0.2, 0.2], ['t', 0x7a5cff, 0, 0.9, 0, 0.4, 0.4, 0.5, 1.57, 0, 0], ['s', 0x59f3ff, 0, 0.9, 0.44, 0.13, 0.13, 0.1, 0, 0, 0, 1], ['c', 0x5a4fb0, 0, 0.72, -0.42, 0.24, 0.5, 0.18], ['s', 0x59f3ff, 0, 1.02, -0.42, 0.17, 0.17, 0.17, 0, 0, 0, 1], ['s', 0xff9dbb, -0.34, 1.06, 0.32, 0.08, 0.05, 0.04], ['s', 0xff9dbb, 0.34, 1.06, 0.32, 0.08, 0.05, 0.04]];
   const EYE = { quill: [1.08, 0.33], froggy: [1.4, 0.22], shibuki: [0.84, 0.4], bang: [1.06, 0.27], bangX: [1.12, 0.5], pencil: [0.86, 0.33], popcorn: [0.68, 0.47], eraser: [1.12, 0.36], glue: [0.9, 0.4], ruler: [1.35, 0.2], snip: [0.82, 0.35], bung: [0.92, 0.54], splash: [0.84, 0.36], tteok: [0.52, 0.5], horn: [0.8, 0.39], stapler: [0.68, 0.35], magnet: [0.74, 0.41], cotton: [1.08, 0.4], compa: [1.04, 0.34], ink: [0.76, 0.45], bulb: [1.05, 0.43], shadow: [1.05, 0.37], comet: [1.2, 0.27], tick: [0.96, 0.24], book: [0.92, 0.27] };
   // ----- 진짜 3D 모델 (GLB) — 못 불러오면 아래 도형 모습을 그대로 써요 -----
-  const GLB = { bang: { file: 'reze.glb', size: 1.8, bomb: 1 } }, MD = {}; let SKEL = null, mdJob = null;
+  const GLB = { bang: { file: 'reze.glb', size: 1.8, bomb: 1 }, shibuki: { file: 'shibuki.glb', size: 1.88, toss: 1 } }, MD = {}; let SKEL = null, mdJob = null;
   const models = () => mdJob || (mdJob = (async () => {
     const [{ GLTFLoader }, sk] = await Promise.all([import('/vendor/three/jsm/loaders/GLTFLoader.js'), import('/vendor/three/jsm/utils/SkeletonUtils.js')]); SKEL = sk;
     await Promise.all(Object.entries(GLB).map(async ([id, c]) => {
       const g = await new GLTFLoader().loadAsync('/pop/' + c.file), clip = (n) => g.animations.find((a) => a.name === n);
       g.scene.traverse((o) => { if (o.isMesh) { const t = o.material.map; o.material = new THREE.MeshLambertMaterial({ map: t }); o.castShadow = true; o.frustumCulled = false; } });
       // 동작에 들어 있는 '앞으로 이동'을 빼요 (위치는 게임이 정해요)
-      for (const a of g.animations) for (const t of a.tracks) if (/Hips\.position$/.test(t.name)) { const n = t.values.length / 3; for (const k of [0, 2]) { let m = 0; for (let i = 0; i < n; i++) m += t.values[i * 3 + k] / n; for (let i = 0; i < n; i++) t.values[i * 3 + k] = a.name === 'run' ? 0 : t.values[i * 3 + k] - m; } }
-      MD[id] = { scene: g.scene, run: clip('run'), idle: clip('idle'), size: c.size, bomb: c.bomb };
+      g.scene.updateMatrixWorld(true); const V = THREE.Vector3;
+      for (const a of g.animations) for (const t of a.tracks) if (/Hips?\.position$/.test(t.name)) { // 골반의 부모가 돌아가 있을 수 있어서 모델 기준으로 바꿔서 고쳐요
+        const up = g.scene.getObjectByName(t.name.slice(0, -9)).parent.matrixWorld, dn = up.clone().invert(), n = t.values.length / 3, w = Array.from({ length: n }, (_, i) => new V().fromArray(t.values, i * 3).applyMatrix4(up)), T = t.times[n - 1] - t.times[0] || 1, go = new V().subVectors(w[n - 1], w[0]);
+        w.forEach((v, i) => { const q = (t.times[i] - t.times[0]) / T; v.x -= go.x * q; v.z -= go.z * q; }); const mx = w.reduce((q, v) => q + v.x, 0) / n, mz = w.reduce((q, v) => q + v.z, 0) / n;
+        w.forEach((v, i) => { v.x -= mx; v.z -= mz; v.applyMatrix4(dn).toArray(t.values, i * 3); });
+      }
+      MD[id] = { scene: g.scene, run: clip('run'), idle: clip('idle'), size: c.size, bomb: c.bomb, toss: c.toss };
     }));
   })().catch((e) => { console.warn('팡이 모델을 못 불러왔어요', e); mdJob = null; }));
   function buildModel(d) {
     const g = new THREE.Group(), inner = new THREE.Group(), o = SKEL.clone(d.scene), mix = new THREE.AnimationMixer(o); o.scale.setScalar(d.size); inner.add(o); g.add(inner);
-    const act = (c) => { const a = mix.clipAction(c); a.play(); return a; }, idle = act(d.idle), run = act(d.run), bone = (n) => o.getObjectByName('mixamorig' + n); run.setEffectiveWeight(0); idle.time = Math.random() * d.idle.duration;
-    const D = { inner, feet: [], hands: [], mix, idle, run, w: 0, sw: 9, o, arm: bone('RightArm'), fore: bone('RightForeArm'), hand: bone('RightHand'), spine: bone('Spine1') }; if (d.bomb) bombHead(D, bone('Head')); g.userData = D; animate(D, 0, 0); return g;
+    const act = (c) => { const a = mix.clipAction(c); a.play(); return a; }, idle = act(d.idle), run = act(d.run), bone = (n, m) => o.getObjectByName('mixamorig' + n) || o.getObjectByName(m); run.setEffectiveWeight(0); idle.time = Math.random() * d.idle.duration;
+    const D = { inner, feet: [], hands: [], mix, idle, run, w: 0, sw: 9, o, toss: d.toss, arm: bone('RightArm', 'R_Upperarm'), fore: bone('RightForeArm', 'R_Forearm'), hand: bone('RightHand', 'R_Hand'), spine: bone('Spine1', 'Spine01') }; if (d.bomb) bombHead(D, bone('Head')); g.userData = D; animate(D, 0, 0); return g;
   }
   // 변신하면 머리만 폭탄으로 바뀌어요: 머리뼈를 아주 작게 줄여 원래 머리를 숨기고, 같은 자리에 폭탄을 붙여요
   function bombHead(D, head) {
@@ -87,11 +92,11 @@ const Pop = (() => {
     D.bk = clamp(D.bk + (D.bomb ? dt : -dt) / 0.3, 0, 1); const k = D.bk, s = k ? k * (1 + Math.sin(k * Math.PI) * 0.45) : 0; D.hold.visible = k > 0.02; D.head.scale.setScalar(Math.max(0.001, 1 - k * 1.6)); if (!D.hold.visible) return;
     D.hold.position.copy(D.head.position); D.hold.quaternion.copy(D.head.quaternion); D.b.scale.setScalar(s); const f = 0.03 + Math.random() * 0.016; D.fire.scale.setScalar(f); D.core.scale.setScalar(f * 0.6);
   }
-  // 걷기와 서 있기를 섞고, 공격할 때는 오른팔을 옆에서 앞으로 크게 휘둘러요 (모델에 공격 동작이 없어서 뼈를 직접 돌려요)
+  // 걷기와 서 있기를 섞고, 공격할 때는 오른팔을 옆에서 앞으로 크게 휘두르거나(toss면 옆으로 높이 들었다가 앞으로 던져요) (모델에 공격 동작이 없어서 뼈를 직접 돌려요)
   function animate(D, dt, w, spd = 1) {
     D.w += (w - D.w) * (1 - Math.exp(-dt * 14)); D.run.setEffectiveWeight(D.w); D.idle.setEffectiveWeight(1 - D.w); D.run.timeScale = spd; D.mix.update(dt); D.sw += dt; if (D.hold) stepBomb(D, dt);
     const t = D.sw / 0.42; if (t >= 1 || !D.arm) return; const E = (a, b) => { const q = clamp((t - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, k = E(0, 0.12) * (1 - E(0.62, 1)), a = -1.9 + E(0.12, 0.5) * 2.7; // a: 앞(+z)에서 잰 각도, 오른쪽 뒤 → 왼쪽 앞
-    D.spine.rotateY((a + 0.4) * 0.35 * k); D.o.updateWorldMatrix(true, true); const Q = THREE.Quaternion, V = THREE.Vector3, rq = D.o.getWorldQuaternion(new Q()), to = new V(Math.sin(a), 0.12, Math.cos(a)).normalize().applyQuaternion(rq);
+    D.spine.rotateY((a + 0.4) * (D.toss ? 0.42 : 0.35) * k); D.o.updateWorldMatrix(true, true); const Q = THREE.Quaternion, V = THREE.Vector3, rq = D.o.getWorldQuaternion(new Q()), p = E(0.12, 0.5), to = (D.toss ? new V(-1 + p * 0.85, 0.7 - p * 0.55 + Math.sin(p * Math.PI) * 0.25, -0.35 + p * 1.35) : new V(Math.sin(a), 0.12, Math.cos(a))).normalize().applyQuaternion(rq);
     for (const [b, c] of [[D.arm, D.fore], [D.fore, D.hand]]) { const wq = b.getWorldQuaternion(new Q()), dir = c.getWorldPosition(new V()).sub(b.getWorldPosition(new V())).normalize(), turn = new Q().slerp(new Q().setFromUnitVectors(dir, to), k); b.quaternion.copy(b.parent.getWorldQuaternion(new Q()).invert().multiply(turn.multiply(wq))); b.updateWorldMatrix(false, true); }
   }
   function build(id) {
@@ -561,5 +566,5 @@ const Pop = (() => {
       d.idle && h('p', { class: 'pop-how' }, '거의 움직이지 않아서 보상이 없어요. 다음엔 같이 싸워 봐요!'),
       h('div', { class: 'pop-rows' }, us.map(row), h('hr'), them.map(row)), h('div', { class: 'pop-rb' }, h('button', { type: 'button', class: 'pop-sub', onclick: () => back(false) }, room ? '방으로' : '처음으로'), !room && h('button', { type: 'button', class: 'pop-start', onclick: () => back(true) }, '한 판 더')))));
   }
-  return { open, close, on, debug: () => ({ G, me, room, wait }) };
+  return { open, close, on, debug: () => ({ G, me, room, wait, animate }) };
 })();
