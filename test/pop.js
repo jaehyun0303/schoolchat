@@ -72,6 +72,10 @@ for (const mode in P.MODES) { const M = P.MODES[mode], ps = []; for (let k = 0; 
 { let n = [0, 0, 0, 0, 0, 0]; const N = 60000; for (let k = 0; k < N; k++) { const p = { f: {}, coins: 0, dry: 0 }; for (const g of P.roll(p, 's', Math.random)) if (g.k === 'f') n[P.BY[g.f].rar]++; } for (let r = 1; r < 6; r++) assert.ok(Math.abs(n[r] / N - P.ODDS[r]) < 0.004, '등급 ' + r); assert.equal(n[0], 0);
   const p = { f: {}, coins: 0, dry: P.PITY }; assert.ok(P.roll(p, 's', () => 0.99).some((g) => g.k === 'f'), '천장'); }
 
+// 짝 찾기: 트로피가 비슷한 사람끼리, 기다릴수록 넓게
+{ const { near } = require('../popgame.js'), T = 1e6, q = [[1, 0], [2, 500], [3, 30], [4, 540], [5, 180]].map(([uid, tr]) => ({ uid, tr, t: T })), ids = (x, dt, max = 6) => near(q, x, T + dt, max).map((y) => y.uid);
+  assert.deepEqual(ids(q[0], 0), [1, 3]); assert.deepEqual(ids(q[1], 0), [2, 4]); assert.deepEqual(ids(q[0], 6000), [1, 3, 5], '기다리면 더 넓게'); assert.deepEqual(ids(q[0], 6000, 2), [1, 3], '가까운 사람부터'); }
+
 // 보상: 시계를 빠르게 돌려서 경기를 끝까지 해 봐요
 async function rewards() {
   const { createClient } = require('@libsql/client'), client = createClient({ url: 'file:' + path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dtalk-popr-')), 'r.db') }), q = async (sql, args = []) => (await client.execute({ sql, args })).rows, ends = [];
@@ -124,5 +128,9 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   await C(a, '/leave', {}); c = (await C(b, '')).json; assert.equal(c.mine.owner, ids.b, '이어받기'); await C(b, '/leave', {}); assert.equal((await C(b, '')).json.list.length, 0, '빈 클랜은 사라져요');
   // 짝 찾기: 혼자여도 로봇과 시작
   send(a, { a: 'q', mode: 'solo', f: 'pencil' }); await wait(a, (e) => e.a === 'q', '기다리기'); const st = await wait(a, (e) => e.a === 'start', '로봇과 시작', 14); assert.equal(st.ps.length, 10);
+  // 트로피가 크게 다르면 따로, 비슷하면 같은 경기
+  { const { createClient } = require('@libsql/client'), db = createClient({ url: 'file:' + DBP }), set = (id, tr) => db.execute({ sql: 'INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data', args: [id, JSON.stringify({ f: { pencil: { lv: 1, pp: 0, tr } } }), tr] }); send(a, { a: 'quit' }); await sleep(300);
+    const race = async (tb) => { await set(ids.b, tb); a.ev = []; b.ev = []; send(a, { a: 'q', mode: 'gem', f: 'pencil' }); send(b, { a: 'q', mode: 'gem', f: 'pencil' }); const [x, y] = await Promise.all([a, b].map((u) => wait(u, (e) => e.a === 'start', '트로피 짝', 14))); for (const u of [a, b]) send(u, { a: 'quit' }); await sleep(300); return [x, y]; };
+    await set(ids.a, 0); let [x, y] = await race(900); assert.equal(x.ps.filter((p) => p.bot).length, 5, '차이가 크면 따로'); assert.ok(x.ps.every((p) => !p.bot || P.BY[p.f].rar <= 1) && y.ps.filter((p) => p.bot).every((p) => p.lv >= 4), '로봇도 트로피에 맞게'); [x, y] = await race(20); assert.equal(x.ps.filter((p) => p.bot).length, 4, '비슷하면 같이'); assert.notEqual(x.team, y.team, '서로 상대로'); }
   srv.kill(); console.log('디톡 팡팡 테스트 통과'); process.exit(0);
 })().catch((e) => { console.error(e); srv.kill(); process.exit(1); });

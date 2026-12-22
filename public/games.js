@@ -218,6 +218,43 @@ function omokView(g, body) {
 // ---------- 체스 ----------
 const PIECE = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const pieceEl = (p) => h('span', { class: 'pc ' + (p[0] === 'w' ? 'pw' : 'pb') }, PIECE[p[1]] + '︎');
+// 말이 움직이는 모습: 방금 둔 수를 이전 판과 비교해서 출발한 칸에서 미끄러져 와요 (캐슬링의 룩도 같이).
+// 잡힌 말은 도착할 때 사라져요. 도중에 판을 다시 그려도 이어서 움직여요.
+const SLIDE = 320;
+function chessSlide(st, g, board, flip) {
+  const s = g.chess, old = st.cb;
+  if (!old || old.moves !== s.moves) {
+    st.ca = null;
+    if (old && s.moves === old.moves + 1 && g.last && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const a = { t: performance.now(), go: [], gone: [] };
+      s.b.forEach((p, i) => {
+        if (p && old.b[i] !== p) {
+          const from = i === g.last.to ? g.last.from : old.b.findIndex((q, j) => q === p && s.b[j] !== q);
+          if (from >= 0) a.go.push([from, i]);
+        }
+        const q = old.b[i];
+        if (q && q[0] === s.turn && p !== q) a.gone.push([i, q]);
+      });
+      st.ca = a;
+    }
+    st.cb = { b: [...s.b], moves: s.moves };
+  }
+  const a = st.ca, at = a ? performance.now() - a.t : SLIDE;
+  if (at >= SLIDE) return;
+  const el = (i) => board.children[flip ? 63 - i : i], sign = flip ? -1 : 1;
+  const run = (e, frames, easing) => { e.animate(frames, { duration: SLIDE, easing, fill: 'backwards' }).currentTime = at; };
+  for (const [from, to] of a.go) {
+    const sq = el(to), pc = sq.querySelector('.pc'), dx = ((from & 7) - (to & 7)) * sign, dy = ((from >> 3) - (to >> 3)) * sign;
+    sq.classList.add('go');
+    run(pc, [{ transform: `translate(calc(var(--s) * ${dx}),calc(var(--s) * ${dy}))` }, { transform: 'none' }], 'cubic-bezier(.3,.1,.25,1)');
+  }
+  for (const [i, q] of a.gone) {
+    const sq = el(i), pc = pieceEl(q), end = () => pc.remove();
+    pc.classList.add('gone'); sq.prepend(pc);
+    run(pc, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'none', offset: 0.6 }, { opacity: 0, transform: 'scale(.6)' }], 'linear');
+    setTimeout(end, SLIDE - at);
+  }
+}
 function chessView(g, body) {
   const st = G.stage, s = g.chess;
   const myCol = g.white === S.me.id ? 'w' : g.black === S.me.id ? 'b' : null;
@@ -250,6 +287,7 @@ function chessView(g, body) {
       } },
     (k % 8 === 0) && h('i', { class: 'rk' }, 8 - r), (k >= 56) && h('i', { class: 'fl' }, 'abcdefgh'[c]), p && pieceEl(p)));
   }
+  chessSlide(st, g, board, flip);
   // 잡은 말
   const count = (col) => {
     const left = {};
