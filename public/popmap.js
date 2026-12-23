@@ -147,6 +147,7 @@
     safe: { name: '금고 지키기', ic: '🗄️', team: 3, time: 150, how: '우리 금고를 지키면서 상대 금고를 부숴요', th: 2 },
     star: { name: '별 사냥', ic: '⭐', team: 3, time: 120, how: '상대를 쓰러뜨려 별을 모아요. 많이 쓰러뜨린 사람일수록 별이 커져요', th: 3 },
     zone: { name: '구역 차지', ic: '🎯', team: 3, time: 150, how: '가운데 동그라미 안에 우리 팀만 오래 서 있으면 점수가 올라요. 60점이 되면 이겨요', th: 0 },
+    ko: { name: '녹아웃', ic: '🥊', team: 3, time: 460, ko: 1, how: '쓰러지면 그 라운드에는 다시 못 나와요. 상대 셋을 모두 쓰러뜨리면 한 라운드! 두 라운드를 먼저 따면 이겨요. 오래 끌면 보라 안개가 와요', th: 2 },
     solo: { name: '혼자 살아남기', ic: '👑', team: 1, teams: 10, time: 240, how: '10명 중 마지막까지 살아남아요. 상자를 부수면 힘 조각이 나와요. 보라 안개를 조심!', th: 4 },
     duo: { name: '둘이 살아남기', ic: '👯', team: 2, teams: 5, time: 240, how: '둘이 한 팀! 짝이 살아 있으면 15초 뒤에 다시 나와요', th: 4 }
   };
@@ -156,6 +157,9 @@
 
   // ----- 맵: '.' 바닥 '#' 벽 'B' 안 부서지는 벽 '"' 풀숲 '~' 물 'x' 힘 상자 -----
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  // 맵 번호마다 풍경(biome)과 땅 모양(style)이 정해져 있어요
+  const MAPN = 24, BIO = ['초원', '바닷가', '사막', '눈마을', '정글 유적', '과자 나라', '달빛 교실', '화산'], STY = [['자유로운', '들판'], ['굽이치는', '강'], ['두', '호수'], ['세 갈래', '길'], ['숨바꼭질', '숲'], ['오래된', '방'], ['징검다리', '기둥'], ['물 두른', '성'], ['갈지자', '담'], ['둥근', '요새']];
+  const look = (mode, seed) => { const m = Math.max(0, [...Object.keys(MODES), 'raid'].indexOf(mode)), b = (seed * 3 + m * 5) % BIO.length, k = (seed - 1) % STY.length; return { b, k, name: `${BIO[b]} · ${STY[k].join(' ')}` }; };
   function gen(mode, seed) {
     const S = MODES[mode].surv, W = S ? 42 : 21, H = S ? 42 : 33;
     for (let tr = 0; tr < 200; tr++) {
@@ -164,7 +168,20 @@
       const cx = (W - 1) / 2, cy = (H - 1) / 2;
       const ok = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; if (S) return Math.hypot(x - cx, y - cy) > 2.6; if (y < 5 || y > H - 6) return false; const rx = Math.abs(x - cx), ry = Math.abs(y - cy); if (mode === 'zone' ? Math.hypot(rx, ry) < 3.6 : Math.hypot(rx, ry) < 2.3) return false; if (mode === 'raid' && Math.hypot(rx, ry - 7) < 3) return false; return !(mode === 'safe' && rx < 2.5 && (y < 8 || y > H - 9)) && !(mode === 'ball' && rx < 2 && (y < 9 || y > H - 10)); };
       const put = (x, y, c) => { if (ok(x, y) && g[y][x] === '.') for (const [a, b] of twins(x, y)) if (ok(a, b)) g[b][a] = c; };
-      const n = S ? 30 : 17, half = S ? H / 2 : cy + 1;
+      const sty = look(mode, seed).k, half = S ? H / 2 : cy + 1, n = Math.round((S ? 30 : 17) * [1, 0.65, 0.6, 0.5, 0.55, 0.45, 0.4, 0.55, 0.5, 0.5][sty]);
+      const box = (x, y, w, h2, c) => { for (let j = 0; j < h2; j++) for (let i = 0; i < w; i++) put(x + i, y + j, c); }, disc = (x, y, q, c) => { for (let j = Math.floor(y - q); j <= y + q; j++) for (let i = Math.floor(x - q); i <= x + q; i++) if (Math.hypot(i - x, (j - y) * 1.1) <= q) put(i, j, c); };
+      const X0 = S ? 2 : 1, X1 = S ? 20 : W - 2, Y0 = S ? 2 : 6, Y1 = S ? 20 : cy, at = () => [X0 + R(X1 - X0), Y0 + R(Y1 - Y0)], many = S ? 2 : 1;
+      if (sty === 1) { // 강: 굽이치면서 가로질러요. 건널 자리를 남겨요
+        if (S) { const a0 = rnd() * 1.5; for (let a = 0; a < 1.571; a += 0.02) { const q = 11 + Math.sin(a * 4 + a0) * 1.4, gap = Math.abs(a - 0.4) < 0.16 || Math.abs(a - 1.2) < 0.13; if (!gap) for (let k = 0; k < 2.6; k += 0.5) put(Math.round(cx - Math.cos(a) * (q + k)), Math.round(cy - Math.sin(a) * (q + k)), '~'); } }
+        else { const a0 = rnd() * 6, br = 2 + R(3); for (let x = 0; x < W; x++) { if (x >= br && x < br + 3) continue; const y = Math.round(cy - 1 + Math.sin(x * 0.55 + a0) * 1.3); for (let k = 0; k < 2; k++) put(x, y + k, '~'); } box(br - 1, Y1 - 4, 1, 2, '#'); box(br + 3, Y1 - 4, 1, 2, '#'); }
+      } else if (sty === 2) { for (let k = 0; k < many; k++) { const x = S ? 6 + R(9) : 3 + R(2), y = S ? 6 + R(9) : cy - R(3), q = 2.3 + rnd() * 0.9; disc(x, y, q, '~'); disc(x, y, q + 1.2, '"'); } } // 호수와 갈대밭
+      else if (sty === 3) { for (const x of S ? [7, 13] : [5, W - 6]) { let y = Y0; while (y < Y1) { const L = 3 + R(3); box(x, y, 1, L, '#'); y += L + 2; } } for (let k = 0; k < 2 * many; k++) box((S ? [9, 15, 3, 10] : [1, 9])[k], Y0 + R(5), 3, 4, '"'); }
+      else if (sty === 4) for (let k = 0; k < 5 * many; k++) disc(...at(), 1.6 + rnd() * 1.6, '"');
+      else if (sty === 5) for (let k = 0; k < 3 * many; k++) { const [x, y] = at(), w = 5 + R(2), h2 = 4 + R(2), d1 = 1 + R(w - 3), d2 = 1 + R(h2 - 3); for (let i = 0; i < w; i++) { if (i !== d1 && i !== d1 + 1) put(x + i, y, '#'); if (i !== w - 2 - d1 && i !== w - 1 - d1) put(x + i, y + h2 - 1, '#'); } for (let j = 1; j < h2 - 1; j++) { if (j !== d2 && j !== d2 + 1) put(x, y + j, '#'); if (rnd() < 0.5) put(x + 1, y + j, '"'); } }
+      else if (sty === 6) for (let y = Y0; y < Y1; y += 4) for (let x = X0 + (y / 4 | 0) % 2 * 2; x < X1; x += 4) { const q = rnd(); if (q > 0.84) box(x, y, 3, 2, '~'); else box(x + R(2), y, q < 0.5 ? 2 : 1, q < 0.3 ? 2 : 1, '#'); }
+      else if (sty === 7) for (let k = 0; k < 2 * many; k++) { const [x, y] = at(); box(x + 1, y + 1, 2, 2, '#'); box(x, y, 4, 1, '~'); box(x, y + 3, 4, 1, '~'); box(x, y, 1, 4, '~'); box(x + 3, y, 1, 4, '~'); }
+      else if (sty === 8) for (let k = 0; k < 4 * many; k++) { const [x, y] = at(), d = rnd() < 0.5 ? 1 : -1; for (let i = 0; i < 4; i++) { put(x + i * d, y + i, '#'); put(x + i * d + d, y + i, '#'); } }
+      else if (sty === 9) { const q = S ? 8 : 5.4, g0 = 0.35 + rnd() * 0.3; for (let a = 0; a < 3.1416; a += 0.05) if (Math.abs(Math.sin(a * 2 + g0)) > 0.42) put(Math.round(cx - Math.cos(a) * q), Math.round(cy - Math.sin(a) * q), '#'); disc(cx - q + 2, cy - 1, 1.4, '"'); }
       for (let k = 0; k < n; k++) {
         const x = R(S ? W / 2 : W), y = S ? R(half) : 4 + R(half - 4), t = rnd(), L = 2 + R(4), v = rnd() < 0.4;
         if (t < 0.42) { for (let q = 0; q < L; q++) put(v ? x : x + q, v ? y + q : y, '#'); if (rnd() < 0.45) for (let q = 1; q < 3; q++) put(v ? x + q : x, v ? y : y + q, '#'); } else if (t < 0.87) { const a = 2 + R(3), b = 2 + R(3); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) if ((i && i < a - 1) || (j && j < b - 1) || rnd() < 0.7) put(x + i, y + j, '"'); } else { const a = 2 + R(2), b = 2 + R(2); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) put(x + i, y + j, '~'); }
@@ -179,7 +196,7 @@
       const seen = new Set(), q = [Math.floor(spawns[0][1]) * W + Math.floor(spawns[0][0])]; seen.add(q[0]); let open = 0; const free = (c) => c === '.' || c === '"' || c === 'x';
       for (const l of g) for (const c of l) if (free(c)) open++;
       for (let k = 0; k < q.length; k++) { const x = q[k] % W, y = Math.floor(q[k] / W); for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < W && b < H && free(g[b][a]) && !seen.has(b * W + a)) { seen.add(b * W + a); q.push(b * W + a); } }
-      const walls = g.flat().filter((c) => c === '#').length / (W * H); if (seen.size !== open || walls < 0.07 || walls > 0.2) continue;
+      const walls = g.flat().filter((c) => c === '#').length / (W * H); if (seen.size !== open || walls < (tr < 120 ? 0.065 : 0.04) || walls > 0.21) continue;
       return { W, H, g: g.map((l) => l.join('')), spawns };
     }
     throw new Error('맵을 만들지 못했어요');
@@ -200,5 +217,5 @@
       if (free(g, o.x, o.y + dy, w)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy, w) && free(g, o.x + Math.sign(s) * 0.05, o.y, w)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { RAR, F, ADM, CREW, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { MAPN, BIO, look, RAR, F, ADM, CREW, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });
