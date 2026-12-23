@@ -41,6 +41,15 @@
     { id: 'storm', name: '먹구름 대왕', rar: 4, role: '보스', say: '천둥을 몰고 다니는 구름 나라 심술쟁이', boss: 1, big: 1.1, hp: 130000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
     { id: 'stormling', name: '꼬마 번개구름', rar: 0, role: '보스', say: '대왕을 졸졸 따라다녀요', hp: 1700, spd: 2.6, rel: 2.2, atk: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, need: 1e9, sup: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, gad: [], stars: [] }
   ]; for (const x of CREW) BY[x.id] = x;
+  // 준비 중인 팡이. 규칙은 다 있지만 상자·뽑기·로봇·팡이 목록에는 안 나와요. 미스틱플라워 쿠키는 모델이 오면 째깍이(tick)를 대신해요. id를 'tick'으로 두고 F의 째깍이 줄과 KIT.tick을 바꾸면 가진 사람의 레벨·트로피·부품이 그대로 이어져요
+  const SOON = [{ id: 'mystic', name: '미스틱플라워 쿠키', rar: 5, role: '지원', soon: 1, say: '밀가루 안개를 부채꼴로 뿌려요. 적은 계속 아프고, 우리 편은 계속 회복해요. 멀리 겨눌수록 좁아져요', hp: 7800 / 1.4, spd: 2.6, rel: 1.75,
+    atk: { k: 'mist', dmg: 220 / 1.4, dps: 320 / 1.4, heal: 420 / 1.4, range: 7.4, near: 3, ang: 100, ang2: 26, t: 7, hold: 2 }, need: 6500,
+    sup: { k: 'arms', name: '허무의 손길', dmg: 700 / 1.4, gap: 0.5, r: 4.8, t: 5 },
+    star: { t: '끝없는 손길: 필살기가 2초 더 길어져요', armsT: 2 }, hyper: '만물의 허무',
+    gad: [{ t: '허무의 찜기: 만두 찜기를 던져 적을 3초 동안 가둬요. 갇힌 적은 움직이지 못하고, 다치지도 회복하지도 않아요', k: 'steam', aim: 1, range: 6.5, r: 1.3, wait: 0.45, s: 3 }, { t: '허무의 안개: 넓게 안개를 뿌려 적을 밀쳐내요(400). 4초 동안 안개 속의 적은 계속 아프고(1초에 300), 느려지고, 앞이 잘 안 보여요 (최고 레벨 기준)', k: 'haze', r: 5.6, s: 4, dmg: 400 / 1.4, dps: 300 / 1.4, slow: 0.35, knock: 1.5 }] }];
+  for (const x of SOON) { x.i = F.length + ADM.length; x.stars = [x.star, { t: '맑은 밀가루: 공격이 우리 편에게 닿으면 멈춤, 느려짐, 묶임 같은 나쁜 효과를 모두 없애 줘요', cleanse: 1 }]; BY[x.id] = x; }
+  // 안개 공격: 멀리 겨눌수록 길고 좁은 부채꼴 [거리, 각도(도)]
+  const mist = (a, len, rng = 1) => { const q = Math.max(0, Math.min(1, (len / rng - a.near) / (a.range - a.near))); return [(a.near + (a.range - a.near) * q) * rng, a.ang + (a.ang2 - a.ang) * Math.sqrt(q)]; };
 
   BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
   // 하이퍼차지 동안: 체력 +hp, 빠르기 spd배, 공격할 때마다 그쪽으로 step만큼 대쉬(피해 없음, 벽은 못 지나가요)하고 late초 뒤에 던져요
@@ -98,7 +107,7 @@
   // 지금 끼고 있는 것. all = 운영자 (레벨과 상관없이 다 써요)
   function kitOf(o, all) { const lv = all ? 9 : o.lv, u = o.use || {}, one = (k) => (lv < PART[k].lv ? -1 : owns(o, k, u[k] || 0, all) ? u[k] || 0 : 0); return { g: one('g'), s: one('s'), r: (u.r || []).filter((i) => owns(o, 'r', i, all)).slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv && owns(o, 'h', 0, all) ? 1 : 0 }; }
   function botKit(lv, rnd) { const c = () => Math.floor(rnd() * 2), a = Math.floor(rnd() * GEAR.length); return { g: lv >= PART.g.lv ? c() : -1, s: lv >= PART.s.lv ? c() : -1, r: [a, (a + 2) % GEAR.length].slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv ? 1 : 0 }; }
-  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } return c; }
+  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'arms') c.t += 1; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } return c; }
 
   // ----- 레벨 -----
   const MAXLV = 9, STARLV = 7; // 7레벨이 되면 스타파워가 열려요
@@ -217,5 +226,5 @@
       if (free(g, o.x, o.y + dy, w)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy, w) && free(g, o.x + Math.sign(s) * 0.05, o.y, w)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { MAPN, BIO, look, RAR, F, ADM, CREW, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { MAPN, BIO, look, RAR, F, ADM, CREW, SOON, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });
