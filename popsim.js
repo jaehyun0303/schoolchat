@@ -337,7 +337,11 @@ class Match {
     const over = q.length - Math.floor(u.bank) - 3; if (over > 0) q.splice(0, over); // 너무 오래된 입력은 버려요
     if (l.length) { const e = l[l.length - 1]; u.dx = e.x; u.dy = e.y; u.seq = e.n; u.idle = 0; } else if (++u.idle > 8) u.dx = u.dy = 0; return l;
   }
-  push(u, l, n) { // l = [[x, y], …], n = 마지막 입력의 번호
+  // l = [[x, y], …], n = 마지막 입력의 번호, c = 보낸 화면의 번호
+  // 같은 계정을 두 기기(탭)에서 켜 두면 가만히 있는 화면의 '멈춤' 입력이 섞여서 투명벽처럼 막혀요. 그래서 지금 조종하는 화면 하나의 입력만 받아요
+  push(u, l, n, c = 0) {
+    const go = l.some((v) => v && Math.hypot(Number(v[0]) || 0, Number(v[1]) || 0) > 0.05), now = this.t;
+    if (u.cid === undefined) { u.cid = c; u.cidT = -9; } else if (c !== u.cid) { if (!go || now - (u.cidT ?? -9) < 1) return; u.cid = c; u.seq = 0; if (u.inq) u.inq.length = 0; } if (go) u.cidT = now;
     if (!u.inq) { u.inq = []; u.idle = 0; u.lq = [0, 0]; } const still = this.wait > 0 || u.dead;
     l.forEach((v, i) => { const x = Number(v && v[0]) || 0, y = Number(v && v[1]) || 0, r = Math.max(1, Math.hypot(x, y)), e = { x: x / r || 0, y: y / r || 0, n: n - l.length + 1 + i }; if (Math.abs(e.x - u.lq[0]) + Math.abs(e.y - u.lq[1]) > 0.2) u.acts++; u.lq = [e.x, e.y]; if (still) { u.dx = e.x; u.dy = e.y; u.seq = e.n; } else u.inq.push(e); });
     if (still) u.inq.length = 0; else if (u.inq.length > 30) u.inq.splice(0, u.inq.length - 30);
@@ -455,7 +459,7 @@ class Match {
   view(me, all) { // all = 관전하는 사람은 모두 볼 수 있어요
     const t = this.t, U = [], dim = !all && !me.dead && this.blind(me);
     for (const u of this.u) { if (u.dead || (!all && !this.sees(me.team, u)) || (dim && u.team !== me.team && dist(u, me) > P.BLIND)) continue; U.push([u.id, f2(u.x), f2(u.y), Math.max(0, Math.round(u.hp)), u.max, f2(u.ang), (u.fx.hide > t ? 1 : 0) | (u.fx.safe > t && !u.ice && !u.tide ? 2 : 0) | (u.fx.shield > t ? 4 : 0) | (u.fx.stun > t && !u.air ? 8 : 0) | (u.fx.slow > t ? 16 : 0) | (u.burn ? 32 : 0) | (u.spin ? 64 : 0) | (this.cell(u.x, u.y) === '"' ? 128 : 0) | (u.fx.spd > t ? 256 : 0) | (u.fx.morph > t ? 512 : 0) | (u.fx.hyp > t ? 1024 : 0) | (u.fx.mark > t ? 2048 : 0) | (u.fx.pow > t ? 4096 : 0) | u.berry << 13 | (this.ponds.length && this.inPond(u) ? 65536 : 0) | (this.blind(u) ? 131072 : 0) | (u.fx.blind > t ? 67108864 : 0) | (u.fx.ward > t ? 134217728 : 0) | (u.tide ? 268435456 : 0) | (u.ice ? 536870912 : 0) | (u.shock ? 262144 : 0) | (u.combo === P.LINK.every - 1 ? 524288 : 0) | (u.fx.ghost > t ? 1048576 : 0) | (u.fx.root > t ? 2097152 : 0) | (u.fx.bomb > t ? 4194304 : 0) | (u.hex ? 8388608 : 0) | (u.s.st.wsh && u.sh > 0 ? Math.min(3, Math.ceil(u.sh / (u.s.st.wsh * u.s.dmg) * 3)) << 24 : 0), this.mode === 'gem' ? u.gems : this.mode === 'star' ? u.star : u.cubes, u.sup >= 1 ? 1 : 0]); }
-    const o = { t: f2(t), w: this.wait > 0 ? f2(this.wait) : 0, u: U, ev: this.ev, me: [me.seq, f2(me.ammo), f2(me.sup), me.back ? f2(me.back - t) : 0, f2(me.v ?? me.s.spd), me.dash || me.tide || me.ice || me.kx || me.ky || me.air || me.fx.stun > t ? 1 : 0, f2(Math.max(0, me.gadT - t)), f2(me.fx.hyp > t ? (me.fx.hyp - t) / P.HYPT : me.hyp), me.berry, Math.round(me.sh)] };
+    const o = { c: me.cid || 0, t: f2(t), w: this.wait > 0 ? f2(this.wait) : 0, u: U, ev: this.ev, me: [me.seq, f2(me.ammo), f2(me.sup), me.back ? f2(me.back - t) : 0, f2(me.v ?? me.s.spd), me.dash || me.tide || me.ice || me.kx || me.ky || me.air || me.fx.stun > t ? 1 : 0, f2(Math.max(0, me.gadT - t)), f2(me.fx.hyp > t ? (me.fx.hyp - t) / P.HYPT : me.hyp), me.berry, Math.round(me.sh)] };
     o.s = this.M.surv ? [new Set(this.u.filter((u) => !u.dead || u.back).map((u) => u.team)).size, f2(this.gas.r)] : this.safes ? this.safes.map((z) => z.hp) : this.score.map((v) => Math.floor(v)); if (this.hold) o.hold = [this.hold.team, Math.ceil(this.hold.until - t)]; if (this.ball) o.ball = [f2(this.ball.x), f2(this.ball.y), this.ball.own]; if (this.turs.size) o.tu = [...this.turs.values()].map((q) => (q.walk ? [q.id, Math.round(q.hp), f2(q.x), f2(q.y)] : [q.id, Math.round(q.hp)]));
     return o;
   }

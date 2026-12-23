@@ -95,7 +95,8 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     }
   }
   let beat = 0, last = Date.now(), acc = 0; // 늦어져도 실제 시간에 맞춰 따라가요
-  const timer = setInterval(() => { const n = Date.now(); acc = Math.min(0.25 * speed, acc + (n - last) / 1000 * speed); last = n; while (acc >= DT) { acc -= DT; tick(); } }, 25); timer.unref();
+  const timer = setInterval(() => { const n = Date.now(), all = acc + (n - last) / 1000 * speed; acc = Math.min(0.25 * speed, all); last = n; const lost = (all - acc) / DT; if (lost > 0.01) for (const m of matches) for (const u of m.u) if (u.inq) u.bank = Math.min(14, (u.bank ?? 6) + lost); // 서버가 잠깐 멈췄던 만큼은 밀린 걸음을 따라잡게 해 줘요
+    while (acc >= DT) { acc -= DT; tick(); } }, 25); timer.unref();
 
   // ---------- 결과 ----------
   async function end(m) {
@@ -127,12 +128,12 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   // ---------- 실시간 ----------
   async function ws(uid, m) {
     const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid);
-    if (m.a === 'in') { if (!u || M.over || u.gone) return; M.push(u, Array.isArray(m.l) ? m.l.slice(-12) : [[m.x, m.y]], m.n | 0); return; }
+    if (m.a === 'in') { if (!u || M.over || u.gone) return; M.push(u, Array.isArray(m.l) ? m.l.slice(-12) : [[m.x, m.y]], m.n | 0, m.c | 0); return; }
     // f: 쏘기. e는 물줄기에서 손을 뗌, w는 파도가 갈 곳
     if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (m.e) { if (u.hose) u.hose.end = 1; return; } if (m.w) { if (u.tide) u.steer = [lim(m.x), lim(m.y), M.t]; return; } if (M.act(() => M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q))) { u.acts += 2; if (m.s) u.nS = (u.nS || 0) + 1; } return; }
     if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, lim(m.x), lim(m.y))))) { u.acts += 2; if (m.a === 'g') u.nG = (u.nG || 0) + 1; } return; }
     if (watch.has(uid)) { const w = watch.get(uid); if (m.a === 'hi') spec(uid, w); else if (m.a === 'sp') look(w, uid, m.d < 0 ? -1 : 1); else if (m.a === 'quit') unwatch(uid); else if (m.a === 'out') { unwatch(uid); outRoom(uid); S(uid, { a: 'idle' }); } return; }
-    if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; u.inq = null; u.seq = 0; S(uid, { a: 'start', ...M.intro(u), vs: M.vs }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }
+    if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; if ((m.c | 0) === (u.cid || 0)) { u.inq = null; u.seq = 0; u.cid = undefined; } S(uid, { a: 'start', ...M.intro(u), vs: M.vs, to: m.c | 0 || -1 }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }
     if (m.a === 'quit') { if (u) quit(uid); return; }
     if (m.a === 'cancel') return unqueue(uid);
     if (m.a === 'emo') { if (u && Date.now() - (u.emoT || 0) > 1500) { u.emoT = Date.now(); const k = Math.max(0, Math.min(5, m.k | 0)); for (const o of M.u) if (o.uid && !o.gone && (o.team === u.team || M.sees(o.team, u))) S(o.uid, { a: 'emo', id: u.id, k }); } return; }
