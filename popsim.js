@@ -123,7 +123,7 @@ class Match {
   }
 
   // ----- 닥터둠: 솟구치는 땅, 인커전, 마녀 -----
-  erupt(u, a) { const x = u.x, y = u.y; this.ev.push(['du', u.id, f2(x), f2(y), a.r, a.t]); this.later.push({ at: this.t + a.t, f: () => this.boom(u, a, x, y, false) }); }
+  erupt(u, a) { const x = u.x, y = u.y; this.ev.push(['du', u.id, f2(x), f2(y), a.r, a.t]); this.later.push({ at: this.t + a.t - 1e-6, f: () => this.boom(u, a, x, y, false) }); }
   incursion(u, a) { // 지구가 내려와 부딪히면 맵의 지형이 모두 부서져요 (축구 골대 옆 벽, 금고, 힘 상자는 남아요)
     const x = u.x, y = u.y; this.ev.push(['in', u.id, f2(x), f2(y), f2(a.r), a.t]);
     this.later.push({ at: this.t + a.t, f: () => { this.g.forEach((l, j) => l.forEach((c, i) => { if (c === '^') this.ev.push(['W', i, j, '.']); if ('#"~^'.includes(c)) l[i] = '.'; })); this.fields.clear(); this.ev.push(['ib', u.id, f2(x), f2(y), f2(a.r)]); this.boom(u, a, x, y, true); } });
