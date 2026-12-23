@@ -17,7 +17,7 @@ class Match {
     const cnt = {}; if (this.M.raid) people = [...people, ...crew(people)]; this.marks = [];
     this.u = people.map((p, id) => {
       const d = BY[p.f], kit = p.kit || P.kitOf({ lv: p.lv }), s = statOf(d, p.lv, kit), k = (cnt[p.team] = (cnt[p.team] || 0) + 1) - 1, sp = this.spawns[p.team];
-      const u = { id, uid: p.uid, nick: p.nick, f: p.f, d, lv: p.lv, s, kit, gadT: 0, hyp: 0, berry: 0, bt: 5, sh: kit.r.includes('shd') ? 900 : 0, team: p.team, bot: !p.uid, slot: k, x: sp[0] + (this.M.team > 1 ? (k - (this.M.team - 1) / 2) * 1.6 : 0), y: sp[1], dx: 0, dy: 0, ang: p.team ? Math.PI / 2 : -Math.PI / 2, max: s.hp, hp: s.hp, ammo: 3, sup: 0, cool: 0, last: -9, seen: -9, dead: false, back: 0, cubes: 0, gems: 0, star: 2, kills: 0, deaths: 0, dealt: 0, fx: {}, burn: null, hist: [], combo: 0, acts: 0, seq: 0, ai: { n: id, err: 0.22 } };
+      const u = { id, uid: p.uid, nick: p.nick, f: p.f, sk: p.sk, d, lv: p.lv, s, kit, gadT: 0, hyp: 0, berry: 0, bt: 5, sh: kit.r.includes('shd') ? 900 : 0, team: p.team, bot: !p.uid, slot: k, x: sp[0] + (this.M.team > 1 ? (k - (this.M.team - 1) / 2) * 1.6 : 0), y: sp[1], dx: 0, dy: 0, ang: p.team ? Math.PI / 2 : -Math.PI / 2, max: s.hp, hp: s.hp, ammo: 3, sup: 0, cool: 0, last: -9, seen: -9, dead: false, back: 0, cubes: 0, gems: 0, star: 2, kills: 0, deaths: 0, dealt: 0, fx: {}, burn: null, hist: [], combo: 0, acts: 0, seq: 0, ai: { n: id, err: 0.22 } };
       if (d.boss) { u.big = d.big; u.x = sp[0]; s.hp = u.max = u.hp = Math.round(s.hp * (1 + (p.lv - 1) * 0.1)); } if (this.M.raid && u.team) { u.regen = Infinity; if (!d.boss) u.dead = true; }
       return u;
     });
@@ -400,7 +400,7 @@ class Match {
     o.s = this.M.surv ? [new Set(this.u.filter((u) => !u.dead || u.back).map((u) => u.team)).size, f2(this.gas.r)] : this.safes ? this.safes.map((z) => z.hp) : this.score.map((v) => Math.floor(v)); if (this.hold) o.hold = [this.hold.team, Math.ceil(this.hold.until - t)]; if (this.ball) o.ball = [f2(this.ball.x), f2(this.ball.y), this.ball.own]; if (this.turs.size) o.tu = [...this.turs.values()].map((q) => (q.walk ? [q.id, Math.round(q.hp), f2(q.x), f2(q.y)] : [q.id, Math.round(q.hp)]));
     return o;
   }
-  intro(me) { return { mode: this.mode, W: this.W, H: this.H, g: this.g.map((l) => l.join('')), team: me.team, you: me.id, ponds: this.ponds.map((q) => [q.u.id, f2(q.x), f2(q.y), f2(q.r), f2(q.until - this.t)]), items: [...this.items.values()].map((i) => [i.id, i.k, f2(i.x), f2(i.y), i.own]), turs: [...this.turs.values()].map((q) => [q.id, q.u.id, f2(q.x), f2(q.y), q.max]), ps: this.u.map((u) => ({ id: u.id, nick: u.nick, f: u.f, lv: u.lv, kit: u.kit, team: u.team, bot: !u.uid })) }; }
+  intro(me) { return { mode: this.mode, W: this.W, H: this.H, g: this.g.map((l) => l.join('')), team: me.team, you: me.id, ponds: this.ponds.map((q) => [q.u.id, f2(q.x), f2(q.y), f2(q.r), f2(q.until - this.t)]), items: [...this.items.values()].map((i) => [i.id, i.k, f2(i.x), f2(i.y), i.own]), turs: [...this.turs.values()].map((q) => [q.id, q.u.id, f2(q.x), f2(q.y), q.max]), ps: this.u.map((u) => ({ id: u.id, nick: u.nick, f: u.f, sk: u.sk, lv: u.lv, kit: u.kit, team: u.team, bot: !u.uid })) }; }
 }
 Match.prototype.spin = Match.prototype.spin_;
 module.exports = { Match, DT };

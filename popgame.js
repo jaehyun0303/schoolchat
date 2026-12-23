@@ -1,7 +1,7 @@
 'use strict';
 // 💥 디톡 팡팡 — 저장(팡이·상자·트로피), 짝 찾기, 방, 경기 진행
 const crypto = require('node:crypto');
-const P = require('./public/popmap.js'), E = require('./public/popevent.js');
+const P = require('./public/popmap.js'), E = require('./public/popevent.js'), K = require('./public/popskin.js');
 const { Match, DT } = require('./popsim');
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS pop_players (
@@ -39,7 +39,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   function lock(uid, fn) { const j = (jobs.get(uid) || Promise.resolve()).catch(() => {}).then(fn); jobs.set(uid, j); j.catch(() => {}).finally(() => { if (jobs.get(uid) === j) jobs.delete(uid); }); return j; }
   const clan = require('./popclan')({ client, get, run, all, S, lock, isOnline });
   const fresh = () => ({ coins: 50, tok: 0, stars: 0, f: { pencil: { lv: 1, pp: 0, tr: 0 } }, box: { s: 1, b: 0, m: 0 }, road: [], best: 0, dry: 0, day: '', dayTok: 0, starDay: {}, plays: 0, wins: 0, sel: 'pencil' });
-  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; for (const f of gifts.get(uid) || []) if (P.BY[f] && !p.f[f]) p.f = { ...p.f, [f]: { lv: P.BY[f].adm ? P.MAXLV : 1, pp: 0, tr: 0 } }; p.adm = await isAdmin(uid) || undefined; if (p.adm) { for (const f of [...P.F, ...P.ADM]) if (!p.f[f.id]) p.f[f.id] = { lv: P.BY[f.id].adm ? P.MAXLV : 1, pp: 0, tr: 0 }; } else for (const f of P.ADM) if (p.f[f.id] && !(gifts.get(uid) || []).includes(f.id)) { delete p.f[f.id]; if (p.sel === f.id) p.sel = 'pencil'; } E.sync(p, evNow()); return p; }
+  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; for (const f of gifts.get(uid) || []) if (P.BY[f] && !p.f[f]) p.f = { ...p.f, [f]: { lv: P.BY[f].adm ? P.MAXLV : 1, pp: 0, tr: 0 } }; p.adm = await isAdmin(uid) || undefined; if (p.adm) { for (const f of [...P.F, ...P.ADM]) if (!p.f[f.id]) p.f[f.id] = { lv: P.BY[f.id].adm ? P.MAXLV : 1, pp: 0, tr: 0 }; } else for (const f of P.ADM) if (p.f[f.id] && !(gifts.get(uid) || []).includes(f.id)) { delete p.f[f.id]; if (p.sel === f.id) p.sel = 'pencil'; } E.sync(p, evNow()); K.st(p); return p; }
   const total = (p) => Object.values(p.f).reduce((a, x) => a + x.tr, 0);
   const save = (uid, p) => { p.best = Math.max(p.best, total(p)); return run('INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, trophies = excluded.trophies', [uid, JSON.stringify({ ...p, adm: undefined }), total(p)]); };
   const show = (p) => ({ ...p, evt: evNow(), tr: total(p), today: p.day === day() ? p.dayTok : 0, stars1: Object.keys(P.MODES).filter((m) => p.starDay[m] !== day()) });
@@ -48,7 +48,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   const live = new Map(), watch = new Map(); // uid → 경기 (watch = 친선 전투를 보고 있는 사람)
   const matches = new Set(), queues = new Map(), rooms = new Map(), inRoom = new Map(), invT = new Map();
   const mineF = (p, f) => (Object.hasOwn(p.f, f) ? f : Object.hasOwn(p.f, p.sel) ? p.sel : 'pencil');
-  async function person(uid, f) { const p = await lock(uid, () => load(uid)); f = mineF(p, String(f)); return { uid, nick: await nickOf(uid), f, lv: p.f[f].lv, tr: p.f[f].tr, kit: P.kitOf(p.f[f], p.adm) }; }
+  async function person(uid, f) { const p = await lock(uid, () => load(uid)); f = mineF(p, String(f)); return { uid, nick: await nickOf(uid), f, lv: p.f[f].lv, tr: p.f[f].tr, kit: P.kitOf(p.f[f], p.adm), sk: K.worn(p, f) }; }
   function unqueue(uid) { for (const [m, q] of queues) { const k = q.findIndex((x) => x.uid === uid); if (k >= 0) { q.splice(k, 1); if (!q.length) queues.delete(m); else tell(m, q); } } }
   const tell = (m, q) => { const now = Date.now(), max = P.MODES[m].n; for (const x of q) { const n = near(q, x, now, max).length; if (n !== x.n) { x.n = n; S(x.uid, { a: 'q', mode: m, n, max, left: Math.max(0, Math.ceil((x.at - now) / 1000)) }); } } };
   function pair() { // 오래 기다린 사람부터
@@ -60,7 +60,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     const r = rooms.get(inRoom.get(uid)); inRoom.delete(uid); if (!r) return; r.ps = r.ps.filter((x) => x.uid !== uid);
     if (!r.ps.length) rooms.delete(r.code); else { if (r.host === uid) r.host = r.ps[0].uid; showRoom(r); }
   }
-  const showRoom = (r) => { for (const x of r.ps) S(x.uid, { a: 'room', code: r.code, mode: r.mode, vs: r.vs, map: r.map | 0, bots: r.bots, host: r.host, ps: r.ps.map(({ uid, nick, f, lv, s }) => ({ uid, nick, f, lv, s })) }); };
+  const showRoom = (r) => { for (const x of r.ps) S(x.uid, { a: 'room', code: r.code, mode: r.mode, vs: r.vs, map: r.map | 0, bots: r.bots, host: r.host, ps: r.ps.map(({ uid, nick, f, lv, s, sk }) => ({ uid, nick, f, lv, s, sk })) }); };
   // 친선 전투: 자리 s는 0부터(팀 = s ÷ 팀 인원), -1은 관전. 빈자리는 양 팀에 번갈아 채워요
   const SEATS = 6; // 관전 자리
   const BOTLV = [null, { lv: 2, err: 0.42 }, { lv: 5, err: 0.22 }, { lv: 9, err: 0.08 }];
@@ -198,6 +198,9 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     // ---------- 이벤트 뽑기 ----------
     act('ev/pull', (p, b) => { if (!evNow()) return '이벤트가 끝났어요.'; const n = Number(b.n); if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (p.ev.b < E.COST * n) return '여우폭탄 구슬이 부족해요. 퀘스트를 깨면 받을 수 있어요.'; return { got: E.pull(p, n, rnd) }; });
     act('ev/pick', (p, b) => { if (!evNow()) return '이벤트가 끝났어요.'; const f = String(b.f); if (!E.PICKS.includes(f)) return '레제와 시부키 중에서 골라 주세요.'; if (!E.canPick(p.ev)) return `${E.GOAL}번을 뽑으면 고를 수 있어요.`; p.ev.k++; return { got: [E.give(p, f)] }; });
+    // ---------- 스킨: 코인으로 뽑고 갈아입어요 ----------
+    act('skin/pull', (p, b) => { if (!evNow()) return '스킨 뽑기가 끝났어요.'; const n = Number(b.n); if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (!K.left(p).length) return '스킨을 모두 모았어요!'; if (p.coins < K.COST * n) return '코인이 부족해요.'; return { got: K.pull(p, n, rnd) }; });
+    act('skin/wear', (p, b) => (K.wear(p, String(b.f), b.id ? String(b.id) : '') ? {} : '입을 수 없는 스킨이에요.'));
     act('ev/seen', (p) => { if (p.ev) p.ev.seen = 1; return {}; });
     act('sel', (p, b) => { const f = String(b.f); if (!Object.hasOwn(p.f, f)) return '아직 없는 팡이예요.'; p.sel = f; return {}; });
   }
