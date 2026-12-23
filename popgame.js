@@ -127,12 +127,12 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   // ---------- 실시간 ----------
   async function ws(uid, m) {
     const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid);
-    if (m.a === 'in') { if (!u || M.over || u.gone) return; const x = Number(m.x) || 0, y = Number(m.y) || 0, l = Math.max(1, Math.hypot(x, y)); if (!Number.isFinite(l)) return; if (Math.abs(x / l - u.dx) + Math.abs(y / l - u.dy) > 0.2) u.acts++; u.dx = x / l; u.dy = y / l; u.seq = m.n | 0; u.lastIn = Date.now(); return; }
+    if (m.a === 'in') { if (!u || M.over || u.gone) return; M.push(u, Array.isArray(m.l) ? m.l.slice(-12) : [[m.x, m.y]], m.n | 0); return; }
     // f: 쏘기. e는 물줄기에서 손을 뗌, w는 파도가 갈 곳
     if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (m.e) { if (u.hose) u.hose.end = 1; return; } if (m.w) { if (u.tide) u.steer = [lim(m.x), lim(m.y), M.t]; return; } if (M.act(() => M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q))) { u.acts += 2; if (m.s) u.nS = (u.nS || 0) + 1; } return; }
     if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, lim(m.x), lim(m.y))))) { u.acts += 2; if (m.a === 'g') u.nG = (u.nG || 0) + 1; } return; }
     if (watch.has(uid)) { const w = watch.get(uid); if (m.a === 'hi') spec(uid, w); else if (m.a === 'sp') look(w, uid, m.d < 0 ? -1 : 1); else if (m.a === 'quit') unwatch(uid); else if (m.a === 'out') { unwatch(uid); outRoom(uid); S(uid, { a: 'idle' }); } return; }
-    if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; S(uid, { a: 'start', ...M.intro(u), vs: M.vs }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }
+    if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; u.inq = null; u.seq = 0; S(uid, { a: 'start', ...M.intro(u), vs: M.vs }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }
     if (m.a === 'quit') { if (u) quit(uid); return; }
     if (m.a === 'cancel') return unqueue(uid);
     if (m.a === 'emo') { if (u && Date.now() - (u.emoT || 0) > 1500) { u.emoT = Date.now(); const k = Math.max(0, Math.min(5, m.k | 0)); for (const o of M.u) if (o.uid && !o.gone && (o.team === u.team || M.sees(o.team, u))) S(o.uid, { a: 'emo', id: u.id, k }); } return; }
@@ -202,7 +202,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     // ---------- 스킨: 코인으로 뽑고 갈아입어요 ----------
     act('skin/pull', (p, b) => { if (!evNow()) return '스킨 뽑기가 끝났어요.'; const n = Number(b.n), ban = String(b.ban || 'sea'); if (!Object.hasOwn(K.BAN, ban)) return '없는 배너예요.'; if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (!K.left(p, ban).length) return '이 배너의 스킨을 모두 모았어요!'; if (p.coins < K.COST * n) return '코인이 부족해요.'; return { got: K.pull(p, n, rnd, ban) }; });
     act('skin/wear', (p, b) => (K.wear(p, String(b.f), b.id ? String(b.id) : '') ? {} : '입을 수 없는 스킨이에요.'));
-    act('skin/seen', (p) => { K.st(p).seen = 1; return {}; });
+    act('skin/seen', (p, d) => { const b = K.BAN[Object.hasOwn(K.BAN, d.ban) ? d.ban : 'sea']; K.st(p)[b.film] = 1; return {}; });
     act('ev/seen', (p) => { if (p.ev) p.ev.seen = 1; return {}; });
     act('sel', (p, b) => { const f = String(b.f); if (!Object.hasOwn(p.f, f)) return '아직 없는 팡이예요.'; p.sel = f; return {}; });
   }

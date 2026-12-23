@@ -41,7 +41,7 @@ class Match {
   hurt(u, n, by, o = {}) {
     if (u.dead || this.over || u.fx.safe > this.t) return; if (by && by.team !== u.team && this.warded(u)) return; if (u.hex && by && by.team !== u.team) return this.grab(u, n, by);
     if (u.fx.shield > this.t) n *= 1 - u.fx.shieldN;
-    if (u.fx.hyp > this.t) n *= 0.85; if (u.tide) n *= 0.6; if (u.s.st.low && u.hp < u.max * 0.4) n *= 1 - u.s.st.low;
+    if (u.fx.hyp > this.t) n *= 0.85; if (u.s.st.low && u.hp < u.max * 0.4) n *= 1 - u.s.st.low;
     const mk = by && !o.sup && u.fx.mark > this.t && u.markBy === by.id; if (mk) n *= 1 + by.s.st.mark;
     if (by && by.kit.r.includes('eye')) { u.fx.rev = this.t + 2.5; u.revT = by.team; }
     n = Math.round(n); u.shT = this.t; if (u.sh > 0) { const q = Math.min(u.sh, n); u.sh -= q; u.hp += q; } u.hp -= n; u.last = this.t; u.seen = this.t; this.ev.push(o.el ? ['h', u.id, n, by ? by.id : -1, 3] : o.gr || mk ? ['h', u.id, n, by ? by.id : -1, o.gr ? 1 : 2] : ['h', u.id, n, by ? by.id : -1]);
@@ -87,14 +87,16 @@ class Match {
     const h = u.hose, t = this.t; if (t < h.at - 1e-6) return; if (t > h.until || (h.end && h.n)) { u.hose = null; return; }
     if (u.fx.stun > t || u.dash || (this.ball && this.ball.own === u.id)) return; const c = this.sip(u, h.a); if (u.ammo < c) { u.hose = null; return; }
     u.ammo -= c; h.n++; h.at = Math.max(h.at, t - 0.05) + h.a.gap; u.ang = h.ang; u.seen = u.last = u.hoseT = t; u.fx.hide = 0; this.ev.push(['s', u.id, 'atk', f2(h.ang)]);
-    const an = h.ang + (this.rnd() - 0.5) * h.a.spread * Math.PI / 180; this.bullet(u, h.a, u.x + Math.cos(an) * 0.45, u.y + Math.sin(an) * 0.45, an);
+    this.bullet(u, h.a, u.x + Math.cos(h.ang) * 0.45, u.y + Math.sin(h.ang) * 0.45, h.ang); // 물결은 나간 방향 그대로 가요. 화면의 휘어진 물줄기도 같은 점들을 이은 거라 판정이 똑같이 휘어요
   }
-  tide(u, a) { const T = a.t + (u.s.st.tideT || 0), sea = { u, a, pts: [], at: this.t + 0.1 }; this.seas.push(sea); u.tide = { a, sea, until: this.t + T, pt: 0, vx: Math.cos(u.ang) * a.sp, vy: Math.sin(u.ang) * a.sp }; u.hose = u.steer = null; u.fx.root = 0; this.ev.push(['td', u.id, T, f2(a.r)]); }
+  tide(u, a) { const T = a.t + (u.s.st.tideT || 0), sea = { u, a, pts: [], at: this.t + 0.1 }; this.seas.push(sea); u.tide = { a, sea, until: this.t + T, pt: 0, hd: u.ang, w: 0, v: a.sp }; u.hose = u.steer = u.burn = u.shock = null; u.kx = u.ky = 0; u.fx.root = 0; u.fx.safe = Math.max(u.fx.safe || 0, u.tide.until); /* 파도인 동안은 무적이에요 */ this.ev.push(['td', u.id, T, f2(a.r)]); }
   stepTide(u) { // 가리킨 곳으로 밀려가요. 물 위도 지나가요
     const q = u.tide, a = q.a, t = this.t; if (t >= q.until) { u.tide = null; if (!P.free(this.g, u.x, u.y)) this.unstick(u); this.ev.push(['te', u.id, f2(u.x), f2(u.y), f2(a.end.r)]); this.boom(u, a.end, u.x, u.y, true); return; }
     if (t >= q.pt) { q.pt = t + 0.15; q.sea.pts.push([u.x, u.y, t + a.stay]); }
-    const s = u.steer && t - u.steer[2] < 0.5 ? u.steer : u.dx || u.dy ? [u.dx * 9, u.dy * 9] : [q.vx, q.vy], l = Math.hypot(s[0], s[1]), v = u.fx.stun > t ? 0 : a.sp * Math.min(1, l / 0.8) * (u.fx.slow > t ? 1 - u.fx.slowN * 0.5 : 1); q.vx += (s[0] / (l || 1) * v - q.vx) * 0.35; q.vy += (s[1] / (l || 1) * v - q.vy) * 0.35;
-    if (v > 1) u.ang = Math.atan2(q.vy, q.vx); u.seen = u.last = t; P.move(this.g.map((r) => (r.includes('~') ? r.map((c) => (c === '~' ? '.' : c)) : r)), u, q.vx * DT, q.vy * DT);
+    const s = u.steer && t - u.steer[2] < 0.5 ? u.steer : u.dx || u.dy ? [u.dx * 9, u.dy * 9] : [Math.cos(q.hd) * 9, Math.sin(q.hd) * 9], l = Math.hypot(s[0], s[1]), to = l > 0.3 ? Math.atan2(s[1], s[0]) : q.hd, df = Math.atan2(Math.sin(to - q.hd), Math.cos(to - q.hd));
+    // 배처럼 둥글게 돌아요. 많이 꺾을수록 느려져서 제자리를 맴돌지 않아요
+    q.w += (Math.max(-6, Math.min(6, df * 7)) - q.w) * 0.45; q.hd += q.w * DT; const v = u.fx.stun > t ? 0 : a.sp * Math.min(1, l / 1.4) * (0.45 + 0.55 * Math.max(0, Math.cos(df))) * (u.fx.slow > t ? 1 - u.fx.slowN * 0.5 : 1); q.v += (v - q.v) * 0.3;
+    u.ang = q.hd; u.seen = u.last = t; P.move(this.g.map((r) => (r.includes('~') ? r.map((c) => (c === '~' ? '.' : c)) : r)), u, Math.cos(q.hd) * q.v * DT, Math.sin(q.hd) * q.v * DT);
   }
   stepSeas() { // 파도에 부딪히거나 남은 바닷물 위에 있으면 아파요
     const t = this.t; this.seas = this.seas.filter((q) => {
@@ -229,7 +231,7 @@ class Match {
   }
   foes(team) { return [...this.u.filter((o) => o.team !== team && !o.dead), ...[...this.turs.values()].filter((o) => o.team !== team)]; }
   strike(o, n, u, a, sup, fx, fy) { // 맞은 상대에게 피해와 효과
-    if (!o.tur && this.warded(o)) return;
+    if (!o.tur && (this.warded(o) || o.tide || o.ice)) return; // 파도나 얼음일 때는 피해도 효과도 없어요
     if (o.tur) { o.hp -= n; this.ev.push(['T', o.id, Math.max(0, Math.round(o.hp))]); if (o.hp <= 0) this.turs.delete(o.id); if (!sup) u.sup = Math.min(1, u.sup + n / u.d.need / 2 * u.s.sup); return; }
     this.hurt(o, n, u, { sup, gr: a.gr }); if (o.dead || o.hex) return; if (a.curse && !(o.fx.safe > this.t)) { o.burn = { t: this.t + a.curse.t - 0.1, n: a.curse.dps * u.s.dmg, at: this.t + 0.5, by: u, sup }; o.fx.blind = this.t + a.curse.t; } if (o.big) { if (a.slow) { o.fx.slow = this.t + 1.5; o.fx.slowN = Math.min(0.2, a.slow); } if (a.burn) o.burn = { t: this.t + 2, n: a.burn * u.s.dmg / 2, at: this.t + 0.5, by: u }; return; } // 보스는 안 밀리고 안 멈춰요
     if (sup && u.s.st.mark) { o.fx.mark = this.t + 6; o.markBy = u.id; }
@@ -328,12 +330,24 @@ class Match {
     if (this.groves.length) this.stepGroves(); if (this.seas.length) this.stepSeas(); if (this.icew.length) this.stepIce();
     this.stepMode();
   }
+  // 사람의 걷기: 화면이 0.05초마다 하나씩 보낸 입력을 순서대로 써요. 렉으로 한꺼번에 도착하면 밀린 만큼 이어서 걸어요.
+  // bank는 실제로 지난 시간만큼만 쌓여서 입력을 많이 보내도 더 빨리 걸을 수 없어요
+  take(u) {
+    const q = u.inq; u.bank = Math.min(14, (u.bank ?? 6) + 1.02); const n = Math.min(Math.floor(u.bank), q.length > 3 ? Math.min(4, q.length - 1) : Math.min(1, q.length)), l = q.splice(0, n); u.bank -= n;
+    const over = q.length - Math.floor(u.bank) - 3; if (over > 0) q.splice(0, over); // 너무 오래된 입력은 버려요
+    if (l.length) { const e = l[l.length - 1]; u.dx = e.x; u.dy = e.y; u.seq = e.n; u.idle = 0; } else if (++u.idle > 8) u.dx = u.dy = 0; return l;
+  }
+  push(u, l, n) { // l = [[x, y], …], n = 마지막 입력의 번호
+    if (!u.inq) { u.inq = []; u.idle = 0; u.lq = [0, 0]; } const still = this.wait > 0 || u.dead;
+    l.forEach((v, i) => { const x = Number(v && v[0]) || 0, y = Number(v && v[1]) || 0, r = Math.max(1, Math.hypot(x, y)), e = { x: x / r || 0, y: y / r || 0, n: n - l.length + 1 + i }; if (Math.abs(e.x - u.lq[0]) + Math.abs(e.y - u.lq[1]) > 0.2) u.acts++; u.lq = [e.x, e.y]; if (still) { u.dx = e.x; u.dy = e.y; u.seq = e.n; } else u.inq.push(e); });
+    if (still) u.inq.length = 0; else if (u.inq.length > 30) u.inq.splice(0, u.inq.length - 30);
+  }
   stepUnit(u) {
     const t = this.t; if (u.fox && !(u.fx.hyp > t)) { u.fox = false; this.remax(u); }
-    if (u.dead) { if (u.back && t >= u.back) { u.back = 0; u.dead = false; u.hp = u.max; u.ammo = 3; u.kx = u.ky = 0; let sp = this.spawns[u.team]; if (this.M.surv) { const m = this.u.find((v) => v.team === u.team && !v.dead); if (m) sp = [m.x, m.y]; } u.x = sp[0]; u.y = sp[1]; if (!this.M.surv) { const x = u.x + (u.slot - 1) * 1.5; if (P.free(this.g, x, u.y)) u.x = x; } u.fx = { safe: t + 2 }; u.hist = []; this.ev.push(['n', u.id, f2(u.x), f2(u.y)]); } return; }
+    const ins = u.inq && !u.bot ? this.take(u) : null; if (u.dead) { if (u.back && t >= u.back) { u.back = 0; u.dead = false; u.hp = u.max; u.ammo = 3; u.kx = u.ky = 0; let sp = this.spawns[u.team]; if (this.M.surv) { const m = this.u.find((v) => v.team === u.team && !v.dead); if (m) sp = [m.x, m.y]; } u.x = sp[0]; u.y = sp[1]; if (!this.M.surv) { const x = u.x + (u.slot - 1) * 1.5; if (P.free(this.g, x, u.y)) u.x = x; } u.fx = { safe: t + 2 }; u.hist = []; this.ev.push(['n', u.id, f2(u.x), f2(u.y)]); } return; }
     if (u.q) this.burst(u); if (u.hose) this.stepHose(u);
     const stun = u.fx.stun > t, ox = u.x, oy = u.y; let v = (u.fx.root > t || u.ice ? 0 : u.s.spd) * (u.fx.slow > t ? 1 - u.fx.slowN : 1) * (u.fx.spd > t ? u.fx.spdN : 1) * (u.fx.hyp > t ? (u.d.hyp ? u.d.hyp.spd : 1.2) : 1) * (u.kit.r.includes('spd') && this.cell(u.x, u.y) === '"' ? 1.2 : 1); if (this.ball && this.ball.own === u.id) v *= 0.88; u.v = v;
-    if (u.tide) this.stepTide(u); else if (u.dash) { const d = u.dash, s = d.a.free ? Math.min(d.left, d.a.sp * DT) : d.a.sp * DT; const bx = u.x, by = u.y; if (d.ghost) { if (d.left <= s) [u.x, u.y] = d.ghost; else { u.x += d.x * s; u.y += d.y * s; } } else { if (d.a.brk) this.smash(u.x + d.x * 0.9, u.y + d.y * 0.9, 0.6); P.move(this.g, u, d.x * s, d.y * s); } d.left -= s; if (!d.a.free) for (const o of this.foes(u.team)) if (!d.hit.has(o) && dist(o, u) < d.a.r + 0.3) { d.hit.add(o); this.strike(o, this.dmgOf(u, d.a), u, d.a, true, d.x, d.y); if (d.third) { d.third = false; this.link(u, o, true); } } if (this.safes && !d.a.free) { const z = this.safes[1 - u.team]; if (!d.hit.has('z') && dist(z, u) < 2.3) { d.hit.add('z'); this.hitSafe(z, this.dmgOf(u, d.a), u); } } if (d.left <= 1e-6 || (!d.ghost && Math.hypot(u.x - bx, u.y - by) < s * 0.2)) { if (d.ghost && !P.free(this.g, u.x, u.y)) this.unstick(u); u.dash = null; } } else if (!stun) P.move(this.g, u, u.dx * v * DT, u.dy * v * DT);
+    if (u.tide) this.stepTide(u); else if (u.dash) { const d = u.dash, s = d.a.free ? Math.min(d.left, d.a.sp * DT) : d.a.sp * DT; const bx = u.x, by = u.y; if (d.ghost) { if (d.left <= s) [u.x, u.y] = d.ghost; else { u.x += d.x * s; u.y += d.y * s; } } else { if (d.a.brk) this.smash(u.x + d.x * 0.9, u.y + d.y * 0.9, 0.6); P.move(this.g, u, d.x * s, d.y * s); } d.left -= s; if (!d.a.free) for (const o of this.foes(u.team)) if (!d.hit.has(o) && dist(o, u) < d.a.r + 0.3) { d.hit.add(o); this.strike(o, this.dmgOf(u, d.a), u, d.a, true, d.x, d.y); if (d.third) { d.third = false; this.link(u, o, true); } } if (this.safes && !d.a.free) { const z = this.safes[1 - u.team]; if (!d.hit.has('z') && dist(z, u) < 2.3) { d.hit.add('z'); this.hitSafe(z, this.dmgOf(u, d.a), u); } } if (d.left <= 1e-6 || (!d.ghost && Math.hypot(u.x - bx, u.y - by) < s * 0.2)) { if (d.ghost && !P.free(this.g, u.x, u.y)) this.unstick(u); u.dash = null; } } else if (!stun) for (const e of ins || [{ x: u.dx, y: u.dy }]) P.move(this.g, u, e.x * v * DT, e.y * v * DT);
     if ((u.dash && u.dash.ghost) || u.tide || u.ice) u.kx = u.ky = 0;
     if (u.kx || u.ky) { P.move(this.g, u, u.kx * DT, u.ky * DT); u.kx *= 0.82; u.ky *= 0.82; if (Math.hypot(u.kx, u.ky) < 0.3) u.kx = u.ky = 0; }
     u.mx = (u.x - ox) / DT; u.my = (u.y - oy) / DT; if (!u.q && Math.hypot(u.dx, u.dy) > 0.1 && t - u.seen > 0.35) u.ang = Math.atan2(u.dy, u.dx);
@@ -440,7 +454,7 @@ class Match {
   // ----- 화면으로 보낼 것 (숨은 상대는 빼요) -----
   view(me, all) { // all = 관전하는 사람은 모두 볼 수 있어요
     const t = this.t, U = [], dim = !all && !me.dead && this.blind(me);
-    for (const u of this.u) { if (u.dead || (!all && !this.sees(me.team, u)) || (dim && u.team !== me.team && dist(u, me) > P.BLIND)) continue; U.push([u.id, f2(u.x), f2(u.y), Math.max(0, Math.round(u.hp)), u.max, f2(u.ang), (u.fx.hide > t ? 1 : 0) | (u.fx.safe > t && !u.ice ? 2 : 0) | (u.fx.shield > t ? 4 : 0) | (u.fx.stun > t && !u.air ? 8 : 0) | (u.fx.slow > t ? 16 : 0) | (u.burn ? 32 : 0) | (u.spin ? 64 : 0) | (this.cell(u.x, u.y) === '"' ? 128 : 0) | (u.fx.spd > t ? 256 : 0) | (u.fx.morph > t ? 512 : 0) | (u.fx.hyp > t ? 1024 : 0) | (u.fx.mark > t ? 2048 : 0) | (u.fx.pow > t ? 4096 : 0) | u.berry << 13 | (this.ponds.length && this.inPond(u) ? 65536 : 0) | (this.blind(u) ? 131072 : 0) | (u.fx.blind > t ? 67108864 : 0) | (u.fx.ward > t ? 134217728 : 0) | (u.tide ? 268435456 : 0) | (u.ice ? 536870912 : 0) | (u.shock ? 262144 : 0) | (u.combo === P.LINK.every - 1 ? 524288 : 0) | (u.fx.ghost > t ? 1048576 : 0) | (u.fx.root > t ? 2097152 : 0) | (u.fx.bomb > t ? 4194304 : 0) | (u.hex ? 8388608 : 0) | (u.s.st.wsh && u.sh > 0 ? Math.min(3, Math.ceil(u.sh / (u.s.st.wsh * u.s.dmg) * 3)) << 24 : 0), this.mode === 'gem' ? u.gems : this.mode === 'star' ? u.star : u.cubes, u.sup >= 1 ? 1 : 0]); }
+    for (const u of this.u) { if (u.dead || (!all && !this.sees(me.team, u)) || (dim && u.team !== me.team && dist(u, me) > P.BLIND)) continue; U.push([u.id, f2(u.x), f2(u.y), Math.max(0, Math.round(u.hp)), u.max, f2(u.ang), (u.fx.hide > t ? 1 : 0) | (u.fx.safe > t && !u.ice && !u.tide ? 2 : 0) | (u.fx.shield > t ? 4 : 0) | (u.fx.stun > t && !u.air ? 8 : 0) | (u.fx.slow > t ? 16 : 0) | (u.burn ? 32 : 0) | (u.spin ? 64 : 0) | (this.cell(u.x, u.y) === '"' ? 128 : 0) | (u.fx.spd > t ? 256 : 0) | (u.fx.morph > t ? 512 : 0) | (u.fx.hyp > t ? 1024 : 0) | (u.fx.mark > t ? 2048 : 0) | (u.fx.pow > t ? 4096 : 0) | u.berry << 13 | (this.ponds.length && this.inPond(u) ? 65536 : 0) | (this.blind(u) ? 131072 : 0) | (u.fx.blind > t ? 67108864 : 0) | (u.fx.ward > t ? 134217728 : 0) | (u.tide ? 268435456 : 0) | (u.ice ? 536870912 : 0) | (u.shock ? 262144 : 0) | (u.combo === P.LINK.every - 1 ? 524288 : 0) | (u.fx.ghost > t ? 1048576 : 0) | (u.fx.root > t ? 2097152 : 0) | (u.fx.bomb > t ? 4194304 : 0) | (u.hex ? 8388608 : 0) | (u.s.st.wsh && u.sh > 0 ? Math.min(3, Math.ceil(u.sh / (u.s.st.wsh * u.s.dmg) * 3)) << 24 : 0), this.mode === 'gem' ? u.gems : this.mode === 'star' ? u.star : u.cubes, u.sup >= 1 ? 1 : 0]); }
     const o = { t: f2(t), w: this.wait > 0 ? f2(this.wait) : 0, u: U, ev: this.ev, me: [me.seq, f2(me.ammo), f2(me.sup), me.back ? f2(me.back - t) : 0, f2(me.v ?? me.s.spd), me.dash || me.tide || me.ice || me.kx || me.ky || me.air || me.fx.stun > t ? 1 : 0, f2(Math.max(0, me.gadT - t)), f2(me.fx.hyp > t ? (me.fx.hyp - t) / P.HYPT : me.hyp), me.berry, Math.round(me.sh)] };
     o.s = this.M.surv ? [new Set(this.u.filter((u) => !u.dead || u.back).map((u) => u.team)).size, f2(this.gas.r)] : this.safes ? this.safes.map((z) => z.hp) : this.score.map((v) => Math.floor(v)); if (this.hold) o.hold = [this.hold.team, Math.ceil(this.hold.until - t)]; if (this.ball) o.ball = [f2(this.ball.x), f2(this.ball.y), this.ball.own]; if (this.turs.size) o.tu = [...this.turs.values()].map((q) => (q.walk ? [q.id, Math.round(q.hp), f2(q.x), f2(q.y)] : [q.id, Math.round(q.hp)]));
     return o;

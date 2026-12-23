@@ -2,8 +2,8 @@
 /* 🏖️ 디톡 팡팡 스킨 — 서버와 화면이 같이 쓰는 규칙: 스킨 목록과 코인 뽑기
    코인은 게임으로만 얻어요. 스킨은 모습과 이펙트만 바뀌고 능력치는 똑같아요. */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(require('./popmap.js')); else root.PopSkin = make(root.PopMap); })(this, (P) => {
-  // 배너: 스킨마다 나오는 배너가 달라요. dry는 '꼭 나오기까지' 센 수를 넣는 칸이라 배너끼리 안 섞여요. film은 처음 들어갈 때 나오는 컷씬이 있는지
-  const BAN = { sea: { name: '여름 바다', sub: '레제와 시부키의 새 스킨', dry: 'dry', film: 1 }, galaxy: { name: '별빛 나비', sub: '은하의 별빛 나비 레제', dry: 'dryG' } }, COST = 50, PITY = 40; // PITY번 안에는 새 스킨이 꼭 나와요
+  // 배너: 스킨마다 나오는 배너가 달라요. dry는 '꼭 나오기까지' 센 수를 넣는 칸이라 배너끼리 안 섞여요. film은 처음 들어갈 때 나오는 컷씬을 봤는지 적는 칸
+  const BAN = { sea: { name: '여름 바다', sub: '레제와 시부키의 새 스킨', dry: 'dry', film: 'seen' }, galaxy: { name: '별빛 나비', sub: '은하의 별빛 나비 레제', dry: 'dryG', film: 'seenG' } }, COST = 50, PITY = 40; // PITY번 안에는 새 스킨이 꼭 나와요
   const LIST = [
     { id: 'bang_swim', f: 'bang', ban: 'sea', name: '파인애플 서퍼 레제', fx: '폭발이 물보라로 바뀌고 과일이 튀어요' },
     { id: 'shibuki_swim', f: 'shibuki', ban: 'sea', name: '세일러 바다 시부키', fx: '공격이 파도와 비눗방울로 바뀌어요' },
