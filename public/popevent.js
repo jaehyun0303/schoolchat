@@ -3,7 +3,7 @@
    여우폭탄 구슬은 퀘스트로만 얻어요. 돈으로는 살 수 없어요. */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(require('./popmap.js')); else root.PopEvent = make(root.PopMap); })(this, (P) => {
   const DAY = 864e5, ID = 'gods1', NAME = '악마와 신', DAYS = 14, START = Date.parse('2026-12-23T00:00:00+09:00');
-  const ART = ''; // 배너 사진 주소 (예: '/pop/gods_banner.webp'). 비어 있으면 레제와 시부키 모습으로 그려요
+  const ART = '/pop/gods_banner.webp'; // 배너 사진 주소 (예: '/pop/gods_banner.webp'). 비어 있으면 레제와 시부키 모습으로 그려요
   const COST = 100, GOAL = 250, PICKS = ['bang', 'shibuki'];
   // 뽑기 한 번에 나올 확률(%). 전설은 레제와 시부키만 나와요. 더하면 꼭 100
   const RATE = [50, 28, 13.55, 6, 2, 0.45], LEG = { bang: 0.15, shibuki: 0.3 };

@@ -30,7 +30,10 @@
   f('book', '책마루', 5, '지원', '종이새가 적을 살짝 따라가요', 3600, 3.2, 1.6, { k: 'shot', dmg: 410, n: 3, spread: 40, sp: 8, range: 8, r: 0.28, home: 2.6 }, 5400, { k: 'shot', name: '종이새 떼', dmg: 360, n: 12, spread: 300, sp: 7.5, range: 11, r: 0.3, home: 3.4 }, { t: '두꺼운 표지: 체력이 늘어요', hp: 1.12 });
   f('bang', '레제', 5, '무술가', '폭탄 무술가! 붙어서 치고, 크게 터뜨리면 변신해요', 5400, 3.75, 1.05, { k: 'arc', dmg: 1500, range: 2.8, ang: 120 }, 6200, { k: 'morph', name: '폭탄 변신', dmg: 2600, r: 4.4, brk: 1, t: 10, atk: { k: 'lob', dmg: 1500, range: 6.2, t: 0.45, r: 1.9, rel: 1.9 } }, { t: '마지막 폭탄: 나를 쓰러뜨린 적에게 폭탄 표식이 붙어요. 3초 뒤에 터져요 (최고 레벨에서 피해 300)', bomb: 300 / 1.4, bombT: 3 });
   f('shibuki', '시부키', 5, '사수', '유부초밥을 던져요. 끝까지 날아가면 여러 조각으로 퍼져요', 5500, 3.3, 1.5, { k: 'shot', dmg: 1500, sp: 10, range: 6.4, r: 0.34, split: { n: 5, spread: 150, dmg: 143, sp: 9, range: 2.2, r: 0.2 } }, 5600, { k: 'grove', name: '보랏빛 죽순', dmg: 321, range: 7.8, w: 3.6, t: 4 }, { t: '죽순 표식: 필살기에 맞은 상대에게 표식이 남아 일반 공격이 30% 더 아파요. 죽순 안에서는 느려져요', mark: 0.3, gslow: 0.25 });
-  const BY = Object.create(null); F.forEach((x, i) => { x.i = i; BY[x.id] = x; });
+  // 관리자만 쓰는 팡이. F에 없어서 상자·뽑기·로봇·도감에는 나오지 않아요
+  f('scarlet', '스칼렛 위치', 5, '마법사', '붉은 염력 구체를 던져요. 맞으면 염력이 남아 계속 아파요', 3000, 3.3, 1.6, { k: 'shot', dmg: 1700 / 1.4, sp: 10.5, range: 7.6, r: 0.4, burn: 340 / 1.4 }, 5600, { k: 'hex', name: '카오스 매직', dmg: 1, r: 1.7, t: 5, back: { k: 'shot', sp: 13, range: 15, r: 0.34, home: 99, thru: 1 } }, { t: '염력 보호막: 10초마다 보호막 500을 얻어요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 10 });
+  const ADM = F.splice(F.findIndex((x) => x.id === 'scarlet')); for (const x of ADM) x.adm = 1;
+  const BY = Object.create(null); [...F, ...ADM].forEach((x, i) => { x.i = i; BY[x.id] = x; });
 
   BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
   // 하이퍼차지 동안: 체력 +hp, 빠르기 spd배, 공격할 때마다 그쪽으로 step만큼 대쉬(피해 없음, 벽은 못 지나가요)하고 late초 뒤에 던져요
@@ -69,7 +72,8 @@
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
   };
   for (const x of F) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
-  for (const x of F) if (x.id !== 'bang') x.spd = Math.round(x.spd * 92) / 100; // 다들 8% 느리게. 레제만 그대로 빨라요
+  Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.9 }] });
+  for (const x of [...F, ...ADM]) if (x.id !== 'bang') x.spd = Math.round(x.spd * 92) / 100; // 다들 8% 느리게. 레제만 그대로 빨라요
   { // 시부키 숫자는 최고 레벨(9레벨 = 1.4배) 기준으로 적었어요. 1레벨 값으로 바꿔 둬요
     const x = BY.shibuki, M = 1 + (9 - 1) * 0.05; x.hp /= M; for (const a of [x.atk, x.atk.split, x.sup, x.gad[1]]) a.dmg /= M; x.gad[0].n /= M; x.stars[1].berry.dmg /= M;
   }
@@ -86,7 +90,7 @@
   // ----- 레벨 -----
   const MAXLV = 9, STARLV = 7; // 7레벨이 되면 스타파워가 열려요
   const UP = [[20, 20], [30, 35], [50, 75], [80, 140], [130, 290], [210, 480], [340, 800], [550, 1250]].map(([pp, coin]) => ({ pp, coin }));
-  function statOf(x, lv, kit) { kit = kit || kitOf({ lv }); const k = 1 + (lv - 1) * 0.05, s = kit.s >= 0 ? x.stars[kit.s] : {}; return { hp: Math.round(x.hp * k * (s.hp || 1)), dmg: k * (s.dmg || 1), spd: x.spd * (s.spd || 1), rel: x.rel * (s.rel || 1) * (kit.r.includes('rel') ? 0.88 : 1), rng: s.rng || 1, sup: s.sup || 1, leech: (x.leech || 0) + (s.leech || 0), st: s }; }
+  function statOf(x, lv, kit) { kit = kit || kitOf({ lv }); const k = 1 + (lv - 1) * 0.05, s = x.stars[kit.s] || {}; return { hp: Math.round(x.hp * k * (s.hp || 1)), dmg: k * (s.dmg || 1), spd: x.spd * (s.spd || 1), rel: x.rel * (s.rel || 1) * (kit.r.includes('rel') ? 0.88 : 1), rng: s.rng || 1, sup: s.sup || 1, leech: (x.leech || 0) + (s.leech || 0), st: s }; }
 
   // 팡이마다 트로피로 오르는 랭크 (1~35)
   const RANKS = [0, 10, 20, 30, 40, 60, 80, 100, 120, 140, 160, 180, 220, 260, 300, 340, 380, 420, 460, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250];
@@ -177,5 +181,5 @@
       if (free(g, o.x, o.y + dy)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy) && free(g, o.x + Math.sign(s) * 0.05, o.y)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { RAR, F, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { RAR, F, ADM, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });
