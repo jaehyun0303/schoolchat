@@ -32,6 +32,7 @@
   f('shibuki', '시부키', 5, '사수', '유부초밥을 던져요. 끝까지 날아가면 여러 조각으로 퍼져요', 5500, 3.3, 1.5, { k: 'shot', dmg: 1500, sp: 10, range: 6.4, r: 0.34, split: { n: 5, spread: 150, dmg: 143, sp: 9, range: 2.2, r: 0.2 } }, 5600, { k: 'grove', name: '보랏빛 죽순', dmg: 321, range: 7.8, w: 3.6, t: 4 }, { t: '죽순 표식: 필살기에 맞은 상대에게 표식이 남아 일반 공격이 30% 더 아파요. 죽순 안에서는 느려져요', mark: 0.3, gslow: 0.25 });
   // 관리자만 쓰는 팡이. F에 없어서 상자·뽑기·로봇·도감에는 나오지 않아요
   f('scarlet', '스칼렛 위치', 5, '마법사', '붉은 염력 구체를 던져요. 맞으면 염력이 남아 계속 아파요', 3000, 3.3, 1.6, { k: 'shot', dmg: 1700 / 1.4, sp: 10.5, range: 7.6, r: 0.4, burn: 340 / 1.4 }, 5600, { k: 'hex', name: '카오스 매직', dmg: 1, r: 1.7, t: 5, back: { k: 'shot', sp: 13, range: 15, r: 0.34, home: 99, thru: 1 } }, { t: '염력 보호막: 10초마다 보호막 500을 얻어요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 10 });
+  f('doom', '닥터둠', 5, '마법사', '주위의 땅에서 초록 에너지가 솟구쳐요. 벽 너머까지 닿아요', 6000 / 1.4, 3.1, 1.9, { k: 'erupt', dmg: 1400 / 1.4, r: 3.8, range: 3.8, t: 0.3 }, 7500, { k: 'incursion', name: '인커전', dmg: 2200 / 1.4, r: 8, t: 1.7 }, { t: '마녀 소환: 1분마다 마녀 한 명을 불러요. 마녀는 상대를 따라가며 마법을 쏴요 (체력 2000, 공격 350, 셋까지)', witch: { hp: 2000 / 1.4, dmg: 350 / 1.4, rate: 1.3, range: 5.5, spd: 2.5, every: 60, max: 3 } });
   const ADM = F.splice(F.findIndex((x) => x.id === 'scarlet')); for (const x of ADM) x.adm = 1;
   const BY = Object.create(null); [...F, ...ADM].forEach((x, i) => { x.i = i; BY[x.id] = x; });
   // 보스 레이드에 나오는 상대. 사람이 고를 수는 없어요 (hp는 1레벨 셋이 싸울 때 기준)
@@ -78,6 +79,9 @@
   };
   for (const x of F) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
   Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.95 }] });
+  Object.assign(BY.doom, { stars: [BY.doom.star, { t: '생명 흡수: 공격이 맞을 때마다 준 피해의 25%만큼 체력을 빼앗아요', leech: 0.25 }], hyper: '둠의 심판', gad: [
+    { t: '악령 쏘기: 악령 셋이 적을 쫓아가요(200씩). 맞으면 4초 동안 계속 아프고(800) 앞이 잘 안 보여요 (최고 레벨 기준)', k: 'spirits', aim: 1, n: 3, dmg: 200 / 1.4, sp: 7.5, range: 10, r: 0.34, home: 7, thru: 1, mk: 3, curse: { t: 4, dps: 200 / 1.4 } },
+    { t: '악령 방패: 3초 동안 악령들이 내 둘레를 돌며 상대의 공격을 모두 막아요', k: 'ward', s: 3 }] });
   for (const x of [...F, ...ADM]) if (x.id !== 'bang') x.spd = Math.round(x.spd * 92) / 100; // 다들 8% 느리게. 레제만 그대로 빨라요
   { // 시부키 숫자는 최고 레벨(9레벨 = 1.4배) 기준으로 적었어요. 1레벨 값으로 바꿔 둬요
     const x = BY.shibuki, M = 1 + (9 - 1) * 0.05; x.hp /= M; for (const a of [x.atk, x.atk.split, x.sup, x.gad[1]]) a.dmg /= M; x.gad[0].n /= M; x.stars[1].berry.dmg /= M;
