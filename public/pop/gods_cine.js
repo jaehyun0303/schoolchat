@@ -1,11 +1,13 @@
 // "악마와 신" 이벤트의 3D 장면들. 모두 (ctx, 옵션) → 끝나거나 건너뛰면 풀리는 약속이에요. ctx = { THREE, root, h, build, animate, lights, sfx, low }
 // intro 배너에 처음 들어갈 때 한 번 · summon 뽑을 때 · legend 전설(레제/시부키)이 나올 때
 export const dev = { seek: null }; // 확인용: 지금 장면을 t초로 옮겨요
-const C = (a, b, v) => Math.max(a, Math.min(b, v)), E = (a, b, t) => { const q = C(0, 1, (t - a) / (b - a)); return q * q * (3 - 2 * q); }, L = (a, b, k) => a + (b - a) * k, fr = (n) => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v); };
+export const C = (a, b, v) => Math.max(a, Math.min(b, v)), E = (a, b, t) => { const q = C(0, 1, (t - a) / (b - a)); return q * q * (3 - 2 * q); }, L = (a, b, k) => a + (b - a) * k, fr = (n) => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v); };
 const FXS = () => Promise.all([import('/pop/reze_vfx3d.js'), import('/pop/shibuki_vfx3d.js')]);
 
 // ----- 무대: 밤의 대나무 숲, 카메라, 이펙트, 연기, 글자 -----
-function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
+// o.bare: 대나무 숲 없이 하늘과 빛만 (다른 배경을 직접 만들 때)
+export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
+export function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   const V = THREE.Vector3, say = h('p', { class: 'gi-say' }), wh = h('div', { class: 'gi-wh' }), skip = h('button', { type: 'button', class: 'gi-skip' }, '건너뛰기 ▶▶'), box = h('div', { class: 'gi' });
   let r; try { r = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); } catch { return null; }
   r.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1.25 : 2)); r.shadowMap.enabled = !low; box.append(r.domElement, h('div', { class: 'gi-bar' }), h('div', { class: 'gi-bar b' }), say, ...(o.html || []), wh, skip); root.append(box);
@@ -23,6 +25,7 @@ function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   const cone = K(new THREE.ConeGeometry(0.34, 1.35, 7)), leaf = [lam(0x3fae8a), lam(0x5cc9a0), lam(0x2f8f78)];
   for (let i = 0; i < 26; i++) { const o = put(cone, leaf[i % 3], L(-15, 15, fr(i + 300)), 0.4, -3 - fr(i + 310) * 1.8); o.scale.set(1, 0.7, 1); o.rotation.z = (fr(i + 320) - 0.5) * 0.5; }
   const NF = low ? 14 : 34, fly = Array.from({ length: NF }, (_, i) => { const o = new THREE.Sprite(spr(glow, i % 2 ? 0xc79bff : 0xffc27a, 0.8, true)); o.scale.setScalar(0.16); s.add(o); return o; });
+  if (o.bare) for (const q of [...s.children]) if (q !== sun && q !== sun.target && !q.isLight) s.remove(q);
   // 이펙트: 시간만 알려 주면 그 순간의 모습이 돼요
   const F = [], fx = (M, k, p, t0, t1, x, ry, to) => { const make = M.EFFECTS[k]; if (!make) return null; try { const a = make(THREE, { ...p, low }), q = { a, t0, t1, to }; a.object.position.set(x, 0, 0); a.object.rotation.y = ry; a.object.visible = false; s.add(a.object); F.push(q); return q; } catch (e) { console.warn(k, e.message); return null; } };
   const stepFx = (t, dt) => { for (const f of F) { const on = t >= f.t0 && t < f.t1; f.a.object.visible = on; if (!on) continue; if (f.to) { f.a.object.position.copy(f.to.position); f.a.object.rotation.y = f.to.rotation.y; } if (!f.a.update(t - f.t0, dt)) f.a.object.visible = false; } };
@@ -33,9 +36,9 @@ function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   // 카메라: [시각, 카메라 자리, 보는 곳]. 같은 시각이 두 번이면 장면을 뚝 바꿔요. shakes: [시각, 세기, 길이]
   const pos = new V(), look = new V(); function camera(t, asp, CAM, shakes) {
     let i = 0; while (i < CAM.length - 2 && CAM[i + 1][0] <= t) i++; const a = CAM[i], b = CAM[i + 1], k = b[0] > a[0] ? E(a[0], b[0], t) : 1; pos.fromArray(a[1]).lerp(new V(...b[1]), k); look.fromArray(a[2]).lerp(new V(...b[2]), k);
-    const far = pos.distanceTo(look) > 6 ? C(1, 2.3, 1.5 / asp) : C(1, 1.5, 1.15 / asp); pos.sub(look).multiplyScalar(far).add(look); pos.y = Math.max(0.35, pos.y); let sh = 0; for (const [q, p, n] of shakes) if (t >= q) sh += p * (1 - E(q + 0.05, q + n, t)); pos.x += Math.sin(t * 71) * sh; pos.y += Math.sin(t * 93 + 1) * sh * 0.7; cam.position.copy(pos); cam.lookAt(look);
+    const far = pos.distanceTo(look) > 6 ? C(1, 2.3, 1.5 / asp) : C(1, o.bare ? 2.3 : 1.5, 1.15 / asp); pos.sub(look).multiplyScalar(far).add(look); pos.y = Math.max(0.35, pos.y); let sh = 0; for (const [q, p, n] of shakes) if (t >= q) sh += p * (1 - E(q + 0.05, q + n, t)); pos.x += Math.sin(t * 71) * sh; pos.y += Math.sin(t * 93 + 1) * sh * 0.7; cam.position.copy(pos); cam.lookAt(look);
   }
-  let txt = null; const talk = (t, TXT) => { const q = TXT.find((z) => t >= z[0] && t < z[1]) || null; if (q === txt) return; txt = q; say.className = 'gi-say' + (q ? ' on ' + (q[2] === '레제' ? 'l' : 'r') : ''); if (q) say.replaceChildren(h('b', null, q[2]), q[3]); };
+  let txt = null; const talk = (t, TXT) => { const q = TXT.find((z) => t >= z[0] && t < z[1]) || null; if (q === txt) return; txt = q; say.className = 'gi-say' + (q ? ' on ' + (q[2] === '레제' ? 'l' : q[2] === '시부키' ? 'r' : q[2] === '둘이 함께' ? 'lr' : 'm') : ''); if (q) say.replaceChildren(h('b', null, q[2]), h('span', null, q[3])); };
   const pose = (d, dt, w, sp, t, slow = 1) => { if (d.mix) { const keep = d.sw; o.animate(d, dt * slow, w, sp); d.sw = keep; } else d.inner.position.y = w ? Math.abs(Math.sin(t * 12)) * 0.12 : 0; };
   // 처음부터 끝까지 틀기. draw(t, dt)가 그 순간의 모습을 만들어요
   async function run({ end, draw, cams, shakes = [], snd = [], tap, fade = 0.7 }) {

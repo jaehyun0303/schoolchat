@@ -201,6 +201,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     // ---------- 스킨: 코인으로 뽑고 갈아입어요 ----------
     act('skin/pull', (p, b) => { if (!evNow()) return '스킨 뽑기가 끝났어요.'; const n = Number(b.n); if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (!K.left(p).length) return '스킨을 모두 모았어요!'; if (p.coins < K.COST * n) return '코인이 부족해요.'; return { got: K.pull(p, n, rnd) }; });
     act('skin/wear', (p, b) => (K.wear(p, String(b.f), b.id ? String(b.id) : '') ? {} : '입을 수 없는 스킨이에요.'));
+    act('skin/seen', (p) => { K.st(p).seen = 1; return {}; });
     act('ev/seen', (p) => { if (p.ev) p.ev.seen = 1; return {}; });
     act('sel', (p, b) => { const f = String(b.f); if (!Object.hasOwn(p.f, f)) return '아직 없는 팡이예요.'; p.sel = f; return {}; });
   }
