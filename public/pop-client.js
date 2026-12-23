@@ -415,6 +415,7 @@ const Pop = (() => {
     if (d.a === 'start') { if (d.to && G && !G.done && d.to !== G.cid) return; return start(d); } // 다른 기기가 다시 연결한 소식은 넘겨요
     if (d.a === 'q') { const w = !!wait; wait = { ...d, until: Date.now() + d.left * 1000 }; if (!w) { const t = setInterval(() => { if (!wait || !root) return clearInterval(t); if (tab === 'home') draw(); }, 1000); } if (tab === 'home') draw(); return; }
     if (d.a === 'room') { room = d; wait = null; if (!G && tab === 'friends' && d.ps.length === 1 && !sent.size) tab = 'home'; if (!G && (tab === 'home' || tab === 'friends')) draw(); return; }
+    if (d.a === 'left') { if (G && !G.done) { stop(); draw(); } return; }
     if (d.a === 'idle') { room = null; if (G && !G.done) { stop(); draw(); } else if (!G && tab === 'home') draw(); return; }
     if (d.a === 'mine') { toast(d.t); api('/api/pop/me').then((r) => { if (!root) return; me = r; if (!G) { root.querySelectorAll('.pop-modal').forEach((m) => m.remove()); draw(); } }).catch(() => {}); return; }
     if (d.a === 'no') return toast(d.t);
@@ -427,13 +428,17 @@ const Pop = (() => {
   const Tx = (x) => (G.flip ? G.W - x : x), Ty = (y) => (G.flip ? G.H - y : y), Ta = (a) => (G.flip ? a + Math.PI : a);
   function start(d) {
     wait = null; stop(); unstage(); if (invEl) invEl.remove(); root.querySelectorAll('.pop-modal,.pop-open').forEach((m) => m.remove()); const M = MODES[d.mode], wrap = h('div', { class: 'pop-game' }); fill(root, wrap);
-    const g = G = { wrap, M, W: d.W, H: d.H, g: d.g.map((l) => [...l]), you: d.you, team: d.team, spec: !!d.spec, vs: !!d.vs, flip: !M.surv && d.team === 1, u: new Map(), shots: new Map(), lobs: [], ponds: [], bolts: [], vfx: {}, f3d: {}, f3: [], pool: new Map(), spr: [], seen: {}, areas: [], fx: [], items: new Map(), turs: new Map(), bars: new Map(), off: [], keys: {}, mv: [0, 0], n: 0, cid: 1 + Math.floor(Math.random() * 1e9), ia: 0, ix: 0, iy: 0, pend: [], lite: false, fps: null, alt: {}, sp: null, off: [0, 0], mp: null, ammo: 3, sup: 0, v: 3, t: 0, ready: false, aim: null, last: performance.now() };
+    const g = G = { wrap, M, W: d.W, H: d.H, g: d.g.map((l) => [...l]), you: d.you, team: d.team, spec: !!d.spec, vs: !!d.vs, flip: !M.surv && d.team === 1, u: new Map(), shots: new Map(), lobs: [], ponds: [], bolts: [], vfx: {}, f3d: {}, f3: [], pool: new Map(), spr: [], seen: {}, areas: [], fx: [], items: new Map(), turs: new Map(), bars: new Map(), off: [], keys: {}, mv: [0, 0], n: 0, cid: 1 + Math.floor(Math.random() * 1e9), ia: 0, ix: 0, iy: 0, pend: [], lite: false, fps: null, alt: {}, sp: null, gap: [0, 0], mp: null, ammo: 3, sup: 0, v: 3, t: 0, ready: false, aim: null, last: performance.now() };
     try { scene(d); } catch (ex) { console.error(ex); stop(); tx({ a: 'quit' }); draw(); return toast('이 기기에서는 3D 화면을 쓸 수 없어요.'); }
     hud(d); input(); audio(); load3d('', d); for (const id of Object.keys(SHEETS)) if (d.ps.some((p) => p.f === id)) load3d(id, d).then(() => G === g && loadVfx(id)); for (const id of ['scarlet', 'doom', 'book']) if (d.ps.some((p) => p.f === id)) load3d(id, d); g.ready = true; g.sock = S.ws;
     const loop = () => { if (G !== g) return; g.raf = requestAnimationFrame(loop); if (CFG.low && performance.now() - g.last < 10) return; frame(); }; /* 120Hz 폰은 60장이면 충분해요. 더 그리면 뜨거워져서 느려져요 */ g.raf = requestAnimationFrame(loop);
   }
   const listen = (e, ev, f, o) => { e.addEventListener(ev, f, o); G.off.push(() => e.removeEventListener(ev, f, o)); };
-  function stop() { if (!G) return; const g = G; G = null; cancelAnimationFrame(g.raf); clearInterval(g.sender); g.off.forEach((f) => f()); if (g.gl) { for (const q of g.f3) q.api.dispose(); for (const l of g.pool.values()) for (const a of l) a.dispose(); g.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !Object.values(geo).includes(o.geometry)) o.geometry.dispose(); }); g.own.forEach((x) => x.dispose()); for (const x of Object.values(geo)) x.dispose(); mats.forEach((x) => x.dispose()); g.gl.dispose(); g.gl.forceContextLoss(); } g.wrap.remove(); }
+  function stop() { // 화면부터 치우고 나서 정리해요. 하나가 잘못돼도 전투 화면에 갇히지 않아요
+    if (!G) return; const g = G; G = null; cancelAnimationFrame(g.raf); clearInterval(g.sender); g.wrap.remove(); const ok = (f) => { try { f(); } catch (ex) { console.error('경기 정리:', ex); } };
+    g.off.forEach(ok); if (!g.gl) return; for (const q of g.f3) ok(() => q.api.dispose()); for (const l of g.pool.values()) for (const a of l) ok(() => a.dispose());
+    ok(() => g.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && ![...Object.values(geo), ...Object.values(geoL || {})].includes(o.geometry)) o.geometry.dispose(); })); for (const x of [...g.own, ...Object.values(geo), ...Object.values(geoL || {}), ...mats.values()]) ok(() => x.dispose && x.dispose()); ok(() => { g.gl.dispose(); g.gl.forceContextLoss(); });
+  }
   function scene(d) {
     const { W, H } = G, T = THEME[G.M.th], sh = !CFG.low, r = G.gl = new THREE.WebGLRenderer({ antialias: !CFG.low, powerPreference: 'high-performance' }); r.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.low ? 1.25 : 2)); r.shadowMap.enabled = sh; G.wrap.append(r.domElement); r.domElement.className = 'pop-cv'; G.own = [];
     const s = G.scene = new THREE.Scene(); s.background = new THREE.Color(T[1]).multiplyScalar(0.62); G.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 90); G.sun = lights(s, sh); const G2 = CFG.low ? { ...shapes(), ...shapesLow() } : shapes();
@@ -581,15 +586,15 @@ const Pop = (() => {
   // 화면에서 먼저 걷고(sp), 0.05초마다 번호를 붙여 서버에 보내요. 서버가 "몇 번까지 걸었더니 여기"라고 알려 주면 그 자리에서 아직 안 쓴 입력(pend)을 다시 걸어 봐요.
   // 그래도 다르면 순간이동하지 않고 차이(off)를 서서히 줄여요
   const STEP = 0.05;
-  function place(x, y) { G.sp = { x, y }; G.mp = { x, y }; G.off = [0, 0]; }
+  function place(x, y) { G.sp = { x, y }; G.mp = { x, y }; G.gap = [0, 0]; }
   const ahead = () => { const o = { ...G.sp }; if (!G.force && G.ia) P.move(G.g, o, G.ix * G.v, G.iy * G.v); return o; };
-  function settle() { const p = ahead(), x = G.mp.x - p.x, y = G.mp.y - p.y; G.off = Math.hypot(x, y) > 5 ? [0, 0] : [x, y]; }
+  function settle() { const p = ahead(), x = G.mp.x - p.x, y = G.mp.y - p.y; G.gap = Math.hypot(x, y) > 5 ? [0, 0] : [x, y]; }
   function walk(real, s) {
     const idle = G.cnt || !(G.t > 0) || G.dead || G.done, out = []; let left = Math.min(0.6, real);
     while (left > 1e-6) { const q = Math.min(left, STEP - G.ia); left -= q; G.ia += q; if (!idle) { G.ix += G.mv[0] * s * q; G.iy += G.mv[1] * s * q; } if (G.ia < STEP - 1e-6) break;
       const x = +(G.ix / STEP).toFixed(3), y = +(G.iy / STEP).toFixed(3); G.ia = G.ix = G.iy = 0; out.push([x, y]); G.pend.push({ n: ++G.n, x, y }); if (G.sp && !G.force) P.move(G.g, G.sp, x * G.v * STEP, y * G.v * STEP); }
     if (G.pend.length > 60) G.pend.splice(0, G.pend.length - 60); if (out.length && !G.done) tx({ a: 'in', n: G.n, c: G.cid, l: out });
-    if (!G.sp) return; const p = ahead(), k = Math.exp(-Math.min(0.1, real) * (G.force ? 16 : 9)); G.off = [G.off[0] * k, G.off[1] * k]; G.mp = { x: p.x + G.off[0], y: p.y + G.off[1] };
+    if (!G.sp) return; const p = ahead(), k = Math.exp(-Math.min(0.1, real) * (G.force ? 16 : 9)); G.gap = [G.gap[0] * k, G.gap[1] * k]; G.mp = { x: p.x + G.gap[0], y: p.y + G.gap[1] };
   }
 
   // ----- 서버 소식 한 묶음 -----

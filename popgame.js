@@ -163,7 +163,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
       if (r.vs) { const pl = r.ps.filter((x) => x.s >= 0), T = P.MODES[r.mode].team; if (!pl.length) return S(uid, { a: 'no', t: '싸울 사람이 한 명은 있어야 해요.' }); if (!r.bots && new Set(pl.map((x) => Math.floor(x.s / T))).size < 2) return S(uid, { a: 'no', t: '상대 팀에도 한 명은 있어야 해요. 로봇을 켜도 돼요.' }); }
       const hs = []; for (const x of [...r.ps]) if (!r.vs || x.s >= 0) hs.push(await person(x.uid, x.f)); if (r.vs) for (const h of hs) h.s = (r.ps.find((x) => x.uid === h.uid) || {}).s; const still = hs.filter((x) => r.ps.some((y) => y.uid === x.uid) && !live.has(x.uid) && (!r.vs || (x.s >= 0 && x.s < P.MODES[r.mode].n))); if (!still.length || !rooms.has(r.code)) return; r.on = true; begin(r.mode, still, { vs: r.vs, room: r.code, map: r.vs ? r.map : 0, bots: r.bots, watch: r.vs ? r.ps.filter((x) => x.s === -1).map((x) => x.uid) : [] }); }
   }
-  function quit(uid) { unwatch(uid); const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid); if (!u || u.done) return; u.gone = true; u.bot = true; live.delete(uid); }
+  function quit(uid) { unwatch(uid); const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid); if (!u || u.done) return; u.gone = true; u.bot = true; live.delete(uid); S(uid, { a: 'left' }); } // 같은 계정의 다른 화면도 같이 나가요
   // 연결이 끊기면 로봇이 대신하고, 다시 들어오면 이어서 해요
   function drop(uid) { unqueue(uid); unwatch(uid); const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid); if (u) { u.gone = u.lost = true; u.bot = true; } else outRoom(uid); }
 

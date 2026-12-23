@@ -251,5 +251,9 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   { const { createClient } = require('@libsql/client'), db = createClient({ url: 'file:' + DBP }), set = (id, tr) => db.execute({ sql: 'INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data', args: [id, JSON.stringify({ f: { pencil: { lv: 1, pp: 0, tr } } }), tr] }); send(a, { a: 'quit' }); await sleep(300);
     const race = async (tb) => { await set(ids.b, tb); a.ev = []; b.ev = []; send(a, { a: 'q', mode: 'gem', f: 'pencil' }); send(b, { a: 'q', mode: 'gem', f: 'pencil' }); const [x, y] = await Promise.all([a, b].map((u) => wait(u, (e) => e.a === 'start', '트로피 짝', 14))); for (const u of [a, b]) send(u, { a: 'quit' }); await sleep(300); return [x, y]; };
     await set(ids.a, 0); let [x, y] = await race(900); assert.equal(x.ps.filter((p) => p.bot).length, 5, '차이가 크면 따로'); assert.ok(x.ps.every((p) => !p.bot || P.BY[p.f].rar <= 1) && y.ps.filter((p) => p.bot).every((p) => p.lv >= 4), '로봇도 트로피에 맞게'); [x, y] = await race(20); assert.equal(x.ps.filter((p) => p.bot).length, 4, '비슷하면 같이'); assert.notEqual(x.team, y.team, '서로 상대로'); }
+  { // 경기 정보(G)에 같은 이름을 두 번 쓰면 뒤의 값이 앞의 값을 지워요. 그래서 나가기가 멈춘 적이 있어요
+    const l = require('fs').readFileSync(require('path').join(__dirname, '../public/pop-client.js'), 'utf8').match(/const g = G = \{(.*)\};/)[1]; let k = 0, top = ''; for (const c of l) { if ('[({'.includes(c)) k++; else if ('])}'.includes(c)) k--; else if (!k) top += c; }
+    const ks = top.split(',').map((q) => q.split(':')[0].trim()); assert.ok(ks.includes('off') && ks.length > 30); assert.deepEqual(ks.filter((q, j) => ks.indexOf(q) !== j), [], '이름이 겹치면 안 돼요');
+  }
   srv.kill(); console.log('디톡 팡팡 테스트 통과'); process.exit(0);
 })().catch((e) => { console.error(e); srv.kill(); process.exit(1); });
