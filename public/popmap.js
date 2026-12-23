@@ -26,7 +26,8 @@
   f('bulb', '반짝이', 4, '사수', '번쩍이는 빛이 옆 사람에게 옮겨 붙어요', 3300, 2.6, 1.35, { k: 'shot', dmg: 880, sp: 12, range: 7.2, r: 0.3, chain: 3.2 }, 5200, { k: 'aura', name: '정전!', r: 5, dmg: 1100, stun: 1.2, t: 0 }, { t: '새 전구: 사거리가 길어져요', rng: 1.12 });
   f('shadow', '살금이', 4, '암살', '그림자처럼 다가가서 확!', 4200, 3.65, 1.55, { k: 'shot', dmg: 365, n: 4, spread: 26, sp: 12, range: 3.6, r: 0.22 }, 5000, { k: 'hide', name: '살금살금', t: 5.5, spd: 1.3, heal: 1200 }, { t: '가벼운 발: 더 빨라져요', spd: 1.07 });
   f('comet', '별똥이', 5, '던지기', '하늘에서 별똥별이 연달아 떨어져요', 3400, 2.3, 2.5, { k: 'lob', dmg: 700, n: 3, range: 7.8, t: 0.7, r: 1.3, line: 1 }, 5600, { k: 'lob', name: '유성우', dmg: 750, n: 9, range: 9, t: 1, r: 1.7, brk: 1, wide: 3.2 }, { t: '소원 하나: 공격이 세져요', dmg: 1.08 });
-  f('tick', '째깍이', 5, '암살', '시곗바늘로 찌르고, 3초 전으로 돌아가요', 4000, 3.6, 0.98, { k: 'shot', dmg: 400, burst: 2, gap: 0.15, sp: 14, range: 5.4, r: 0.3, pierce: 1 }, 4600, { k: 'rewind', name: '되감기', heal: 1500, r: 2.4, dmg: 1000 }, { t: '태엽 감기: 필살기가 빨리 차요', sup: 1.3 });
+  // 미스틱플라워 쿠키는 째깍이의 자리(id 'tick')를 이어받았어요. id가 같아서 가지고 있던 레벨·트로피·부품이 그대로예요
+  f('tick', '미스틱플라워 쿠키', 5, '지원', '밀가루 안개를 부채꼴로 뿌려요. 적은 계속 아프고, 우리 편은 계속 회복해요. 멀리 겨눌수록 좁아져요', 7800 / 1.4, 2.6, 1.75, { k: 'mist', dmg: 200 / 1.4, dps: 240 / 1.4, heal: 320 / 1.4, range: 6.5, near: 3.2, h: 0.76, h2: 0.23, t: 7, hold: 2 }, 7600, { k: 'arms', name: '허무의 손길', dmg: 700 / 1.4, gap: 0.5, r: 6.4, t: 5 }, { t: '끝없는 손길: 필살기가 2초 더 길어져요', armsT: 2 });
   // 바다요정 쿠키. 예전 '책마루' 자리라서 id가 book이에요 (가진 사람의 레벨·트로피·부품이 그대로 이어져요). 숫자는 최고 레벨 기준 ÷ 1.4
   f('book', '바다요정 쿠키', 5, '사수', '꾹 누르면 바닷물이 끊기지 않고 뿜어져 나와요. 물결은 적을 뚫고 지나가요', 5600 / 1.4, 3.0, 1.35, { k: 'hose', dmg: 340 / 1.4, cost: 1 / 9, gap: 0.15, sp: 11, range: 6, r: 0.7, pierce: 1 }, 6000, { k: 'tide', name: '바다 그 자체', dmg: 320 / 1.4, trail: 160 / 1.4, r: 1.7, range: 7, sp: 7, t: 4, stay: 2, end: { dmg: 1100 / 1.4, r: 4.2, knock: 1.4 } }, { t: '깊은 바다: 필살기가 1.5초 길어지고, 물줄기를 40% 더 오래 쏴요', tideT: 1.5, hose: 1 / 1.4 });
   f('bang', '레제', 5, '무술가', '폭탄 무술가! 붙어서 치고, 크게 터뜨리면 변신해요', 5400, 3.75, 1.05, { k: 'arc', dmg: 1500, range: 2.8, ang: 120 }, 6200, { k: 'morph', name: '폭탄 변신', dmg: 2600, r: 4.4, brk: 1, t: 10, atk: { k: 'lob', dmg: 1500, range: 6.2, t: 0.45, r: 1.9, rel: 1.9 } }, { t: '마지막 폭탄: 나를 쓰러뜨린 적에게 폭탄 표식이 붙어요. 3초 뒤에 터져요 (최고 레벨에서 피해 300)', bomb: 300 / 1.4, bombT: 3 });
@@ -41,15 +42,8 @@
     { id: 'storm', name: '먹구름 대왕', rar: 4, role: '보스', say: '천둥을 몰고 다니는 구름 나라 심술쟁이', boss: 1, big: 1.1, hp: 130000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
     { id: 'stormling', name: '꼬마 번개구름', rar: 0, role: '보스', say: '대왕을 졸졸 따라다녀요', hp: 1700, spd: 2.6, rel: 2.2, atk: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, need: 1e9, sup: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, gad: [], stars: [] }
   ]; for (const x of CREW) BY[x.id] = x;
-  // 준비 중인 팡이. 규칙은 다 있지만 상자·뽑기·로봇·팡이 목록에는 안 나와요. 미스틱플라워 쿠키는 모델이 오면 째깍이(tick)를 대신해요. id를 'tick'으로 두고 F의 째깍이 줄과 KIT.tick을 바꾸면 가진 사람의 레벨·트로피·부품이 그대로 이어져요
-  const SOON = [{ id: 'mystic', name: '미스틱플라워 쿠키', rar: 5, role: '지원', soon: 1, say: '밀가루 안개를 부채꼴로 뿌려요. 적은 계속 아프고, 우리 편은 계속 회복해요. 멀리 겨눌수록 좁아져요', hp: 7800 / 1.4, spd: 2.6, rel: 1.75,
-    atk: { k: 'mist', dmg: 220 / 1.4, dps: 320 / 1.4, heal: 420 / 1.4, range: 7.4, near: 3, ang: 100, ang2: 26, t: 7, hold: 2 }, need: 6500,
-    sup: { k: 'arms', name: '허무의 손길', dmg: 700 / 1.4, gap: 0.5, r: 4.8, t: 5 },
-    star: { t: '끝없는 손길: 필살기가 2초 더 길어져요', armsT: 2 }, hyper: '만물의 허무',
-    gad: [{ t: '허무의 찜기: 만두 찜기를 던져 적을 3초 동안 가둬요. 갇힌 적은 움직이지 못하고, 다치지도 회복하지도 않아요', k: 'steam', aim: 1, range: 6.5, r: 1.3, wait: 0.45, s: 3 }, { t: '허무의 안개: 넓게 안개를 뿌려 적을 밀쳐내요(400). 4초 동안 안개 속의 적은 계속 아프고(1초에 300), 느려지고, 앞이 잘 안 보여요 (최고 레벨 기준)', k: 'haze', r: 5.6, s: 4, dmg: 400 / 1.4, dps: 300 / 1.4, slow: 0.35, knock: 1.5 }] }];
-  for (const x of SOON) { x.i = F.length + ADM.length; x.stars = [x.star, { t: '맑은 밀가루: 공격이 우리 편에게 닿으면 멈춤, 느려짐, 묶임 같은 나쁜 효과를 모두 없애 줘요', cleanse: 1 }]; BY[x.id] = x; }
-  // 안개 공격: 멀리 겨눌수록 길고 좁은 부채꼴 [거리, 각도(도)]
-  const mist = (a, len, rng = 1) => { const q = Math.max(0, Math.min(1, (len / rng - a.near) / (a.range - a.near))); return [(a.near + (a.range - a.near) * q) * rng, a.ang + (a.ang2 - a.ang) * Math.sqrt(q)]; };
+  // 안개 공격: 멀리 겨눌수록 길고 좁은 부채꼴 [거리, 절반 각도(라디안), k]. flour_vfx3d.js의 FAN(k)와 같은 식이에요. k는 다섯 단계 (화면이 미리 만들어 둘 수 있게)
+  const mist = (a, len) => { const k = Math.round(Math.max(0, Math.min(1, (len - a.near) / (a.range - a.near))) * 4) / 4; return [a.near + (a.range - a.near) * k, a.h + (a.h2 - a.h) * k, k]; };
 
   BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
   // 하이퍼차지 동안: 체력 +hp, 빠르기 spd배, 공격할 때마다 그쪽으로 step만큼 대쉬(피해 없음, 벽은 못 지나가요)하고 late초 뒤에 던져요
@@ -82,7 +76,7 @@
     bulb: [O('번쩍!: 둘레를 잠깐 멈춰요', 2.8, 200, { stun: 0.8 }), L('새 건전지: 총알을 바로 모두 채워요'), { t: '절전 모드: 필살기가 빨리 차요', sup: 1.25 }, '백만 볼트'],
     shadow: [Q('그림자 이동: 벽을 지나 돌진해요', 3.8, 400), I('살금: 2.5초 동안 숨어요', 2.5), { t: '그림자 먹기: 상대를 쓰러뜨리면 체력 1500 회복', kill: 1500 }, '한밤중'],
     comet: [W('소원: 4초 동안 공격이 세져요', 4, 1.25), Q('별똥 이동: 짧게 날아가요', 3.4, 400), { t: '밤하늘: 사거리가 길어져요', rng: 1.1 }, '은하수'],
-    tick: [V('빨리 감기: 3초 동안 빨라져요', 3, 1.4), L('시간 되돌리기: 총알을 바로 모두 채워요'), { t: '1초의 여유: 필살기를 쓰면 총알이 가득 차요', supAmmo: 1 }, '시간 정지'],
+    tick: [{ t: '허무의 찜기: 만두 찜기를 던져 적을 3초 동안 가둬요. 갇힌 적은 움직이지 못하고, 다치지도 회복하지도 않아요', k: 'steam', aim: 1, range: 6.5, r: 1.3, wait: 0.25, s: 3 }, { t: '허무의 안개: 넓게 안개를 뿌려 적을 밀쳐내요(400). 4.5초 동안 안개 속의 적은 계속 아프고(1초에 300), 느려지고, 앞이 잘 안 보여요 (최고 레벨 기준)', k: 'haze', r: 5.2, s: 4.5, dmg: 400 / 1.4, dps: 300 / 1.4, slow: 0.35, knock: 1.5 }, { t: '맑은 밀가루: 공격이 우리 편에게 닿으면 멈춤, 느려짐, 묶임 같은 나쁜 효과를 모두 없애 줘요', cleanse: 1 }, '만물의 허무'],
     book: [{ t: '얼어붙은 바다: 파도로 적을 끌어들이며(500) 1.2초 동안 얼어붙어요. 얼음 속에서는 무적이고, 깨질 때 둘레를 밀쳐내요(800) (최고 레벨 기준)', k: 'freeze', s: 1.2, r: 4.6, dps: 500 / 1.4, slow: 0.25, pull: 3.4, r2: 3.2, dmg: 800 / 1.4, knock: 1.7 }, { t: '얼음 벽: 칼로 5초 동안 얼음 벽을 세워요. 부딪힌 적은 아프고(600), 튕겨 나가고, 느려져요. 상대 총알도 막아요 (최고 레벨 기준)', k: 'icewall', aim: 1, range: 4.5, at: 1.9, w: 5, s: 5, dmg: 600 / 1.4, slow: 0.4, knock: 1.3 }, { t: '바다의 진주: 맵에 내 진주가 나와요. 먹으면 물이 가득 차요 (9초마다, 최대 2개)', pearl: { every: 9, max: 2 } }, '끝없는 바다'],
     bang: [{ t: '고리 던지기: 맞은 상대를 1.5초 동안 묶어요. 묶이면 움직이거나 대쉬할 수 없어요 (최고 레벨에서 피해 250)', k: 'bind', aim: 1, dmg: 250 / 1.4, range: 7, sp: 13, r: 0.5, root: 1.5 }, { t: '태풍 부르기: 5초 동안 도는 태풍을 불러요. 안에 든 상대는 빨려 들고, 느려지고, 계속 아파요', k: 'typhoon', aim: 1, range: 5, r: 2.4, s: 5, dps: 170, slow: 0.2, pull: 1 }, { t: '큰 폭탄: 필살기가 터지는 범위가 15% 넓어지고, 변신이 3초 길어져요', supR: 1.15, supT: 3 }, '연쇄 폭발'],
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
@@ -226,5 +220,5 @@
       if (free(g, o.x, o.y + dy, w)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy, w) && free(g, o.x + Math.sign(s) * 0.05, o.y, w)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { MAPN, BIO, look, RAR, F, ADM, CREW, SOON, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { MAPN, BIO, look, RAR, F, ADM, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });
