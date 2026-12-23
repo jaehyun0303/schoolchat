@@ -166,7 +166,7 @@ const Pop = (() => {
   async function open() {
     if (root) return; root = h('div', { class: 'pop' }); document.body.append(root); const r0 = root; fill(root, h('div', { class: 'pop-load' }, h('b', null, '디톡 팡팡'), h('i', null, '팡이들을 부르는 중…')));
     try { const [m] = await Promise.all([api('/api/pop/me'), pics()]); me = m; } catch (ex) { toast(ex.message || '불러오지 못했어요.'); if (root === r0) close(); return; }
-    if (root !== r0) return; root.addEventListener('contextmenu', (e) => e.preventDefault()); tab = 'home'; draw(); tx({ a: 'hi' });
+    if (root !== r0) return; root.addEventListener('contextmenu', (e) => e.preventDefault()); tab = 'home'; draw(); tx({ a: 'hi' }); news();
   }
   function close() { if (!root) return; if (wait) tx({ a: 'cancel' }); if (room) tx({ a: 'out' }); if (G) { tx({ a: 'quit' }); stop(); } wait = room = null; unstage(); CL = null; root.remove(); root = null; }
   const go = (t) => { tab = t; draw(); };
@@ -215,7 +215,7 @@ const Pop = (() => {
       h('div', { class: 'pl-top' },
         h('button', { type: 'button', class: 'pl-me', onclick: profile }, avatar('dm', S.me.id, S.me.nickname, 40), h('span', null, h('b', null, S.me.nickname), h('i', null, me.clan ? `${me.clan.ic} ${me.clan.name}` : '클랜 없음'))),
         h('button', { type: 'button', class: 'pl-road', onclick: () => go('road') }, h('b', null, '🏆 ' + me.tr.toLocaleString()), h('u', null, h('s', { style: `width:${pc}%` })), h('i', null, nx), badge(roadN())),
-        h('div', { class: 'pop-curs' }, cur('🪙', me.coins, '코인'), h('button', { type: 'button', class: 'pop-x', 'aria-label': '설정', onclick: options }, '☰'), h('button', { type: 'button', class: 'pop-x', 'aria-label': '닫기', onclick: close }, '✕'))),
+        h('div', { class: 'pop-curs' }, cur('🪙', me.coins, '코인'), h('button', { type: 'button', class: 'pop-x', 'aria-label': '팡팡 소식', title: '팡팡 소식', onclick: () => notes(NEWS) }, '📢'), h('button', { type: 'button', class: 'pop-x', 'aria-label': '설정', onclick: options }, '☰'), h('button', { type: 'button', class: 'pop-x', 'aria-label': '닫기', onclick: close }, '✕'))),
       h('div', { class: 'pl-stage' }, stage(list), list.map((q) => q.el)),
       h('div', { class: 'pl-l' }, side('box', '🎁', '상자', boxes()), side('pals', '🧸', '팡이', upN()), side('rank', '📊', '순위')),
       h('div', { class: 'pl-r' }, evOn() && h('button', { type: 'button', class: 'pl-side ev-in', onclick: goEvent }, h('span', null, bead()), h('b', null, '이벤트'), badge(EVT.canPick(me.ev) || !me.ev.seen || me.ev.b >= EVT.COST)), side('friends', '👫', '친구'), side('clan', '🛡️', '클랜', clanNew)),
@@ -348,12 +348,27 @@ const Pop = (() => {
   // 배너마다 있는 컷씬. 처음 들어가면 한 번 저절로 나오고, "애니메이션 보기"로 다시 봐요
   async function film(k) {
     const r0 = root, load = h('div', { class: 'gi' }, h('p', { class: 'gi-load' }, '불러오는 중…')); root.append(load); unstage();
-    try { const M = await cine(); await M.FONT(); const go = k === 'skin' ? (await import('/pop/beach_cine.js')).beach : k === 'galaxy' ? (await import('/pop/galaxy_cine.js')).galaxy : M.intro; if (root !== r0 || G) return false; const p = go(CTX()); setTimeout(() => load.remove(), 2500); await p; } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } finally { load.remove(); } return root === r0 && !G;
+    try { const M = await cine(); await M.FONT(); const go = k === 'skin' ? (await import('/pop/beach_cine.js')).beach : k === 'galaxy' ? (await import('/pop/galaxy_cine.js')).galaxy : k === 'sea' ? (await import('/pop/sea_cine.js')).seaStory : M.intro; if (root !== r0 || G) return false; const p = go(CTX()); setTimeout(() => load.remove(), 2500); await p; } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } finally { load.remove(); } return root === r0 && !G;
   }
   const again = (k) => h('button', { type: 'button', class: 'ev-re', onclick: async () => { if (evBusy) return; evBusy = true; try { if (await film(k)) draw(); } finally { evBusy = false; } } }, '🎬 애니메이션 보기');
   const banOf = (k) => (k === 'skin' ? 'sea' : k === 'galaxy' ? k : null); // 탭 → 스킨 배너
   const evSaw = (k) => { const b = banOf(k); return b ? SKN.st(me)[SKN.BAN[b].film] : me.ev.seen; };
   async function evSee(k) { if (evSaw(k)) return true; if (!await film(k)) return false; const b = banOf(k); if (b) SKN.st(me)[SKN.BAN[b].film] = 1; else me.ev.seen = 1; await post(b ? 'skin/seen' : 'ev/seen', b ? { ban: b } : {}).catch(() => {}); return true; }
+  // ----- 디톡 팡팡 전용 소식 (내용은 popnotes.js). 새 소식이 있으면 들어올 때 애니메이션을 틀고 이어서 소식을 보여 줘요 -----
+  const NEWS = typeof POP_NOTES === 'undefined' ? [] : POP_NOTES;
+  async function news() {
+    const key = 'pop-news-' + S.me.id; let seen = ''; try { seen = localStorage.getItem(key) || ''; } catch { return; }
+    const list = NEWS.filter((n) => n.v > seen), r0 = root; if (!list.length || evBusy) return; try { localStorage.setItem(key, NEWS[0].v); } catch { return; }
+    const f = list.find((n) => n.film); if (f) { evBusy = true; let ok; try { ok = await film(f.film); } finally { evBusy = false; } if (root !== r0 || G) return; if (ok) draw(); } notes(list);
+  }
+  function notes(list) {
+    if (!root || !list.length) return; const old = root.querySelector('.nw'); if (old) old.remove(); const shut = () => m.remove(), m = h('div', { class: 'pop-modal nw', onclick: (e) => { if (e.target === m) shut(); } });
+    m.append(h('div', { class: 'pop-win nw-w' }, h('button', { type: 'button', class: 'pop-x', 'aria-label': '닫기', onclick: shut }, '✕'), h('h2', null, '📢 팡팡 소식'), list.map((n) => h('section', { class: 'nw-i' + (n.f ? ' hero' : '') },
+      h('div', { class: 'nw-h' }, n.f && pic(n.f), h('div', null, h('em', null, n.tag), h('b', null, n.title), h('i', null, n.date), n.say && h('p', null, n.say))),
+      h('ul', null, n.items.map((t) => h('li', null, t))),
+      n.film && h('button', { type: 'button', class: 'nw-f', onclick: async () => { if (evBusy) return; evBusy = true; shut(); try { if (await film(n.film)) { draw(); notes(list); } } finally { evBusy = false; } } }, '🎬 애니메이션 보기'))), h('button', { type: 'button', class: 'nw-f ok', onclick: shut }, '확인')));
+    root.append(m);
+  }
   async function goEvent() {
     if (evBusy) return; evBusy = true; const r0 = root; try {
       if (!evSaw(evTab)) { if (!await evSee(evTab)) return; }
