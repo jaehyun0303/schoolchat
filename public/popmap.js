@@ -72,7 +72,7 @@
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
   };
   for (const x of F) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
-  Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.9 }] });
+  Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.95 }] });
   for (const x of [...F, ...ADM]) if (x.id !== 'bang') x.spd = Math.round(x.spd * 92) / 100; // 다들 8% 느리게. 레제만 그대로 빨라요
   { // 시부키 숫자는 최고 레벨(9레벨 = 1.4배) 기준으로 적었어요. 1레벨 값으로 바꿔 둬요
     const x = BY.shibuki, M = 1 + (9 - 1) * 0.05; x.hp /= M; for (const a of [x.atk, x.atk.split, x.sup, x.gad[1]]) a.dmg /= M; x.gad[0].n /= M; x.stars[1].berry.dmg /= M;
@@ -159,7 +159,7 @@
       if (mode === 'ball') for (const y of [1, H - 2]) for (const x of [6, W - 7]) g[y][x] = 'B';
       if (mode === 'safe') for (const y of [5, H - 6]) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g[y + b][cx + a] = 'S'; // 금고 자리
       const spawns = [];
-      if (S) { const m = MODES[mode].teams; for (let q = 0; q < m; q++) { const a = q / m * 6.2832 + 0.3, x = Math.round(cx + Math.sin(a) * 18), y = Math.round(cy + Math.cos(a) * 18); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (g[y + j] && g[y + j][x + i]) g[y + j][x + i] = '.'; spawns.push([x + 0.5, y + 0.5]); } } else spawns.push([cx + 0.5, H - (mode === 'ball' ? 5 : 1.8)], [cx + 0.5, mode === 'ball' ? 5 : 1.8]);
+      if (S) { const m = MODES[mode].teams; for (let q = 0; q < m; q++) { const a = q / m * 6.2832 + 0.3, x = Math.round(cx + Math.sin(a) * 18), y = Math.round(cy + Math.cos(a) * 18); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (g[y + j] && g[y + j][x + i]) g[y + j][x + i] = '.'; spawns.push([x + 0.5, y + 0.5]); } } else spawns.push([cx + 0.5, H - (mode === 'ball' ? 4.5 : 1.8)], [cx + 0.5, mode === 'ball' ? 4.5 : 1.8]); // 축구는 벽이 생기는 줄(5칸째부터)에 몸이 걸치지 않게
       // 모든 곳이 이어져 있는지 확인
       const seen = new Set(), q = [Math.floor(spawns[0][1]) * W + Math.floor(spawns[0][0])]; seen.add(q[0]); let open = 0; const free = (c) => c === '.' || c === '"' || c === 'x';
       for (const l of g) for (const c of l) if (free(c)) open++;
@@ -174,7 +174,11 @@
   const HALF = 0.36;
   const solid = (c) => c === '#' || c === 'B' || c === '~' || c === 'x' || c === 'S' || c === '^' || c === undefined;
   function free(g, x, y) { for (const a of [-HALF, HALF]) for (const b of [-HALF, HALF]) { const l = g[Math.floor(y + b)]; if (!l || solid(l[Math.floor(x + a)])) return false; } return true; }
+  function out(g, o) { // 벽에 끼었으면 가장 가까운 빈 곳으로 빼 줘요
+    for (let r = 0.1; r < 3; r += 0.1) for (let k = 0; k < 16; k++) { const x = o.x + Math.cos(k * Math.PI / 8) * r, y = o.y + Math.sin(k * Math.PI / 8) * r; if (free(g, x, y)) { o.x = x; o.y = y; return; } }
+  }
   function move(g, o, dx, dy) { // 벽을 만나면 미끄러져요. 모서리에 살짝 걸리면 비켜 가요
+    if (!free(g, o.x, o.y)) out(g, o);
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 0.2)); dx /= n; dy /= n;
     for (let k = 0; k < n; k++) {
       if (free(g, o.x + dx, o.y)) o.x += dx; else if (Math.abs(dx) > Math.abs(dy) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + dx, o.y + s) && free(g, o.x, o.y + Math.sign(s) * 0.05)) { o.y += Math.sign(s) * Math.min(0.05, Math.abs(dx)); break; }
