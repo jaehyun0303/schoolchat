@@ -128,7 +128,8 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   async function ws(uid, m) {
     const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid);
     if (m.a === 'in') { if (!u || M.over || u.gone) return; const x = Number(m.x) || 0, y = Number(m.y) || 0, l = Math.max(1, Math.hypot(x, y)); if (!Number.isFinite(l)) return; if (Math.abs(x / l - u.dx) + Math.abs(y / l - u.dy) > 0.2) u.acts++; u.dx = x / l; u.dy = y / l; u.seq = m.n | 0; u.lastIn = Date.now(); return; }
-    if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q))) { u.acts += 2; if (m.s) u.nS = (u.nS || 0) + 1; } return; }
+    // f: 쏘기. e는 물줄기에서 손을 뗌, w는 파도가 갈 곳
+    if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (m.e) { if (u.hose) u.hose.end = 1; return; } if (m.w) { if (u.tide) u.steer = [lim(m.x), lim(m.y), M.t]; return; } if (M.act(() => M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q))) { u.acts += 2; if (m.s) u.nS = (u.nS || 0) + 1; } return; }
     if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, lim(m.x), lim(m.y))))) { u.acts += 2; if (m.a === 'g') u.nG = (u.nG || 0) + 1; } return; }
     if (watch.has(uid)) { const w = watch.get(uid); if (m.a === 'hi') spec(uid, w); else if (m.a === 'sp') look(w, uid, m.d < 0 ? -1 : 1); else if (m.a === 'quit') unwatch(uid); else if (m.a === 'out') { unwatch(uid); outRoom(uid); S(uid, { a: 'idle' }); } return; }
     if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; S(uid, { a: 'start', ...M.intro(u), vs: M.vs }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); return; }

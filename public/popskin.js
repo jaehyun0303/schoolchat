@@ -5,7 +5,8 @@
   const NAME = '여름 바다', COST = 50, PITY = 40; // PITY번 안에는 새 스킨이 꼭 나와요
   const LIST = [
     { id: 'bang_swim', f: 'bang', name: '파인애플 서퍼 레제', fx: '폭발이 물보라로 바뀌고 과일이 튀어요' },
-    { id: 'shibuki_swim', f: 'shibuki', name: '세일러 바다 시부키', fx: '공격이 파도와 비눗방울로 바뀌어요' }
+    { id: 'shibuki_swim', f: 'shibuki', name: '세일러 바다 시부키', fx: '공격이 파도와 비눗방울로 바뀌어요' },
+    { id: 'bang_galaxy', f: 'bang', name: '은하의 별빛 나비 레제', fx: '폭발이 별빛으로 물들고 나비가 흩날려요. 등에 단 날개도 펄럭여요', glb: 'reze_galaxy.glb', size: 1.9, bomb: { x: -0.012, y: 0.835, s: 0.72 } } // glb: 모델이 통째로 다른 스킨
   ], BY = Object.fromEntries(LIST.map((x) => [x.id, x]));
   // 뽑기 한 번에 나올 확률(%). 더하면 꼭 100
   const RATE = { skin: 3, b: 7, s: 30, pp: 60 }, PP = 15, COIN = 15;
