@@ -200,7 +200,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     act('ev/pull', (p, b) => { if (!evNow()) return '이벤트가 끝났어요.'; const n = Number(b.n); if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (p.ev.b < E.COST * n) return '여우폭탄 구슬이 부족해요. 퀘스트를 깨면 받을 수 있어요.'; return { got: E.pull(p, n, rnd) }; });
     act('ev/pick', (p, b) => { if (!evNow()) return '이벤트가 끝났어요.'; const f = String(b.f); if (!E.PICKS.includes(f)) return '레제와 시부키 중에서 골라 주세요.'; if (!E.canPick(p.ev)) return `${E.GOAL}번을 뽑으면 고를 수 있어요.`; p.ev.k++; return { got: [E.give(p, f)] }; });
     // ---------- 스킨: 코인으로 뽑고 갈아입어요 ----------
-    act('skin/pull', (p, b) => { if (!evNow()) return '스킨 뽑기가 끝났어요.'; const n = Number(b.n); if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (!K.left(p).length) return '스킨을 모두 모았어요!'; if (p.coins < K.COST * n) return '코인이 부족해요.'; return { got: K.pull(p, n, rnd) }; });
+    act('skin/pull', (p, b) => { if (!evNow()) return '스킨 뽑기가 끝났어요.'; const n = Number(b.n), ban = String(b.ban || 'sea'); if (!Object.hasOwn(K.BAN, ban)) return '없는 배너예요.'; if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (!K.left(p, ban).length) return '이 배너의 스킨을 모두 모았어요!'; if (p.coins < K.COST * n) return '코인이 부족해요.'; return { got: K.pull(p, n, rnd, ban) }; });
     act('skin/wear', (p, b) => (K.wear(p, String(b.f), b.id ? String(b.id) : '') ? {} : '입을 수 없는 스킨이에요.'));
     act('skin/seen', (p) => { K.st(p).seen = 1; return {}; });
     act('ev/seen', (p) => { if (p.ev) p.ev.seen = 1; return {}; });
