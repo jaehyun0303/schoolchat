@@ -34,6 +34,11 @@
   f('scarlet', '스칼렛 위치', 5, '마법사', '붉은 염력 구체를 던져요. 맞으면 염력이 남아 계속 아파요', 3000, 3.3, 1.6, { k: 'shot', dmg: 1700 / 1.4, sp: 10.5, range: 7.6, r: 0.4, burn: 340 / 1.4 }, 5600, { k: 'hex', name: '카오스 매직', dmg: 1, r: 1.7, t: 5, back: { k: 'shot', sp: 13, range: 15, r: 0.34, home: 99, thru: 1 } }, { t: '염력 보호막: 10초마다 보호막 500을 얻어요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 10 });
   const ADM = F.splice(F.findIndex((x) => x.id === 'scarlet')); for (const x of ADM) x.adm = 1;
   const BY = Object.create(null); [...F, ...ADM].forEach((x, i) => { x.i = i; BY[x.id] = x; });
+  // 보스 레이드에 나오는 상대. 사람이 고를 수는 없어요 (hp는 1레벨 셋이 싸울 때 기준)
+  const CREW = [
+    { id: 'storm', name: '먹구름 대왕', rar: 4, role: '보스', say: '천둥을 몰고 다니는 구름 나라 심술쟁이', boss: 1, big: 1.1, hp: 130000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
+    { id: 'stormling', name: '꼬마 번개구름', rar: 0, role: '보스', say: '대왕을 졸졸 따라다녀요', hp: 1700, spd: 2.6, rel: 2.2, atk: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, need: 1e9, sup: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, gad: [], stars: [] }
+  ]; for (const x of CREW) BY[x.id] = x;
 
   BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
   // 하이퍼차지 동안: 체력 +hp, 빠르기 spd배, 공격할 때마다 그쪽으로 step만큼 대쉬(피해 없음, 벽은 못 지나가요)하고 late초 뒤에 던져요
@@ -138,6 +143,8 @@
     duo: { name: '둘이 살아남기', ic: '👯', team: 2, teams: 5, time: 240, how: '둘이 한 팀! 짝이 살아 있으면 15초 뒤에 다시 나와요', th: 4 }
   };
   for (const k in MODES) { MODES[k].id = k; MODES[k].teams = MODES[k].teams || 2; MODES[k].n = MODES[k].team * MODES[k].teams; MODES[k].surv = MODES[k].team < 3; }
+  // 보스 레이드는 서로 싸우는 모드가 아니라서 모드 목록(퀘스트, 친선 전투)을 훑을 때는 안 나와요
+  Object.defineProperty(MODES, 'raid', { value: { id: 'raid', raid: 1, name: '보스 레이드', ic: '⛈️', team: 3, teams: 1, n: 3, surv: false, time: 180, th: 3, how: '셋이 먹구름 대왕을 쓰러뜨려요. 빨간 동그라미는 피해요! 셋이 한꺼번에 쓰러지면 져요' } });
 
   // ----- 맵: '.' 바닥 '#' 벽 'B' 안 부서지는 벽 '"' 풀숲 '~' 물 'x' 힘 상자 -----
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -147,7 +154,7 @@
       const rnd = mulberry(seed * 1009 + tr * 7919 + mode.length * 31), g = Array.from({ length: H }, () => Array(W).fill('.')), R = (n) => Math.floor(rnd() * n);
       const twins = (x, y) => (S ? [[x, y], [W - 1 - y, x], [W - 1 - x, H - 1 - y], [y, H - 1 - x]] : [[x, y], [W - 1 - x, H - 1 - y]]);
       const cx = (W - 1) / 2, cy = (H - 1) / 2;
-      const ok = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; if (S) return Math.hypot(x - cx, y - cy) > 2.6; if (y < 5 || y > H - 6) return false; const rx = Math.abs(x - cx), ry = Math.abs(y - cy); if (mode === 'zone' ? Math.hypot(rx, ry) < 3.6 : Math.hypot(rx, ry) < 2.3) return false; return !(mode === 'safe' && rx < 2.5 && (y < 8 || y > H - 9)) && !(mode === 'ball' && rx < 2 && (y < 9 || y > H - 10)); };
+      const ok = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; if (S) return Math.hypot(x - cx, y - cy) > 2.6; if (y < 5 || y > H - 6) return false; const rx = Math.abs(x - cx), ry = Math.abs(y - cy); if (mode === 'zone' ? Math.hypot(rx, ry) < 3.6 : Math.hypot(rx, ry) < 2.3) return false; if (mode === 'raid' && Math.hypot(rx, ry - 7) < 3) return false; return !(mode === 'safe' && rx < 2.5 && (y < 8 || y > H - 9)) && !(mode === 'ball' && rx < 2 && (y < 9 || y > H - 10)); };
       const put = (x, y, c) => { if (ok(x, y) && g[y][x] === '.') for (const [a, b] of twins(x, y)) if (ok(a, b)) g[b][a] = c; };
       const n = S ? 30 : 17, half = S ? H / 2 : cy + 1;
       for (let k = 0; k < n; k++) {
@@ -159,7 +166,7 @@
       if (mode === 'ball') for (const y of [1, H - 2]) for (const x of [6, W - 7]) g[y][x] = 'B';
       if (mode === 'safe') for (const y of [5, H - 6]) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g[y + b][cx + a] = 'S'; // 금고 자리
       const spawns = [];
-      if (S) { const m = MODES[mode].teams; for (let q = 0; q < m; q++) { const a = q / m * 6.2832 + 0.3, x = Math.round(cx + Math.sin(a) * 18), y = Math.round(cy + Math.cos(a) * 18); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (g[y + j] && g[y + j][x + i]) g[y + j][x + i] = '.'; spawns.push([x + 0.5, y + 0.5]); } } else spawns.push([cx + 0.5, H - (mode === 'ball' ? 4.5 : 1.8)], [cx + 0.5, mode === 'ball' ? 4.5 : 1.8]); // 축구는 벽이 생기는 줄(5칸째부터)에 몸이 걸치지 않게
+      if (S) { const m = MODES[mode].teams; for (let q = 0; q < m; q++) { const a = q / m * 6.2832 + 0.3, x = Math.round(cx + Math.sin(a) * 18), y = Math.round(cy + Math.cos(a) * 18); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (g[y + j] && g[y + j][x + i]) g[y + j][x + i] = '.'; spawns.push([x + 0.5, y + 0.5]); } } else spawns.push([cx + 0.5, H - (mode === 'ball' ? 4.5 : 1.8)], [cx + 0.5, mode === 'ball' ? 4.5 : mode === 'raid' ? cy - 6.5 : 1.8]); // 축구는 벽이 생기는 줄(5칸째부터)에 몸이 걸치지 않게
       // 모든 곳이 이어져 있는지 확인
       const seen = new Set(), q = [Math.floor(spawns[0][1]) * W + Math.floor(spawns[0][0])]; seen.add(q[0]); let open = 0; const free = (c) => c === '.' || c === '"' || c === 'x';
       for (const l of g) for (const c of l) if (free(c)) open++;
@@ -185,5 +192,5 @@
       if (free(g, o.x, o.y + dy)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy) && free(g, o.x + Math.sign(s) * 0.05, o.y)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { RAR, F, ADM, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { RAR, F, ADM, CREW, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });
