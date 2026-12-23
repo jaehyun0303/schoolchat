@@ -586,7 +586,8 @@ const Kart = (() => {
     const T = KM.track(st0.track);
     V.T = T;
     let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: !isTouch(), powerPreference: 'high-performance' }); }
+    const make = (aa) => { renderer = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' }); };
+    try { make(!isTouch()); }
     catch { fill(V.wrap, h('div', { class: 'kt-load' }, h('b', null, '이 기기에서는 3D 화면을 쓸 수 없어요'), h('i', null, '브라우저 설정에서 하드웨어 가속을 켜 주세요'))); return; }
     V.low = (() => { try { return localStorage.getItem('kart-low') === '1'; } catch { return false; } })();
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, V.low ? 1 : 1.75));
@@ -594,6 +595,14 @@ const Kart = (() => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(72, 1, 0.3, 1400);
     V.renderer = renderer; V.scene = scene; V.camera = camera;
+    // 폰이 3D 그리기를 꺼 버리면(배경색만 보여요) 잠깐 기다렸다가 새 캔버스로 다시 켜요
+    V.heal = (now) => {
+      if (!renderer.getContext().isContextLost()) { V.goneT = 0; return false; }
+      if (!V.goneT) V.goneT = now; if (now - V.goneT < 700 || now - (V.madeT || -1e9) < 2500 || (V.tries || 0) > 4) return true;
+      V.madeT = now; V.tries = (V.tries || 0) + 1; const old = renderer, p = Math.min(1, old.getPixelRatio());
+      try { make(false); } catch { renderer = old; return true; }
+      renderer.setPixelRatio(p); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.domElement.className = 'kt-cv'; old.domElement.replaceWith(renderer.domElement); old.dispose(); V.renderer = renderer; V.goneT = 0; V.resize(); return false;
+    };
     buildTrack(scene, T); buildGimmicks(scene, T);
     // 아이템 상자
     V.boxMeshes = [];
@@ -1271,7 +1280,7 @@ const Kart = (() => {
     V.sparkMat.color.set(V.st.mode === 'speed' && me.gauge > 0.7 ? 0x7fe3ff : 0xffd34d);
     camera(dt, t);
     clearView();
-    V.renderer.render(V.scene, V.camera);
+    if (!V.heal(performance.now())) V.renderer.render(V.scene, V.camera);
     hudTick(t);
     audioTick();
   }
