@@ -9,7 +9,7 @@ const FXS = () => Promise.all([import('/pop/reze_vfx3d.js'), import('/pop/shibuk
 export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑별빛나비요정쿠키새전설팡이미스틱플라워모든것은다무로돌아가리별하우주마법사초신성'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
 export function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   const V = THREE.Vector3, say = h('p', { class: 'gi-say' }), wh = h('div', { class: 'gi-wh' }), skip = h('button', { type: 'button', class: 'gi-skip' }, '건너뛰기 ▶▶'), box = h('div', { class: 'gi' });
-  let r; try { r = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); } catch { return null; }
+  let r; try { r = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = false; } catch { return null; }
   r.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1.25 : 2)); r.shadowMap.enabled = !low; box.append(r.domElement, h('div', { class: 'gi-bar' }), h('div', { class: 'gi-bar b' }), say, ...(o.html || []), wh, skip); root.append(box);
   const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1, 0.1, 120), own = []; s.background = new THREE.Color(o.sky || 0x1b1240); s.fog = new THREE.Fog(o.fog || 0x2a1b5c, 16, 46); const sun = lights(s, !low); sun.intensity = 1.7; sun.color.set(o.sun || 0xd9d0ff); s.children.find((x) => x.isHemisphereLight).intensity = 1.35;
   const K = (x) => { own.push(x); return x; }, lam = (c, e) => K(new THREE.MeshLambertMaterial({ color: c, emissive: e || 0 })), put = (g, m, x, y, z, to = s) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); to.add(q); return q; };

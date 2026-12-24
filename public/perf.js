@@ -20,6 +20,8 @@ const DPerf = (() => {
   function auto(gl, resize) { const f = { t: 0, n: 0, slow: 0, was: 0, old: 0, stop: false, up: 0 }; const put = (p) => { gl.setPixelRatio(p); resize(); };
     return (real) => { if (document.hidden || !(real < 0.5)) return; if (f.up < 2.5) { f.up += real; return; } f.t += real; f.n++; if (f.t < 2) return; const v = f.n / f.t; f.t = f.n = 0; if (f.was) { const w = f.was; f.was = 0; if (v < w * 1.08) { f.stop = true; put(f.old); return; } } const s = v < 45; if (!s || !f.slow++) { if (!s) f.slow = 0; return; } const p = gl.getPixelRatio(), lo = v < 24 ? 0.5 : 0.7; if (f.stop || p <= lo) return; f.was = v; f.old = p; put(Math.max(lo, p * (v < 24 ? 0.65 : 0.8))); }; }
   if (on()) addEventListener('load', show);
+  // 학교 노트북이나 태블릿처럼 가벼운 기기인지
+  const weak = () => (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || DTouch.can();
   window.DPerfAuto = auto;
-  return { on, set, auto, card };
+  return { weak, on, set, auto, card };
 })();

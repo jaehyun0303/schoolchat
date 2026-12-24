@@ -11,7 +11,7 @@ const Sky = (() => {
   addEventListener('dt-touch', skyTouch); // 디벗: 화면을 누르면 조이스틱이 나오고, 마우스를 쓰면 들어가요
   let CFG = { low: null, mute: false, sens: 1 };
   try { CFG = { ...CFG, ...JSON.parse(localStorage.getItem('sky-cfg') || '{}') }; } catch { /* 기본값 */ }
-  if (CFG.low == null) CFG.low = isTouch();
+  if (CFG.low == null) CFG.low = DPerf.weak();
   const saveCfg = () => { try { localStorage.setItem('sky-cfg', JSON.stringify(CFG)); } catch { /* */ } };
   const MODE = { survival: ['🌙 모험', '밤에 그늘이가 나와요. 재료를 모아서 만들어요'], peaceful: ['🌼 평화', '적이 없어요. 느긋하게 모으고 지어요'], creative: ['🎨 자유', '블록이 끝없이 있고 날 수 있어요'] };
 
@@ -325,7 +325,7 @@ const Sky = (() => {
     g.wait = setTimeout(() => { if (G === g && !g.ready) menu('세계에 들어가지 못했어요. 다시 해 주세요.'); }, 15000);
   }
   function scene() {
-    const r = G.gl = new THREE.WebGLRenderer({ antialias: !CFG.low, powerPreference: 'high-performance' }); r.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.low ? 1 : 1.75)); r.outputColorSpace = THREE.LinearSRGBColorSpace;
+    const r = G.gl = new THREE.WebGLRenderer({ antialias: !CFG.low, powerPreference: 'high-performance' }); G.gl.debug.checkShaderErrors = false; r.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.low ? 1 : 1.75)); r.outputColorSpace = THREE.LinearSRGBColorSpace;
     G.wrap.prepend(r.domElement); r.domElement.className = 'sky-cv';
     G.scene = new THREE.Scene(); G.cam = new THREE.PerspectiveCamera(72, 1, 0.05, 700); G.cam.rotation.order = 'YXZ'; G.scene.add(G.cam);
     const buf = new Uint8Array(TS * TS * 4 * tiles.length); tiles.forEach((c, k) => {

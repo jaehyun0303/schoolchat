@@ -2,7 +2,7 @@
 // ⚽ 디톡 일레븐: 메뉴 (경기 화면은 public/fc/match.js)
 const FC = (() => {
   let root = null, run = null, seq = 0; const D = window.FcData, CFG = Object.assign({ team: 'kr', foe: 'wd', lv: 1, half: 150, sky: 'night', low: null, mute: false }, (() => { try { return JSON.parse(localStorage.getItem('fc-cfg')) || {}; } catch { return {}; } })()); const save = () => { try { localStorage.setItem('fc-cfg', JSON.stringify(CFG)); } catch { /* */ } };
-  if (CFG.low === null) CFG.low = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  if (CFG.low === null) CFG.low = DPerf.weak();
   function css() { if (document.getElementById('fc-css')) return Promise.resolve(); return new Promise((ok) => { const l = h('link', { id: 'fc-css', rel: 'stylesheet', href: '/fc/fc.css' }); l.onload = l.onerror = ok; document.head.append(l); }); }
   async function open() { if (root) return; await css(); if (root) return; root = h('div', { class: 'fc', role: 'dialog', 'aria-label': '디톡 일레븐' }); document.body.append(root); menu(); }
   function close() { seq++; if (run) run.stop(); run = null; if (root) root.remove(); root = null; }

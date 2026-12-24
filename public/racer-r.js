@@ -19,7 +19,7 @@ const RR = (() => {
   const DEF = { course: 'p12', car: 'swan', paint: null, cam: 'chase', ghost: 'me', assist: true, low: null, tilt: false, mute: false };
   let CFG = { ...DEF };
   try { CFG = { ...DEF, ...JSON.parse(localStorage.getItem('rr-cfg') || '{}') }; } catch { /* 기본값 */ }
-  if (CFG.low == null) CFG.low = isTouch();
+  if (CFG.low == null) CFG.low = DPerf.weak();
   const save = () => { try { localStorage.setItem('rr-cfg', JSON.stringify(CFG)); } catch { /* */ } };
   const paintOf = () => (CFG.paint != null ? CFG.paint : M.carOf(CFG.car).color);
 
@@ -441,7 +441,7 @@ const RR = (() => {
     if (!root || !root.contains(wrap)) return;
     await new Promise((r) => setTimeout(r, 30));
     let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: !CFG.low, powerPreference: 'high-performance' }); }
+    try { renderer = new THREE.WebGLRenderer({ antialias: !CFG.low, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; }
     catch { fill(wrap, h('div', { class: 'rr-load' }, h('b', null, '이 기기에서는 3D 화면을 쓸 수 없어요'))); return; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.low ? 1 : 1.6));
     renderer.outputColorSpace = THREE.SRGBColorSpace;

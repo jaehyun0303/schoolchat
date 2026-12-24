@@ -154,7 +154,7 @@ const Pop = (() => {
   const PIC = new Map();
   async function pics() { // 메뉴에 쓰는 그림을 한 번에 그려요
     if (PIC.size) return; if (!THREE) { const [b, T] = await Promise.all([import('/pop/hpbar.js'), import('/vendor/three/build/three.module.js')]); HB = b.hpBar; THREE = T; } await models(); if (PIC.size) return;
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(300, 300, false);
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.debug.checkShaderErrors = false; r.setSize(300, 300, false);
     const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, 0.1, 20); c.position.set(0.9, 1.5, 3.9); c.lookAt(0, 0.86, 0); lights(s);
     for (const [id, sk] of [...[...F, ...P.ADM, ...P.CREW].map((f) => [f.id]), ...SKN.LIST.map((x) => [x.f, x.id])]) { const m = build(id, sk); m.rotation.y = 0.12; s.add(m); r.render(s, c); PIC.set(sk || id, r.domElement.toDataURL()); if (sk && SKN.BY[sk].glb) { r.setSize(960, 520, false); c.aspect = 960 / 520; c.updateProjectionMatrix(); r.render(s, c); PIC.set(sk + ':w', r.domElement.toDataURL()); r.setSize(300, 300, false); c.aspect = 1; c.updateProjectionMatrix(); } s.remove(m); } // :w = 날개까지 다 보이게 옆으로 넓은 그림 (배너용)
     r.dispose(); r.forceContextLoss();
@@ -176,7 +176,7 @@ const Pop = (() => {
   // ----- 첫 화면의 3D 무대 (캔버스 하나를 계속 써요) -----
   let ST = null;
   function stage(list) { // list: [{f, el}] 가운데가 나, 양옆이 파티
-    if (!ST) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.low ? 1.25 : 2)); const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 40); lights(s); r.domElement.className = 'pl-cv'; ST = { r, s, c, ms: [], key: '', raf: 0, w: 0, h: 0, v: new THREE.Vector3() }; r.domElement.onclick = () => go('pals'); r.domElement.addEventListener('webglcontextlost', () => { const s0 = ST; setTimeout(() => { if (!ST || ST !== s0 || ST.r !== r) return; const on = r.domElement.isConnected; unstage(); if (on && !G) draw(); }, 400); }); }
+    if (!ST) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.debug.checkShaderErrors = false; r.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.low ? 1.25 : 2)); const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 40); lights(s); r.domElement.className = 'pl-cv'; ST = { r, s, c, ms: [], key: '', raf: 0, w: 0, h: 0, v: new THREE.Vector3() }; r.domElement.onclick = () => go('pals'); r.domElement.addEventListener('webglcontextlost', () => { const s0 = ST; setTimeout(() => { if (!ST || ST !== s0 || ST.r !== r) return; const on = r.domElement.isConnected; unstage(); if (on && !G) draw(); }, 400); }); }
     const st = ST, key = list.map((o) => (o.f || '-') + (o.sk || '')).join(); st.list = list; st.w = 0;
     if (key !== st.key) { st.key = key; st.ms.forEach((m) => st.s.remove(m)); const X = [0, -1.95, 1.95]; st.ms = list.map((o, i) => { const g = new THREE.Group(), G2 = shapes(), a = new THREE.Mesh(G2.c, mat(i ? 0x3d4fc4 : 0xffc531)), b = new THREE.Mesh(G2.c, mat(i ? 0x5a70ee : 0xffe28a)); a.scale.set(0.95, 0.16, 0.95); a.position.y = -0.1; b.scale.set(0.8, 0.18, 0.8); b.position.y = -0.09; g.add(a, b); if (o.f) { const m = build(o.f, o.sk); g.add(m); g.userData.m = m; } g.position.set(X[i], 0, i ? -0.9 : 0); g.scale.setScalar(i ? 0.85 : 1.12); st.s.add(g); return g; }); }
     const step = () => {
@@ -454,7 +454,7 @@ const Pop = (() => {
     ok(() => g.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && ![...Object.values(geo), ...Object.values(geoL || {})].includes(o.geometry)) o.geometry.dispose(); })); for (const x of [...g.own, ...Object.values(geo), ...Object.values(geoL || {}), ...mats.values()]) ok(() => x.dispose && x.dispose()); ok(() => { g.gl.dispose(); g.gl.forceContextLoss(); });
   }
   // 3D를 그리는 캔버스. 조작은 그 바깥의 G.view가 받아서, 캔버스를 새로 바꿔도 그대로 이어져요
-  function canvas3(aa, ratio) { const r = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' }), old = G.gl; r.setPixelRatio(ratio); r.shadowMap.enabled = !CFG.low; r.domElement.className = 'pop-cv'; G.view.replaceChildren(r.domElement); G.gl = r; G.goneT = 0; if (old) try { old.dispose(); } catch { /* 이미 꺼진 것 */ } }
+  function canvas3(aa, ratio) { const r = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' }), old = G.gl; r.debug.checkShaderErrors = false; r.setPixelRatio(ratio); r.shadowMap.enabled = !CFG.low; r.domElement.className = 'pop-cv'; G.view.replaceChildren(r.domElement); G.gl = r; G.goneT = 0; if (old) try { old.dispose(); } catch { /* 이미 꺼진 것 */ } }
   // 폰이 메모리가 모자라거나 다른 앱에 다녀오면 3D 그리기를 꺼 버릴 때가 있어요(배경색만 보여요). 저절로 안 켜지면 새 캔버스로 다시 켜요
   function heal(now) {
     if (!G.gl.getContext().isContextLost()) { if (G.goneT) { G.goneT = 0; G.tries = 0; say('화면이 돌아왔어요', 900); } return false; }
@@ -520,11 +520,19 @@ const Pop = (() => {
     const g = G; try {
       for (const n of FX3[id].split(',')) { const M = await import(`/pop/${n}_vfx3d.js`); if (G !== g) return; Object.assign(g.f3d, M.EFFECTS); } if (d.ps.some((p) => p.sk && p.f === id) && !g.dress) { const M = await import('/pop/skin_vfx3d.js'); if (G !== g) return; g.dress = M.dress; }
       for (const sk of new Set(d.ps.filter((p) => ALT[p.sk] && p.f === id).map((p) => p.sk))) { const M = await import(`/pop/${ALT[sk]}_vfx3d.js`); if (G !== g) return; g.alt[sk] = M.EFFECTS; }
-      (async () => { // 처음 나올 때 멈칫하지 않게 하나씩 미리 만들어 둬요
-        const own = d.ps.filter((p) => !id || p.f === id), foes = [...new Map(own.map((p) => [(p.team !== g.team) + (p.sk || ''), [p.team !== g.team, p.sk]])).values()]; for (const [k, p] of par(id, own.some((q) => q.kit && q.kit.h), own.some((q) => q.kit && q.kit.s === 1))) for (const [enemy, skin] of foes) { await new Promise((r) => setTimeout(r, 30)); if (G !== g) return; const q = { ...p, enemy, skin }, a = (G.f3d[k] || alt(k, skin)) && make3(k, q); if (!a) continue; g.gl.compile(a.object, g.cam, g.scene); a.object.position.y = -60; a.update(0.2, 0.016); a.object.visible = true; g.scene.add(a.object); await new Promise((r) => setTimeout(r, 60)); if (G !== g) return; a.object.position.y = 0; put3(key3(k, q), a); } // 땅속에서 한 번 그려 둬요
+      (async () => { // 처음 나올 때 멈칫하지 않게 미리 만들어 둬요. 그림 프로그램(셰이더)은 한꺼번에 맡기고, 다 됐다고 할 때만 땅속에서 한 번 그려요
+        const own = d.ps.filter((p) => !id || p.f === id), foes = [...new Map(own.map((p) => [(p.team !== g.team) + (p.sk || ''), [p.team !== g.team, p.sk]])).values()];
+        for (const [k, p] of par(id, own.some((q) => q.kit && q.kit.h), own.some((q) => q.kit && q.kit.s === 1))) for (const [enemy, skin] of foes) {
+          await turn(g); if (G !== g) return; const q = { ...p, enemy, skin }, a = (G.f3d[k] || alt(k, skin)) && make3(k, q); if (!a) continue; const gl = g.gl;
+          g.warmQ = warm(gl, a.object).then(async () => { if (G !== g || g.gl !== gl) return a.dispose(); a.object.position.y = -60; a.update(0.2, 0.016); a.object.visible = true; g.scene.add(a.object); await new Promise((r) => setTimeout(r, 60)); if (G !== g || g.gl !== gl) return a.dispose(); a.object.position.y = 0; put3(key3(k, q), a); }).catch((e) => console.warn(k, e.message)); }
       })().catch((e) => console.warn('3D 이펙트 준비:', e.message));
     } catch (ex) { console.warn('3D 이펙트를 못 불러왔어요:', ex.message); }
   }
+  // 준비 순서: 시작 전 카운트다운에는 한꺼번에, 경기 중에는 앞의 것이 끝난 다음 하나씩 천천히
+  const turn = (g) => { const q = (g.turnQ || Promise.resolve()).then(async () => { if (g.t > 0) { await g.warmQ; await new Promise((r) => setTimeout(r, 90)); } else await new Promise((r) => setTimeout(r, 2)); }); g.turnQ = q.catch(() => {}); return g.turnQ; };
+  // 셰이더를 뒤에서 만들고 끝나면 알려 줘요. 한 번 만든 것은 경기가 끝날 때까지 안 지워요(지우면 다음에 또 만들어서 멈칫해요)
+  const warm = (gl, o) => { const on = o.visible; o.visible = true; const t = Promise.race([gl.compileAsync(o, G.cam, G.scene), new Promise((r) => setTimeout(r, 6000))]); o.visible = on; pin(gl); return t; };
+  function pin(gl) { const l = gl.info.programs, w = gl.pins || (gl.pins = new WeakSet()); for (const p of l) if (!w.has(p)) { w.add(p); p.usedTimes++; } }
   const make3 = (k, p) => { try { const o = { ...p, low: !!CFG.low || G.lite }, own = alt(k, p.skin), a = (own || G.f3d[k])(THREE, o); return !own && p.skin && G.dress ? G.dress(THREE, a, k, o) : a; } catch (ex) { console.warn(k, ex.message); if (alt(k, p.skin)) delete G.alt[p.skin][k]; else delete G.f3d[k]; return null; } };
   const wipe = (a) => { a.update(-9, 0); if (a.hit) a.hit(); if (a.pulse) a.pulse(); if (a.launch) for (let i = 0; i < a.count; i++) a.remove(i); }; // 다시 쓰기 전에 지난번 흔적을 지워요
   const put3 = (key, a) => { if (key.startsWith('crimson')) wipe(a); a.object.removeFromParent(); const l = G.pool.get(key) || []; G.pool.set(key, l); if (l.length < 8) l.push(a); else a.dispose(); };
@@ -676,7 +684,7 @@ const Pop = (() => {
     // 별하: 초신성(모으기 → 빛줄기), 천문대, 블랙홀, 행성 고리
     nv: ([, id, x, y, a, len]) => {
       const X = Tx(x), Z = Ty(y), f = foe(id), S = BY.comet.sup, o = G.u.get(id), rot = Ta(a); o.novaT = performance.now() + (S.wind + S.life) * 1000; o.novaA = rot; G.razeT = G.t + S.wind + S.life + 0.3;
-      spr('nova_charge', X, Z, 1, { rot, foe: f, big: 1, p: { fire: S.wind, hold: S.life } }); const q = spr('nova_beam', X, Z, 1, { rot, wait: S.wind, foe: f, big: 1, p: NOVA(len) }); if (q && q.api) G.gl.compile(q.api.object, G.cam, G.scene); // 모으는 동안 미리 준비해요
+      spr('nova_charge', X, Z, 1, { rot, foe: f, big: 1, p: { fire: S.wind, hold: S.life } }); const q = spr('nova_beam', X, Z, 1, { rot, wait: S.wind, foe: f, big: 1, p: NOVA(len) }); if (q && q.api) warm(G.gl, q.api.object); // 모으는 동안 미리 준비해요
       const g = new THREE.PlaneGeometry(S.w, len); g.rotateX(-Math.PI / 2); g.translate(0, 0, len / 2); flash(g, flatM(f ? 0xff4a5c : 0x9d8bff, 0.3), X, Z, 1, S.wind).rotation.y = Math.PI / 2 - rot;
       sfx('sup'); setTimeout(() => { if (G && G.u.get(id) === o && o.hp > 0) { sfx('boom'); if (id === G.you || o.on) G.shake = 0.3; } }, S.wind * 1000);
     },
@@ -930,7 +938,7 @@ const Pop = (() => {
   function frame() {
     const now = performance.now(), real = (now - G.last) / 1000, dt = Math.min(0.05, real); G.last = now; G.dt = dt; const s = G.flip ? -1 : 1, my = G.u.get(G.you);
     const kw = G.keys.u || G.keys.d || G.keys.l || G.keys.r; if (!isTouch() || kw || G.kw) { G.kw = kw; const k = G.keys, x = (k.r ? 1 : 0) - (k.l ? 1 : 0), y = (k.d ? 1 : 0) - (k.u ? 1 : 0), l = Math.hypot(x, y) || 1; G.mv = [x / l, y / l]; if (!isTouch() && !hose() && now - (G.dT || 0) > 180 && G.ammo >= 1) { if (G.down) { G.dT = now; shoot(false); } else if (held() && now - G.kbAt > 60) keyShot(); } } // 60ms: 방향키 두 개(대각선)를 같이 누를 틈
-    G.fn = (G.fn || 0) + 1; if (G.kh && G.t > 1.2) { G.kh = 0; say(DTouch.can() ? '👆 화면을 손으로 누르면 조이스틱이 나와요! 키보드는 WASD 걷기 · 방향키 공격' : '⌨️ 마우스가 없어도 돼요! WASD 걷기 · 방향키 공격 · Q 자동 공격', 5000); } pace(real); stream(now, my);
+    G.fn = (G.fn || 0) + 1; if (G.gl.info.programs.length !== G.pinN) { pin(G.gl); G.pinN = G.gl.info.programs.length; } if (G.kh && G.t > 1.2) { G.kh = 0; say(DTouch.can() ? '👆 화면을 손으로 누르면 조이스틱이 나와요! 키보드는 WASD 걷기 · 방향키 공격' : '⌨️ 마우스가 없어도 돼요! WASD 걷기 · 방향키 공격 · Q 자동 공격', 5000); } pace(real); stream(now, my);
     if (!G.spec) walk(real, s);
     for (const o of G.u.values()) {
       const ox = o.x, oy = o.y, me2 = o === my; if (me2 && G.mp && !G.spec) { o.x = G.mp.x; o.y = G.mp.y; } else { const k = 1 - Math.exp(-dt * 13); if (Math.hypot(o.tx - o.x, o.ty - o.y) > 4) { o.x = o.tx; o.y = o.ty; } o.x = lerp(o.x, o.tx, k); o.y = lerp(o.y, o.ty, k); }

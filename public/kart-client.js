@@ -610,10 +610,10 @@ const Kart = (() => {
     const T = KM.track(st0.track);
     V.T = T;
     let renderer;
-    const make = (aa) => { renderer = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' }); };
+    const make = (aa) => { renderer = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; };
     try { make(!isTouch()); }
     catch { fill(V.wrap, h('div', { class: 'kt-load' }, h('b', null, '이 기기에서는 3D 화면을 쓸 수 없어요'), h('i', null, '브라우저 설정에서 하드웨어 가속을 켜 주세요'))); return; }
-    V.low = (() => { try { return localStorage.getItem('kart-low') === '1'; } catch { return false; } })();
+    V.low = (() => { try { const v = localStorage.getItem('kart-low'); return v === null ? DPerf.weak() : v === '1'; } catch { return false; } })();
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, V.low ? 1 : 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene();
@@ -1554,7 +1554,7 @@ const Kart = (() => {
     loadLibs().then(() => {
       if (!el.isConnected && !el.parentNode) { /* 아직 안 붙었어도 만들어 둬요 */ }
       let r;
-      try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { fill(el, h('i', null, '이 기기에서는 3D 미리보기를 볼 수 없어요')); return; }
+      try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.debug.checkShaderErrors = false; } catch { fill(el, h('i', null, '이 기기에서는 3D 미리보기를 볼 수 없어요')); return; }
       r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.outputColorSpace = THREE.SRGBColorSpace;
       const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 2, 0.1, 100);
       sc.add(new THREE.HemisphereLight(0xffffff, 0x8890aa, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(4, 8, 6); sc.add(dl);
