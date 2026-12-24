@@ -122,6 +122,10 @@ CREATE TABLE IF NOT EXISTS msg_stickers (
 );
 CREATE INDEX IF NOT EXISTS msg_stickers_msg ON msg_stickers(message_id);
 CREATE TABLE IF NOT EXISTS dol_ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS signups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, nickname TEXT NOT NULL, pw_hash TEXT NOT NULL,
+  token TEXT NOT NULL, user_id INTEGER, created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS notices (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS votes (
   conv_id INTEGER NOT NULL,
@@ -243,6 +247,7 @@ setInterval(() => {
   for (const [k, v] of attempts) if (now > v.reset) attempts.delete(k);
   for (const [k, v] of sessCache) if (now > v.until) sessCache.delete(k);
   run('DELETE FROM sessions WHERE expires_at <= ?', [now]).catch(() => {});
+  run('DELETE FROM signups WHERE created_at <= ?', [now - WAIT_DAYS * 86400000]).catch(() => {});
 }, 600000).unref();
 
 // ---------- 접속 상태 / 실시간 전송 ----------
@@ -503,6 +508,12 @@ function contentTag(file, stat) {
   if (!c || c.key !== key) etags.set(file, (c = { key, tag: '"' + crypto.createHash('sha1').update(fs.readFileSync(file)).digest('base64url') + '"' }));
   return c.tag;
 }
+// 게임 파일은 허락받고 가입한 사람만 받을 수 있어요
+app.use((req, res, next) => {
+  let p; try { p = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/').replace(/\/+/g, '/')); } catch { return res.status(400).end(); } // %70op, //pop 처럼 바꿔 적어도 똑같이 막아요
+  if (!/^\/pop(\/|$)/i.test(p)) return next();
+  userFromReq(req).then((u) => { if (!u) return res.status(401).end(); res.set('Cache-Control', 'private, no-cache'); next(); }, next);
+});
 app.use(express.static(path.join(__dirname, 'public'), { lastModified: false, setHeaders: (res, file, stat) => res.setHeader('ETag', contentTag(file, stat)) }));
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => {
@@ -520,11 +531,47 @@ const auth = wrap(async (req, res, next) => {
 
 const ytMini = createYtMini({ app, auth, bad });
 
+// ---------- 가입 허락 ----------
+// 가입하면 바로 계정이 생기지 않고, 관리자가 허락해야 생겨요. (허락해 줄 관리자가 아직 없으면 바로 가입돼요)
+// 기다리는 사람은 users에 없어서 친구 목록에도 안 보이고 아무 기능도 쓸 수 없어요
+const WAIT_DAYS = 30, WAIT_MAX = 100;
+const bossId = async () => (await get("SELECT id FROM users WHERE username = 'leegen'"))?.id;
+const idTaken = async (u) => !!(await get('SELECT 1 AS x FROM users WHERE username = ? UNION SELECT 1 FROM signups WHERE username = ? AND user_id IS NULL', [u, u]));
+const waitCount = async () => (await get('SELECT COUNT(*) AS n FROM signups WHERE user_id IS NULL')).n;
+const waitCookie = (tok) => `wait=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${tok ? WAIT_DAYS * 86400 : 0}${IS_PROD ? '; Secure' : ''}`;
+async function addUser(username, nickname, hash) {
+  const id = (await run('INSERT INTO users (username, nickname, pw_hash, created_at) VALUES (?,?,?,?)', [username, nickname, hash, Date.now()])).id;
+  broadcast({ type: 'user', user: pubUser(await get(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [id])) });
+  return id;
+}
+async function askBoss(boss, nickname) {
+  const n = await waitCount(); sendTo(boss, { type: 'signup', n, nick: nickname });
+  if (isActive(boss)) return;
+  const body = JSON.stringify({ title: '🙋 디톡 가입 신청', body: `${nickname} 님이 가입 허락을 기다려요.`, notice: 'signup' });
+  await pushAll(await all('SELECT * FROM push_subs WHERE user_id = ?', [boss]), () => body);
+}
+// 기다리는 화면이 물어봐요: wait(기다리는 중) / ok(허락, 바로 로그인) / no(거절됐거나 신청이 없음)
+app.get('/api/signup/status', wrap(async (req, res) => {
+  const tok = parseCookies(req.headers.cookie).wait, r = tok && await get('SELECT * FROM signups WHERE token = ?', [tok]);
+  if (r && !r.user_id) return res.json({ state: 'wait', nickname: r.nickname });
+  if (!r || !(await get('SELECT 1 AS x FROM users WHERE id = ?', [r.user_id]))) { if (tok) res.setHeader('Set-Cookie', waitCookie('')); return res.json({ state: tok ? 'no' : 'none' }); }
+  await run('DELETE FROM signups WHERE id = ?', [r.id]);
+  await startSession(res, r.user_id, true);
+  res.setHeader('Set-Cookie', [res.getHeader('Set-Cookie'), waitCookie('')].flat());
+  res.json({ state: 'ok' });
+}));
+// 신청 취소: 적었던 정보를 바로 지워요
+app.post('/api/signup/cancel', wrap(async (req, res) => {
+  const tok = parseCookies(req.headers.cookie).wait; if (tok) await run('DELETE FROM signups WHERE token = ? AND user_id IS NULL', [tok]);
+  const boss = await bossId(); if (boss) sendTo(boss, { type: 'signup', n: await waitCount() });
+  res.setHeader('Set-Cookie', waitCookie('')); res.json({ ok: true });
+}));
+
 app.get('/api/username-check', wrap(async (req, res) => {
   const u = String(req.query.u || '').toLowerCase();
   if (!USERNAME_RE.test(u)) return res.json({ ok: false, reason: '영문 소문자, 숫자, _ 로 4~20자여야 해요.' });
   if (u !== 'leegen' && BadName.check(u)) return res.json({ ok: false, reason: '이 아이디는 쓸 수 없어요. 다른 아이디를 골라 주세요.' });
-  if (await get('SELECT 1 AS x FROM users WHERE username = ?', [u])) return res.json({ ok: false, reason: '이미 사용 중인 아이디예요.' });
+  if (await idTaken(u)) return res.json({ ok: false, reason: '이미 사용 중인 아이디예요.' });
   res.json({ ok: true });
 }));
 
@@ -535,21 +582,30 @@ app.post('/api/signup', wrap(async (req, res) => {
   const password = String(req.body.password || '');
   if (!nickname || [...nickname].length > 12) return bad(res, '닉네임은 1~12자로 입력해 주세요.');
   if (username !== 'leegen') {
-    const why = BadName.check(nickname, { others: await nicksExcept(0) }) || (BadName.check(username) && '이 아이디는 쓸 수 없어요. 다른 아이디를 골라 주세요.');
+    const why = BadName.check(nickname, { others: [...await nicksExcept(0), ...(await all('SELECT nickname FROM signups WHERE user_id IS NULL')).map((r) => r.nickname)] }) || (BadName.check(username) && '이 아이디는 쓸 수 없어요. 다른 아이디를 골라 주세요.');
     if (why) return bad(res, why);
   }
   if (!USERNAME_RE.test(username)) return bad(res, '아이디는 영문 소문자, 숫자, _ 로 4~20자여야 해요.');
   if (password.length < 8 || password.length > 100) return bad(res, '비밀번호는 8자 이상이어야 해요.');
+  const boss = username === 'leegen' ? null : await bossId(), hash = await hashPw(password);
   let id;
   try {
-    id = (await run('INSERT INTO users (username, nickname, pw_hash, created_at) VALUES (?,?,?,?)',
-      [username, nickname, await hashPw(password), Date.now()])).id;
+    if (await idTaken(username)) return bad(res, '이미 사용 중인 아이디예요.', 409);
+    if (boss) {
+      if (await waitCount() >= WAIT_MAX) return bad(res, '지금은 가입 신청이 너무 많아요. 나중에 다시 해 주세요.', 429);
+      const tok = crypto.randomBytes(32).toString('hex');
+      await run('DELETE FROM signups WHERE username = ? AND user_id IS NOT NULL', [username]);
+      await run('INSERT INTO signups (username, nickname, pw_hash, token, created_at) VALUES (?,?,?,?,?)', [username, nickname, hash, tok, Date.now()]);
+      res.setHeader('Set-Cookie', waitCookie(tok));
+      askBoss(boss, nickname).catch((e) => console.error('가입 알림 오류:', e.message));
+      return res.json({ ok: true, wait: true });
+    }
+    id = await addUser(username, nickname, hash);
   } catch (e) {
     if (/UNIQUE|constraint/i.test(String(e.message))) return bad(res, '이미 사용 중인 아이디예요.', 409);
     throw e;
   }
   await startSession(res, id, true);
-  broadcast({ type: 'user', user: pubUser(await get(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [id])) });
   res.json({ ok: true });
 }));
 
@@ -558,7 +614,9 @@ app.post('/api/login', wrap(async (req, res) => {
   const username = String(req.body.username || '').toLowerCase();
   const password = String(req.body.password || '');
   const u = await get('SELECT * FROM users WHERE username = ?', [username]);
-  const ok = (await checkPw(password, u ? u.pw_hash : DUMMY_HASH)) && u;
+  const w = u ? null : await get('SELECT * FROM signups WHERE username = ? AND user_id IS NULL', [username]);
+  const ok = (await checkPw(password, (u || w)?.pw_hash || DUMMY_HASH)) && (u || w);
+  if (ok && w) { res.setHeader('Set-Cookie', waitCookie(w.token)); return res.json({ ok: true, wait: true }); } // 아직 허락을 기다리는 사람
   if (!ok) return bad(res, '아이디 또는 비밀번호가 맞지 않아요.', 401);
   await startSession(res, u.id, !!req.body.remember);
   res.json({ ok: true });
@@ -693,6 +751,23 @@ app.get('/api/admin/nicknames', auth, adminOnly, wrap(async (req, res) => {
   res.json({ list: (await all('SELECT id, nickname, nick_old, nick_must FROM users WHERE nick_old IS NOT NULL ORDER BY nick_must DESC, id')).map((r) => ({ id: r.id, now: r.nickname, old: r.nick_old, must: !!r.nick_must })) });
 }));
 
+// 관리자: 가입 신청 허락하기 / 거절하기
+app.get('/api/admin/signups', auth, adminOnly, wrap(async (req, res) => {
+  res.json({ list: (await all('SELECT id, username, nickname, created_at FROM signups WHERE user_id IS NULL ORDER BY id')).map((r) => ({ id: r.id, username: r.username, nick: r.nickname, at: r.created_at })) });
+}));
+app.post('/api/admin/signup', auth, adminOnly, wrap(async (req, res) => {
+  const id = Number(req.body.id) || 0;
+  if (req.body.ok === true) {
+    // 두 번 눌러도 한 번만: 먼저 자리를 잡은 요청만 계정을 만들어요
+    const [r] = await all('UPDATE signups SET user_id = 0 WHERE id = ? AND user_id IS NULL RETURNING *', [id]);
+    if (!r) return bad(res, '이미 처리했거나 취소한 신청이에요.', 409);
+    try { await run('UPDATE signups SET user_id = ?, pw_hash = ? WHERE id = ?', [await addUser(r.username, r.nickname, r.pw_hash), '', id]); }
+    catch (e) { await run('UPDATE signups SET user_id = NULL WHERE id = ?', [id]); throw e; }
+  } else if (!(await all('DELETE FROM signups WHERE id = ? AND user_id IS NULL RETURNING id', [id])).length) return bad(res, '이미 처리했거나 취소한 신청이에요.', 409);
+  const n = await waitCount(); sendTo(req.user.id, { type: 'signup', n });
+  res.json({ ok: true, n });
+}));
+
 // ---------- 전체 공지 ----------
 // 접속한 사람에게는 바로 화면 위에 띄우고, 지금 안 보고 있는 사람에게는 휴대폰 알림을 보내요. 나중에 들어온 사람도 일주일 안의 최근 공지는 볼 수 있어요
 const NOTICE_DAYS = 7;
@@ -744,8 +819,9 @@ app.get('/api/state', auth, wrap(async (req, res) => {
     kartShop.isAdmin(me),
     latestNotice()
   ]);
+  const signups = admin ? await waitCount() : undefined;
   const blocked = blk.filter((r) => r.user_id === me).map((r) => r.target_id);
-  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username, nickMust: !!(mine && mine.nick_must), admin: admin || undefined }, users: users.map(pubUser), convs, blocked, yt: ytMini.on(), notice });
+  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username, nickMust: !!(mine && mine.nick_must), admin: admin || undefined, signups }, users: users.map(pubUser), convs, blocked, yt: ytMini.on(), notice });
 }));
 
 app.get('/api/convs/:id/messages', auth, wrap(async (req, res) => {
