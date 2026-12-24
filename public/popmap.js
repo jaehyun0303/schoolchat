@@ -221,5 +221,7 @@
       if (free(g, o.x, o.y + dy, w)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy, w) && free(g, o.x + Math.sign(s) * 0.05, o.y, w)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
     }
   }
-  return { MAPN, BIO, look, RAR, F, ADM, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  // 축구공: [처음 빠르기, 0.05초마다 남는 빠르기, 굴러가는 칸]. 보통 슛은 짧게, 필살기 슛은 멀리
+  const KICK = { n: [16, 0.885, 6.8], s: [20, 0.955, 21] }, BALLR = 0.46;
+  return { KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });

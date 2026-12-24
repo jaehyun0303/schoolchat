@@ -171,6 +171,10 @@ for (const f of P.F) for (const g of [0, 1]) { // 모든 가젯이 뭔가를 해
   // 구슬 10개를 15초 지키면 승리, 쓰러지면 떨어뜨려요
   a.gems = 10; m.step(); assert.equal(m.hold.team, 0); m.hurt(a, 99999, e); assert.equal(a.gems, 0); assert.ok(m.items.size >= 10); m.step(); assert.equal(m.hold, null);
 }
+{ // 축구: 보통 슛은 짧게, 필살기 슛은 멀리, 공은 벽에 안 끼어요
+  const far = (sup) => { const m = mk('ball'), u = m.u[0]; for (const o of m.u) if (o !== u) { o.x = 1.5; o.y = m.H - 1.5; } for (const l of m.g) for (let x = 1; x < m.W - 1; x++) if (l[x] !== 'B') l[x] = '.'; u.x = m.W / 2; u.y = m.H - 3; m.ball.own = u.id; u.sup = 1; const y = u.y; assert.ok(m.fire(u, 0, -1, sup)); let far2 = 0; for (let k = 0; k < 40; k++) { m.stepBall(); far2 = Math.max(far2, y - m.ball.y); } return far2; };
+  const n = far(false), s = far(true); assert.ok(n > 6 && n < 7.5, '보통 슛 ' + n); assert.ok(s > 15, '필살기 슛 ' + s);
+}
 { const m = mk('ball'); m.ball.x = 10.5; m.ball.y = 3; m.ball.vy = -14; go(m, 1); assert.equal(m.score[0], 1); go(m, 3); assert.equal(m.ball.y, m.H / 2); m.ball.y = 3; m.ball.vy = -14; go(m, 1); assert.equal(m.over.win, 0); }
 { const m = mk('safe'); m.hitSafe(m.safes[1], 1e6, m.u[0]); assert.equal(m.over.win, 0); }
 { const m = mk('duo'); m.hurt(m.u[0], 1e6, m.u[2]); assert.ok(m.u[0].back > 0 && !m.rank.length); m.hurt(m.u[1], 1e6, m.u[2]); assert.deepEqual(m.rank, [0]); for (const k of [2, 3, 4, 5, 6, 7]) m.hurt(m.u[k], 1e6, null); assert.deepEqual(m.over.rank, [4, 3, 2, 1, 0]); }
