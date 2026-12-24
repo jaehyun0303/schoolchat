@@ -47,5 +47,17 @@ const join = (nickname, username) => call('', '/api/signup', { nickname, usernam
   const w2 = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { cookie: b.cookie } }), e2 = []; w2.on('message', (m) => e2.push(JSON.parse(m))); await new Promise((r) => w2.on('open', r));
   for (let i = 0; i < 11; i++) { w2.send(JSON.stringify({ type: 'game', convId: room, action: 'create', kind: 'kart', mode: 'item', track: 0 })); await sleep(60); }
   assert.equal(e2.filter((e) => e.type === 'game_open').length, 10); assert.ok(e2.some((e) => e.type === 'game_error' && e.text.includes('10개')));
+  // 체스 AI 대결: 수는 플레이어 기기가 골라 보내고 서버가 검사해요
+  const C = require('../public/chess.js'), AI = require('../public/chess-ai.js'), S = (o) => w2.send(JSON.stringify({ type: 'game', convId: r2, ...o })), last = () => e2.filter((e) => e.type === 'game' && e.game.type === 'chess').pop().game;
+  const r2 = (await call(b.cookie, '/api/rooms', { name: '체스방', visibility: 'public' })).json.id, me = (await call(b.cookie, '/api/state')).json.me.id;
+  S({ action: 'create', kind: 'chess' }); await sleep(80); S({ action: 'ai', id: last().id, level: 99, col: 'b' }); await sleep(80);
+  let g = last(); assert.equal(g.status, 'playing'); assert.equal(g.ai, 5); assert.equal(g.white, 0); assert.equal(g.black, me);
+  S({ action: 'aimove', id: g.id, at: 0, from: 52, to: 20 }); S({ action: 'aimove', id: g.id, at: 3, from: 52, to: 36 }); await sleep(60); assert.equal(last().chess.moves, 0, '틀린 수, 지난 판의 수는 무시');
+  S({ action: 'aimove', id: g.id, at: 0, from: 52, to: 36 }); await sleep(60); assert.equal(last().chess.moves, 1);
+  S({ action: 'aimove', id: g.id, at: 1, from: 12, to: 28 }); await sleep(60); assert.equal(last().chess.moves, 1, '내 차례에는 AI 수를 안 받아요');
+  S({ action: 'resign', id: g.id }); await sleep(80); assert.match(last().result, /기권, AI\(마스터\) 승리/);
+  S({ action: 'create', kind: 'chess', ai: 1, col: 'w' }); await sleep(80); g = last(); assert.equal(g.status, 'playing'); assert.equal(g.white, me); assert.ok(e2.some((e) => e.type === 'game_open' && e.id === g.id));
+  for (let i = 0; i < 160 && last().status === 'playing'; i++) { const q = last().chess, mine = q.turn === 'w', m = AI.pick(q, mine ? 4 : 1, { ms: 25 }); S({ action: mine ? 'move' : 'aimove', id: g.id, at: q.moves, from: m.from, to: m.to, promo: m.promo }); await sleep(12); }
+  assert.match(last().result, /구름이 님 승리! \(체크메이트.*AI\(쉬움\)와 대결/);
   console.log('✅ 닉네임 바꾸기·DOL 아이디어·게임 10개 점검 통과'); srv.kill(); process.exit(0);
 })().catch((e) => { console.error(e); srv.kill(); process.exit(1); });

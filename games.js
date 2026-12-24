@@ -15,6 +15,8 @@ const TYPES = {
   spy: { name: '밤의 학교', icon: '🕵️', min: Number(process.env.SPY_MIN) || 4, max: 10 },
   kart: { name: '디톡 레이서', icon: '🏎️', min: 1, max: 8 }
 };
+const CHESS_AI = [null, '쉬움', '보통', '어려움', '고수', '마스터']; // 난도 이름 (생각은 플레이어 기기의 public/chess-ai.js가 해요). AI의 사람 번호는 0
+const aiLevel = (v) => Math.max(1, Math.min(5, Math.trunc(Number(v)) || 2));
 const MAX_PER_ROOM = 10;
 const OMOK = 15;
 const SURVIVE_MS = 5 * 60000;
@@ -42,6 +44,7 @@ module.exports = function createGames(d) {
     const v = { id: g.id, convId: g.convId, type: g.type, hostId: g.hostId, players: g.players, status: g.status, result: g.result || null, createdAt: g.createdAt };
     if (g.type === 'omok' && g.st) Object.assign(v, { board: g.st.board, turn: g.st.turn, last: g.st.last, win: g.st.win || null });
     if (g.type === 'chess' && g.st) Object.assign(v, { chess: g.st.s, white: g.st.white, black: g.st.black, last: g.st.last, check: g.st.check });
+    if (g.ai) v.ai = g.ai;
     if (g.type === 'word' && g.st) Object.assign(v, { words: g.st.words, alive: g.st.alive, turn: g.st.turn, deadline: g.st.deadline, out: g.st.out });
     if (g.type === 'survivor' && g.st) Object.assign(v, { seed: g.st.seed, startAt: g.st.startAt, endAt: g.st.endAt, stats: g.st.stats });
     // 밤의 학교는 역할이 비밀이라 공개 정보에는 단계만 넣어요 (자세한 상태는 참가자에게 따로 보내요)
@@ -75,6 +78,7 @@ module.exports = function createGames(d) {
     await say(g, text);
     g.timer = setTimeout(() => { if (games.get(g.id) === g) remove(g).catch(() => {}); }, 10 * 60000);
   }
+  const nameIn = (g, uid) => (uid ? d.nickOf(uid) : `AI(${CHESS_AI[g.ai]})`);
   const err = (uid, text) => d.sendTo(uid, { type: 'game_error', text });
   const spy = createSpy(d, { finish: (g, text) => finish(g, text) });
   const kart = createKart(d, { finish: (g, text) => finish(g, text), reward: (results, ranked) => d.kartShop.reward(results, ranked) });
@@ -86,7 +90,7 @@ module.exports = function createGames(d) {
       shuffle(g.players);
       g.st = { board: Array(OMOK * OMOK).fill(0), turn: 0, last: -1 };
     } else if (g.type === 'chess') {
-      shuffle(g.players);
+      if (!g.ai) shuffle(g.players);
       g.st = { s: Chess.initial(), white: g.players[0], black: g.players[1], last: null, check: false };
     } else if (g.type === 'word') {
       shuffle(g.players);
@@ -177,6 +181,23 @@ module.exports = function createGames(d) {
     await finish(g, `👾 도트 서바이버 결과 — ${parts.join(' / ')}`);
   }
 
+  // ----- 체스 -----
+  function startAi(g, m) {
+    g.ai = aiLevel(m.level);
+    const white = m.col === 'w' || (m.col !== 'b' && Math.random() < 0.5);
+    g.players = white ? [g.hostId, 0] : [0, g.hostId];
+    return start(g);
+  }
+  async function chessMove(g, who, mv, promo) {
+    g.st.s = Chess.apply(g.st.s, mv, String(promo || 'q'));
+    g.st.last = { from: mv.from, to: mv.to };
+    g.st.check = Chess.inCheck(g.st.s, g.st.s.turn);
+    const st = Chess.status(g.st.s), vs = g.ai ? ` · AI(${CHESS_AI[g.ai]})와 대결` : '';
+    if (st === 'mate') return finish(g, `♟️ 체스: ${await nameIn(g, who)} ${who ? '님 ' : ''}승리! (체크메이트, ${Math.ceil(g.st.s.moves / 2)}수${who ? vs : ''})`);
+    if (st !== 'play') return finish(g, `♟️ 체스: 무승부! (${{ stalemate: '스테일메이트', draw50: '50수 규칙', material: '기물 부족' }[st]}${vs})`);
+    return broadcast(g);
+  }
+
   // ----- 동작 처리 -----
   async function handle(uid, convId, m) {
     const conv = await d.convOf(convId);
@@ -194,6 +215,7 @@ module.exports = function createGames(d) {
       const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
       if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)), ranked: !!m.ranked };
       games.set(g.id, g);
+      if (m.kind === 'chess' && m.ai) { await startAi(g, { level: m.ai, col: m.col }); return d.sendTo(uid, { type: 'game_open', id: g.id }); }
       await broadcast(g);
       d.sendTo(uid, { type: 'game_open', id: g.id });
       await say(g, `🎮 ${await d.nickOf(uid)} 님이 ${T.icon} ${T.name} 게임을 열었어요! 위쪽 🎮 버튼에서 참여할 수 있어요.`);
@@ -212,6 +234,10 @@ module.exports = function createGames(d) {
       g.players.push(uid);
       if (T.min === 2 && T.max === 2) return start(g); // 1:1 게임은 두 명이 모이면 바로 시작
       return broadcast(g);
+    }
+    if (a === 'ai') {
+      if (g.type !== 'chess' || g.hostId !== uid || g.status !== 'lobby' || g.players.length !== 1) return;
+      return startAi(g, m);
     }
     if (a === 'opt') {
       if (g.type !== 'kart' || g.hostId !== uid || g.status !== 'lobby') return;
@@ -242,7 +268,7 @@ module.exports = function createGames(d) {
       if (g.status !== 'playing') return;
       if (g.type === 'omok' || g.type === 'chess') {
         const other = g.players.find((p) => p !== uid);
-        return finish(g, `${T.icon} ${T.name}: ${await d.nickOf(uid)} 님 기권, ${await d.nickOf(other)} 님 승리!`);
+        return finish(g, `${T.icon} ${T.name}: ${await d.nickOf(uid)} 님 기권, ${await nameIn(g, other)} ${other ? '님 ' : ''}승리!`);
       }
       if (g.type === 'word') return g.st.alive.includes(uid) ? eliminate(g, uid, '기권') : undefined;
       if (g.type === 'spy') return spy.leave(g, uid);
@@ -280,13 +306,14 @@ module.exports = function createGames(d) {
       if ((s.turn === 'w' ? g.st.white : g.st.black) !== uid) return err(uid, '상대 차례예요.');
       const mv = Chess.legal(s, Number(m.from)).find((x) => x.to === Number(m.to));
       if (!mv) return err(uid, '둘 수 없는 수예요.');
-      g.st.s = Chess.apply(s, mv, String(m.promo || 'q'));
-      g.st.last = { from: mv.from, to: mv.to };
-      g.st.check = Chess.inCheck(g.st.s, g.st.s.turn);
-      const st = Chess.status(g.st.s);
-      if (st === 'mate') return finish(g, `♟️ 체스: ${await d.nickOf(uid)} 님 승리! (체크메이트, ${Math.ceil(g.st.s.moves / 2)}수)`);
-      if (st !== 'play') return finish(g, `♟️ 체스: 무승부! (${{ stalemate: '스테일메이트', draw50: '50수 규칙', material: '기물 부족' }[st]})`);
-      return broadcast(g);
+      return chessMove(g, uid, mv, m.promo);
+    }
+    // AI가 고른 수: 그 판을 두는 사람의 기기가 보내요. 규칙에 맞고 지금 판에 대한 수일 때만 받아요
+    if (g.type === 'chess' && a === 'aimove') {
+      const s = g.st.s;
+      if (!g.ai || (s.turn === 'w' ? g.st.white : g.st.black) !== 0 || Number(m.at) !== s.moves) return;
+      const mv = Chess.legal(s, Number(m.from)).find((x) => x.to === Number(m.to));
+      return mv && chessMove(g, 0, mv, m.promo);
     }
     if (g.type === 'word' && a === 'move') {
       if (g.st.turn !== uid) return err(uid, '내 차례가 아니에요.');

@@ -4,7 +4,7 @@
 
 const GT = {
   omok: { name: '오목', icon: '⚫', desc: '먼저 다섯 개를 한 줄로 놓으면 승리', who: '2명' },
-  chess: { name: '체스', icon: '♟️', desc: '정식 규칙(캐슬링·앙파상·프로모션)', who: '2명' },
+  chess: { name: '체스', icon: '♟️', desc: '친구나 AI와 한 판! 정식 규칙', who: '1~2명' },
   word: { name: '끝말잇기', icon: '🔤', desc: '두음법칙 OK, 시간 안에 못 이으면 탈락', who: '2~8명' },
   survivor: { name: '도트 서바이버', icon: '👾', desc: '몰려오는 몬스터를 5분 동안 버텨라!', who: '1~8명' },
   spy: { name: '밤의 학교', icon: '🕵️', desc: '크루원 사이에 숨은 임포스터를 찾아라!', who: '4~10명' },
@@ -16,17 +16,45 @@ const G = { list: new Map(), stage: null };
 
 const gamesOf = (convId) => [...G.list.values()].filter((g) => g.convId === convId).sort((a, b) => a.id - b.id);
 const gsend = (g, o) => wsSend({ type: 'game', convId: g.convId, id: g.id, ...o });
-const nick = (id) => (id === S.me.id ? '나' : user(id).nickname);
+const nick = (id) => (id === S.me.id ? '나' : id === 0 ? '🤖 AI' : user(id).nickname);
 const statusLabel = (g) => (g.status === 'lobby' ? `모집 중 ${g.players.length}/${GMAX[g.type]}` : g.status === 'playing' ? '진행 중' : '끝남');
 
 function requestGames(convId) { wsSend({ type: 'game', convId, action: 'list' }); }
 
+// ---------- 체스 AI ----------
+// 생각은 이 기기의 워커(chess-ai.js)가 하고, 고른 수를 서버에 보내요. 게임 화면을 닫아도 계속 둬요
+const AI_LV = [['쉬움', '이제 막 배운 친구'], ['보통', '규칙을 잘 아는 친구'], ['어려움', '세 수 앞을 봐요'], ['고수', '실수를 거의 안 해요'], ['마스터', '있는 힘껏 생각해요']];
+const Ai = { w: null, busy: '' };
+function aiThink(g) {
+  if (g.type !== 'chess' || !g.ai || g.status !== 'playing' || !g.players.includes(S.me.id) || (g.chess.turn === 'w' ? g.white : g.black) !== 0) return;
+  const key = g.id + ':' + g.chess.moves; if (Ai.busy === key) return;
+  Ai.busy = key;
+  if (!Ai.w) {
+    Ai.w = new Worker('/chess-ai.js');
+    Ai.w.onerror = () => { Ai.w = null; Ai.busy = ''; toast('AI를 불러오지 못했어요. 새로고침해 주세요.'); };
+    Ai.w.onmessage = ({ data }) => {
+      const now = G.list.get(data.id); if (Ai.busy === data.id + ':' + data.at) Ai.busy = ''; if (!now || !data.mv || now.status !== 'playing' || now.chess.moves !== data.at) return;
+      setTimeout(() => gsend(now, { action: 'aimove', at: data.at, from: data.mv.from, to: data.mv.to, promo: data.mv.promo }), Math.max(0, 650 - (Date.now() - Ai.t))); // 너무 빨리 두면 뭘 뒀는지 안 보여요
+    };
+  }
+  Ai.t = Date.now(); Ai.w.postMessage({ id: g.id, at: g.chess.moves, s: g.chess, level: g.ai });
+}
+const aiPref = () => { try { return { level: 2, col: 'r', ...JSON.parse(localStorage.getItem('chess-ai') || '{}') }; } catch { return { level: 2, col: 'r' }; } };
+function aiPicker(g) {
+  const p = aiPref(), set = (o) => { try { localStorage.setItem('chess-ai', JSON.stringify({ ...p, ...o })); } catch { /* 무시 */ } renderStage(); };
+  return h('div', { class: 'ai-pick' }, h('b', null, '🤖 AI와 대결'),
+    h('div', { class: 'seg' }, AI_LV.map(([n], i) => h('button', { type: 'button', class: p.level === i + 1 ? 'act' : '', 'aria-pressed': String(p.level === i + 1), onclick: () => set({ level: i + 1 }) }, n))),
+    h('p', { class: 'seg-hint' }, AI_LV[p.level - 1][1]),
+    h('div', { class: 'seg' }, [['w', '백 (먼저)'], ['r', '랜덤'], ['b', '흑 (나중)']].map(([k, n]) => h('button', { type: 'button', class: p.col === k ? 'act' : '', 'aria-pressed': String(p.col === k), onclick: () => set({ col: k }) }, n))),
+    h('button', { class: 'btn-install g-big', onclick: () => gsend(g, { action: 'ai', level: p.level, col: p.col }) }, `AI(${AI_LV[p.level - 1][0]})와 시작하기`));
+}
+
 function onGameEvent(d) {
-  if (d.type === 'game') G.list.set(d.game.id, d.game);
+  if (d.type === 'game') { G.list.set(d.game.id, d.game); aiThink(d.game); }
   else if (d.type === 'game_removed') { G.list.delete(d.id); if (G.stage && G.stage.id === d.id) closeStage(true); }
   else if (d.type === 'game_list') {
     for (const [k, g] of G.list) if (g.convId === d.convId) G.list.delete(k);
-    for (const g of d.games) G.list.set(g.id, g);
+    for (const g of d.games) { G.list.set(g.id, g); aiThink(g); }
   } else if (d.type === 'game_tick') return Surv.onTick(d);
   else if (d.type.startsWith('game_spy')) return Spy.on(d);
   else if (d.type.startsWith('game_kart')) return Kart.on(d);
@@ -157,7 +185,8 @@ function resultBanner(g, body) {
   body.querySelector('.g-result')?.remove();
   body[g.type === 'survivor' ? 'append' : 'prepend'](h('div', { class: 'g-result' }, h('b', null, '게임 끝!'), h('p', null, g.result || ''),
     h('div', { class: 'g-row' },
-      h('button', { class: 'btn-sm', onclick: () => { closeStage(true); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: g.type }); } }, '한 판 더 열기'),
+      h('button', { class: 'btn-sm', onclick: () => { closeStage(true); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: g.type, ...(g.ai ? { ai: g.ai, col: g.white === 0 ? 'w' : 'b' } : {}) }); } }, g.ai ? '색 바꿔서 한 판 더' : '한 판 더 열기'),
+      g.ai && h('button', { class: 'btn-sm', onclick: () => { closeStage(true); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: g.type }); } }, '난도 바꾸기'),
       h('button', { class: 'btn-sm ghost', onclick: () => closeStage(true) }, '채팅으로'))));
 }
 
@@ -171,8 +200,8 @@ function lobbyView(g, body) {
   }
   const rules = {
     omok: '흑이 먼저 둬요. 가로·세로·대각선으로 5개를 먼저 이으면 승리! 두 명이 모이면 바로 시작해요.',
-    chess: '정식 규칙 체스예요. 말을 누르면 갈 수 있는 칸이 보여요. 두 명이 모이면 바로 시작하고, 흑백은 랜덤이에요.',
-    word: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 두음법칙(리→이, 력→역)을 쓸 수 있고, 한 번 나온 단어는 안 돼요. 제한 시간(15초부터 점점 짧아져요) 안에 못 이으면 탈락, 마지막까지 남으면 우승! (사전 검사는 없으니 양심껏!)',
+    chess: '정식 규칙 체스예요. 말을 누르면 갈 수 있는 칸이 보여요. 친구가 들어오면 바로 시작하고, 이때 흑백은 랜덤이에요. 혼자라면 AI와 둘 수 있어요.',
+    word: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 두음법칙(리→이, 력→역)을 쓸 수 있고, 한 번 나온 단어는 안 돼요. 제한 시간(15초부터 점점 짧아져요) 안에 못 이으면 탈락, 마지막까지 남으면 우승! 사전에 있는 명사만 쓸 수 있어요.',
     spy: '밤의 학교에 크루원과 임포스터(4~6명이면 1명, 7명 이상이면 2명)가 섞여 있어요. 크루원은 학교 곳곳의 임무를 끝내거나, 회의에서 임포스터를 찾아 쫓아내면 이겨요. 임포스터는 몰래 크루원을 처치하고 환기구로 숨고, 정전·보일러 과열로 방해해요. 쓰러진 친구를 발견하면 신고, 급식실 비상벨로 회의를 열 수 있어요. 살아 있는 동안엔 회의 때만 대화할 수 있어요!',
     kart: '3D 카트 레이스! ↑ 가속, ↓ 브레이크, ← → 방향, Shift 드리프트, Ctrl 아이템/부스터, R 트랙 복귀. 방향키+Shift를 짧게 톡 치면 짧은 드리프트(게이지 약 20%), 길게 누르면 크게 돌아요. 반대 방향키로 차체를 바로 세우고, 드리프트 중에 ↑를 뗐다가 카트가 똑바로 서는 순간 다시 누르면 순간 부스터! 출발 신호에 맞춰 ↑를 누르면 출발 부스터, 앞 카트 바로 뒤에 붙으면 드래프트. 스피드전은 게이지로 부스터를 모으고(최대 2개), 아이템전은 ? 상자에서 아이템을 얻어요. 휴대폰은 가속이 자동이에요.',
     survivor: '방향키/WASD 또는 화면을 끌어서 움직여요. 연필은 자동으로 날아가요. 경험치를 모아 레벨업하면 능력을 골라요. 같이 들어온 친구들도 화면에 보여요. 오래 버틴 순서로 순위가 정해져요!'
@@ -180,6 +209,7 @@ function lobbyView(g, body) {
   fill(body, h('div', { class: 'lobby' },
     h('div', { class: 'lobby-ic' }, t.icon), h('h3', null, t.name), h('p', { class: 'lobby-rule' }, rules),
     g.type === 'kart' && Kart.lobbyOpts(g),
+    g.type === 'chess' && host && g.players.length === 1 && aiPicker(g),
     h('div', { class: 'slots' }, slots),
     h('div', { class: 'g-row' },
       !me && g.players.length < GMAX[g.type] && h('button', { class: 'btn-install g-big', onclick: () => gsend(g, { action: 'join' }) }, '참여하기'),
@@ -297,11 +327,11 @@ function chessView(g, body) {
     return out;
   };
   const pl = (uid, col) => h('div', { class: 'op' + (s.turn === col && g.status === 'playing' ? ' turn' : '') },
-    avatar('dm', uid, user(uid).nickname, 32), h('b', null, nick(uid), h('i', null, col === 'w' ? ' 백' : ' 흑')), h('span', { class: 'caps' }, count(col === 'w' ? 'b' : 'w')));
+    avatar('dm', uid, uid ? user(uid).nickname : 'AI', 32), h('b', null, nick(uid), !uid && ` (${AI_LV[g.ai - 1][0]})`, h('i', null, col === 'w' ? ' 백' : ' 흑')), h('span', { class: 'caps' }, count(col === 'w' ? 'b' : 'w')));
   const top = flip ? pl(g.white, 'w') : pl(g.black, 'b'), bottom = flip ? pl(g.black, 'b') : pl(g.white, 'w');
   fill(body, h('div', { class: 'g-wrap' }, top,
     h('div', { class: 'g-turn' + (g.check && g.status === 'playing' ? ' warn' : '') }, g.status !== 'playing' ? '' : (g.check ? '체크! ' : '') +
-      (myTurn ? '내 차례예요' : myCol ? `${nick(s.turn === 'w' ? g.white : g.black)} 님 차례` : `${s.turn === 'w' ? '백' : '흑'} 차례 (구경 중)`)),
+      (myTurn ? '내 차례예요' : myCol ? g.ai ? '🤖 AI가 생각 중…' : `${nick(s.turn === 'w' ? g.white : g.black)} 님 차례` : `${s.turn === 'w' ? '백' : '흑'} 차례 (구경 중)`)),
     h('div', { class: 'chess-wrap' }, board,
       st.promo && h('div', { class: 'promo' }, h('b', null, '무엇으로 바꿀까요?'),
         h('div', { class: 'g-row' }, ['q', 'r', 'b', 'n'].map((t) => h('button', { class: 'promo-b', onclick: () => {

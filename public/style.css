@@ -1433,3 +1433,6 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .dol .dol-msg{color:#067647;font-weight:600}.dol .dol-msg:empty{display:none}.dol .dol-msg.no{color:#B42318}
 .dol-t{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
 .nick-gate{position:fixed;z-index:9999}.nick-gate .dol{border:0;background:none;margin:0}
+
+.ai-pick{width:100%;max-width:460px;margin:4px auto 14px;padding:14px;display:flex;flex-direction:column;gap:10px;border:1px solid #C7D2FE;border-radius:16px;background:#F5F6FF;text-align:center}
+.ai-pick .seg button{height:42px;min-width:0;padding:0 4px;font-size:13.5px}.ai-pick .seg-hint{margin:0;flex-basis:auto}.ai-pick .g-big{width:100%}
