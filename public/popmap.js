@@ -43,7 +43,8 @@
   f('scarlet', '스칼렛 위치', 5, '마법사', '붉은 염력 구체를 던져요. 맞으면 염력이 남아 계속 아파요', 3000, 2.95, 1.6, { k: 'shot', dmg: 1700 / 1.4, sp: 10.5, range: 7.6, r: 0.4, burn: 340 / 1.4 }, 5600, { k: 'hex', name: '카오스 매직', dmg: 1, r: 1.7, t: 5, back: { k: 'shot', sp: 13, range: 15, r: 0.34, home: 99, thru: 1 } }, { t: '염력 보호막: 10초마다 보호막 500을 얻어요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 10 });
   f('doom', '닥터둠', 5, '마법사', '주위의 땅에서 초록 에너지가 솟구쳐요. 벽 너머까지 닿아요', 6000 / 1.4, 2.5, 1.9, { k: 'erupt', dmg: 1400 / 1.4, r: 3.8, range: 3.8, t: 0.05 }, 7500, { k: 'incursion', name: '인커전', dmg: 2200 / 1.4, r: 8, t: 1.7 }, { t: '마녀 소환: 1분마다 마녀 한 명을 불러요. 마녀는 상대를 따라가며 마법을 쏴요 (체력 2000, 공격 350, 셋까지)', witch: { hp: 2000 / 1.4, dmg: 350 / 1.4, rate: 1.3, range: 5.5, spd: 2.5, every: 60, max: 3 } });
   const ADM = F.splice(F.findIndex((x) => x.id === 'scarlet')); for (const x of ADM) x.adm = 1;
-  const BY = Object.create(null); [...F, ...ADM].forEach((x, i) => { x.i = i; BY[x.id] = x; });
+  const SOON = ['silent'].map((id) => F.splice(F.findIndex((x) => x.id === id), 1)[0]); // 아직 안 나온 팡이: 상자·도감·로봇·관리자 어디에도 안 나와요. 낼 때 이 목록에서만 빼면 돼요
+  const BY = Object.create(null); [...F, ...ADM, ...SOON].forEach((x, i) => { x.i = i; BY[x.id] = x; });
   // 보스 레이드에 나오는 상대. 사람이 고를 수는 없어요 (hp는 1레벨 셋이 싸울 때 기준)
   const CREW = [
     { id: 'storm', name: '먹구름 대왕', rar: 4, role: '보스', say: '천둥을 몰고 다니는 구름 나라 심술쟁이', boss: 1, big: 1.1, hp: 130000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
@@ -91,7 +92,7 @@
     namu: [{ t: '천년의 숨결: 꿈, 바다, 불, 바람, 얼음의 힘이 섞인 자연의 레이저를 쏴요. 8.5칸 안의 적을 뚫고 벽도 지나가요. 다섯 힘이 차례로 맞아서 모두 2600 피해를 주고, 마지막 얼음에 맞으면 느려져요 (최고 레벨 기준)', k: 'breath', aim: 1, range: 8.5, w: 1.2, n: 5, dmg: 520 / 1.4, fire: 0.42, gap: 0.15, life: 1.55, slow: 0.35 }, { t: '천년의 고목: 9초 동안 체력 4200짜리 고목을 세워요. 상대 총알을 막아 주고, 2.8칸 안의 우리 편은 1초마다 400씩 회복해요. 우리 편이 맞는 피해의 40%도 대신 받아요. 체력이 다하면 부서져요 (최고 레벨 기준)', k: 'tree', r: 2.8, range: 2.8, hp: 4200 / 1.4, s: 9, rate: 0.5, healr: 200 / 1.4, take: 0.4 }, { t: '고목의 축복: 필살기를 쓰면 6칸 안의 우리 편에게 4초 동안 고목의 생명력 방어막을 줘요. 피해를 1800까지 막아요 (최고 레벨 기준)', sap: { n: 1800 / 1.4, s: 4 } }, '세계수의 부름 (필살기가 더 넓어지고 에너지파가 한 번 더 와요)'],
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
   };
-  for (const x of F) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
+  for (const x of [...F, ...SOON]) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
   Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.95 }] });
   Object.assign(BY.doom, { stars: [BY.doom.star, { t: '생명 흡수: 공격이 맞을 때마다 준 피해의 25%만큼 체력을 빼앗아요', leech: 0.25 }], hyper: '둠의 심판', gad: [
     { t: '악령 쏘기: 악령 셋이 적을 쫓아가요(200씩). 맞으면 4초 동안 계속 아프고(800) 앞이 잘 안 보여요 (최고 레벨 기준)', k: 'spirits', aim: 1, n: 3, dmg: 200 / 1.4, sp: 7.5, range: 10, r: 0.34, home: 7, thru: 1, mk: 3, curse: { t: 4, dps: 200 / 1.4 } },
@@ -247,5 +248,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });
