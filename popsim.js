@@ -44,6 +44,7 @@ class Match {
     if (u.arms && by && by.team !== u.team) this.parry(u);
     if (u.dead || this.over || u.fx.safe > this.t || this.boxed(u) || (this.rd && this.rd.end)) return; if (by && by.team !== u.team && this.warded(u)) return; if (u.hex && by && by.team !== u.team) return this.grab(u, n, by);
     if (u.fx.shield > this.t) n *= 1 - u.fx.shieldN;
+    if (by && by.fx && by.fx.fear > this.t) n *= 0.7; // 겁먹은 상대가 주는 피해
     if (u.fx.hyp > this.t) n *= 0.85; if (u.s.st.low && u.hp < u.max * 0.4) n *= 1 - u.s.st.low;
     const mk = by && !o.sup && u.fx.mark > this.t && u.markBy === by.id; if (mk) n *= 1 + by.s.st.mark;
     if (by && by.kit.r.includes('eye')) { u.fx.rev = this.t + 2.5; u.revT = by.team; }
@@ -139,11 +140,11 @@ class Match {
   }
   // ----- 컬스: 주먹 → 돌려차기 → 참격, 신사와 참격 폭풍, 붉은 한 모금 -----
   nextFist(u, a) { return u.combo === 2 ? a.cut : a.hits[u.combo % 3]; }
-  fist(u, a, vx, vy, len) { if (u.combo < 3) return this.arc(u, a.hits[u.combo - 1], vx, vy, len, false); this.bullet(u, a.cut, u.x + vx / len * 0.45, u.y + vy / len * 0.45, u.ang, false); }
+  fist(u, a, vx, vy, len) { if (u.combo < 3) return this.arc(u, a.hits[u.combo - 1], vx, vy, len, false); this.bullet(u, { ...a.cut, r: a.cut.r * (u.s.st.cut || 1) }, u.x + vx / len * 0.45, u.y + vy / len * 0.45, u.ang, false); }
   shrine(u, a) { this.shrines.push({ u, a, x: u.x, y: u.y, n: 0, at: this.t + a.wait - 1e-6 }); this.ev.push(['si', u.id, f2(u.x), f2(u.y), f2(a.r)]); } // 쓴 자리에 고정돼요. 컬스는 자유롭게 움직여요
   stepShrine() { // 참격이 0.3초마다 범위 안을 모두 베고, 벽은 가운데부터 차례로 무너져요. 마지막에 크게 한 번
     this.shrines = this.shrines.filter((q) => {
-      if (this.t < q.at) return true; const { u, a, x, y } = q, last = q.n >= a.hits; q.at += a.gap; q.n++; this.smash(x, y, a.r * Math.min(1, 0.4 + q.n * 0.12)); this.boom(u, { dmg: last ? a.end.dmg : a.dmg, r: a.r }, x, y, true); return !last;
+      if (this.t < q.at) return true; const { u, a, x, y } = q, last = q.n >= a.hits; q.at += a.gap; q.n++; this.smash(x, y, a.r * Math.min(1, 0.4 + q.n * 0.12)); this.boom(u, { dmg: last ? a.end.dmg : a.dmg, r: a.r, fear: u.s.st.fear }, x, y, true); return !last;
     });
   }
   sipBlood(u, a) { u.seen = this.t; this.ev.push(['bl', u.id, a.wait, a.s]); this.later.push({ at: this.t + a.wait - 1e-6, f: () => { if (u.dead) return; u.fx.pow = u.fx.spd = this.t + a.s; u.fx.powN = a.m; u.fx.spdN = a.spd; } }); }
@@ -300,6 +301,7 @@ class Match {
     if (o.tur) { o.hp -= n; this.ev.push(['T', o.id, Math.max(0, Math.round(o.hp))]); if (o.hp <= 0) this.turs.delete(o.id); if (!sup) u.sup = Math.min(1, u.sup + n / u.d.need / 2 * u.s.sup); return; }
     this.hurt(o, n, u, { sup, gr: a.gr }); if (o.dead || o.hex) return; if (a.curse && !(o.fx.safe > this.t)) { o.burn = { t: this.t + a.curse.t - 0.1, n: a.curse.dps * u.s.dmg, at: this.t + 0.5, by: u, sup }; o.fx.blind = this.t + a.curse.t; } if (o.big) { if (a.slow) { o.fx.slow = this.t + 1.5; o.fx.slowN = Math.min(0.2, a.slow); } if (a.burn) o.burn = { t: this.t + 2, n: a.burn * u.s.dmg / 2, at: this.t + 0.5, by: u }; return; } // 보스는 안 밀리고 안 멈춰요
     if (sup && u.s.st.mark) { o.fx.mark = this.t + 6; o.markBy = u.id; }
+    if (a.fear && !(o.fx.safe > this.t)) { o.fx.fear = o.fx.slow = this.t + a.fear.t; o.fx.slowN = a.fear.slow; this.ev.push(['fr', o.id, a.fear.t]); } // 겁먹음: 느려지고 주는 피해가 줄어요
     if (a.slow) { o.fx.slow = this.t + 1.5; o.fx.slowN = a.slow; } if (a.burn) o.burn = { t: this.t + 2, n: a.burn * u.s.dmg / 2, at: this.t + 0.5, by: u }; if (a.stun) { o.fx.stun = this.t + a.stun; o.q = null; } if (a.root && !(o.fx.safe > this.t)) { o.fx.root = this.t + a.root; o.dash = null; o.kx = o.ky = 0; }
     if (a.knock) { const d = Math.hypot(fx, fy) || 1; o.kx = fx / d * a.knock * 6; o.ky = fy / d * a.knock * 6; if (this.ball && this.ball.own === o.id) this.ball.own = -1; }
   }

@@ -34,4 +34,14 @@ export const EFFECTS = {
     for (let i = 0; i < K.n(34, 14); i++) { const a = R() * 6.283, d = 0.40 + 0.2 * R(); X.push({ k: i % 3 ? 'flame' : 'spark', p: pol(a, d, 0.1 + 0.7 * R()), d: pol(a + 0.8, d * 0.5, 0.9 + 0.5 * R()), s: i % 3 ? [0.34, 0.08] : 0.03, t: R() * 9, l: 0.55 + 0.3 * R(), b: i % 5 === 0 }); }
     bills(K, X, { a: R1, b: B, loop: 1, g: 0, push: -0.15 }); return K.end(true);
   },
+  // 겁먹음: 발밑의 검은 그림자, 머리 위를 맴도는 먹 기운, 튀는 식은땀 (반복)
+  fear: (THREE, opt) => {
+    const K = kit(THREE, opt, { r: 0.85, seed: 41 }, W, B), { r } = K.o, X = [], R = K.rnd;
+    floor(K, r, r, 'float n=texture2D(tN,vec2(a*.9+uT*.3,r*.7-uT*.25)).a,m=texture2D(tN,q*.5+uT*.08).r;float e=smoothstep(1.,.55,r+(n-.5)*.55);col=c0+d1*smoothstep(.62,.8,m)*.35;al=e*.85;oc=1.;');
+    ribbon(K, many(K.n(6, 4), (i) => [R(), i / K.n(6, 4), R(), i % 3 === 0 ? 1 : 0]).flat(), K.n(22, 13), 'vec3 P(float u,vec4 A,float st){float a=A.y*6.28318+uT*(2.6+A.z)-u*2.3,q=.52+.07*sin(uT*4.+A.z*20.+u*6.);return vec3(cos(a)*q,2.15+.16*sin(a*2.+uT*3.)+A.z*.22,sin(a)*q);}', '.085*sin(3.14159*u)', { b: B, frag: 'float c=exp(-y*y*7.),n=texture2D(tN,vec2(q.x*1.3-uT*1.2,vI)).a;put(mix(vec3(.015,.012,.03),d1*.16,step(.5,vB))+vec3(.10,.07,.16)*exp(-pw(y-.55,2.)*40.),c*smoothstep(.15,.5,n+.2)*smoothstep(0.,.15,q.x)*smoothstep(1.,.8,q.x),.95);' });
+    for (let i = 0; i < K.n(12, 6); i++) { const a = R() * 6.283; X.push({ k: 'smoke', p: pol(a, 0.32, 1.95 + 0.3 * R()), d: pol(a + 0.9, 0.22, 0.45), s: [0.16, 0.36], t: R() * 9, l: 0.8 + 0.4 * R() }); }
+    bills(K, X, { a: W, b: B, loop: 1, g: 0, push: 0.1, smoke: [0.03, 0.02, 0.05] });
+    const T = []; for (let i = 0; i < K.n(8, 5); i++) { const a = i / K.n(8, 5) * 6.283; T.push({ k: 'spark', p: pol(a, 0.42, 1.6), d: pol(a, 0.42, 0.35), s: 0.045, t: R() * 9, l: 0.5 + 0.2 * R() }); }
+    bills(K, T, { a: [[0.05, 0.2, 0.4], [0.5, 1.3, 2.2], [1.6, 2.2, 2.6]], loop: 1, g: 5, order: 11 }); return K.end(true);
+  },
 };
