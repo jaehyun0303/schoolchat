@@ -772,7 +772,7 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .kt-tb{width:34px;height:34px;border-radius:10px;border:0;background:rgba(10,12,30,.6);color:#fff;font-size:16px;cursor:pointer}
 .kt-tb.on{background:#5B5BD6}
 .kt-items{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;pointer-events:none}
-.kt-items.pop .kt-slot.main{animation:ktPop .45s}
+.kt-items.kt-got .kt-slot.main{animation:ktPop .45s}
 @keyframes ktPop{30%{transform:scale(1.25) rotate(-8deg)}}
 .kt-slot{width:44px;height:44px;border-radius:12px;background:rgba(10,12,30,.55);border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:24px}
 .kt-slot.main{width:60px;height:60px;font-size:34px;border-color:#FFE16B}

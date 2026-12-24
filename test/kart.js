@@ -261,6 +261,9 @@ const has = (u, f) => u.ws.events.some(f);
   const best = K.KARTS.slice().sort((x, y) => (y.spd + y.acc + y.gauge + (y.boost || 1)) - (x.spd + x.acc + x.gauge + (x.boost || 1)))[0];
   assert.equal(best.id, 'phantom'); assert.ok(best.price.gem, '최고 카트는 젬 카트');
 
+  // '.pop'은 디톡 팡팡의 전체 화면 배경이라, 다른 게임이 이 이름을 붙이면 화면이 주황색으로 덮여요
+  for (const f of ['kart-client.js', 'racer-r.js', 'spy-client.js', 'sky-client.js', 'fc-client.js', 'app.js']) { const q = path.join(__dirname, '..', 'public', f); if (fs.existsSync(q)) assert.ok(!/classList\.\w+\('pop'|class: '(?:[^']* )?pop[ ']/.test(fs.readFileSync(q, 'utf8')), `${f}: 'pop' 클래스는 팡팡 전용`); }
+
   console.log('디톡 레이서 테스트 통과');
   srv.kill(); process.exit(0);
 })().catch((e) => { console.error(e); srv.kill(); process.exit(1); });

@@ -933,7 +933,7 @@ const Kart = (() => {
     if (d.type === 'game_kartpos') { Object.assign(me, { x: d.x, y: d.y, z: d.z, yaw: d.yaw, gy: d.y, h: 0, vy: 0, air: false, vx: 0, vz: 0, drift: 0 }); me.idx = KM.nearest(V.T, me.x, me.z, me.idx).i; return; }
     if (d.type === 'game_kartitems') {
       V.items = d.items.slice(); renderItems();
-      if (d.got) { sfx('item'); V.H.items.classList.remove('pop'); void V.H.items.offsetWidth; V.H.items.classList.add('pop'); }
+      if (d.got) { sfx('item'); V.H.items.classList.remove('kt-got'); void V.H.items.offsetWidth; V.H.items.classList.add('kt-got'); /* 'pop'은 디톡 팡팡의 전체 화면 배경 이름이라 쓰면 화면 반이 주황색으로 덮여요 */ }
       return;
     }
     if (d.type === 'game_kartend') { V.rewards = d.rewards; V.ranked = d.ranked; showResults(d.results); return; }
