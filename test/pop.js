@@ -23,6 +23,10 @@ for (const f of P.F) for (const sup of [false, true]) {
   [m, a, e] = mk3(0); m.g[18][10] = '#'; m.gadget(a, 0, -1); go(m, 0.8); assert.equal(e.hp, 50000, '벽에 막혀요'); [m, a, e] = mk3(0); m.gadget(a, 0, 0); go(m, 0.5); assert.equal(e.hp, 49750, '저절로 조준');
   [m, a, e] = mk3(1); e.x = 12.3; assert.ok(m.act(() => m.gadget(a, 0, -4))); ev = go(m, 0.1); const z = ev.find((q) => q[0] === 'ty'); assert.deepEqual(z.slice(2), [10.5, 16, 2.4, 5]); go(m, 2); assert.ok(e.x < 11.2, '빨려 들어요 ' + e.x); assert.ok(e.fx.slow > m.t); go(m, 3.2); assert.equal(m.zones.length, 0, '5초 뒤 사라져요'); const lost = 50000 - e.hp; assert.ok(Math.abs(lost - 170 * 1.4 * 5) < 130, '태풍 피해 ' + lost);
 }
+{ // 염력 내려찍기는 근처에 포탑이 있어도 돼요
+  const m = new Match('star', 1, Array.from({ length: 6 }, (_, k) => ({ uid: k + 1, nick: 'u', f: k ? 'pencil' : 'scarlet', lv: 9, team: k / 3 | 0, kit: k ? undefined : { g: P.BY.scarlet.gad.findIndex((q) => q.k === 'lift'), s: 0, r: [], h: 0 } }))), a = m.u[0], e = m.u[3]; m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); m.u.forEach((u, k) => { u.x = 1; u.y = 1 + k; }); a.x = e.x = 10; a.y = 20; e.y = 18.5; e.hp = e.max = 50000; e.regen = Infinity;
+  m.turret(e, { hp: 5000, k: 'shot', dmg: 1, rate: 99, range: 1 }, 1, 0, 1); const t = [...m.turs.values()][0]; t.x = 11; t.y = 19; const h = t.hp; assert.ok(m.gadget(a, 0, -1)); go(m, 0.4); assert.ok(e.fx.stun > m.t); go(m, 1.2); assert.equal(50000 - e.hp, 1400); assert.ok(h - t.hp >= 1399, '포탑도 맞아요');
+}
 { // 별하(별똥이 자리): 혜성, 맵 끝까지 닿는 초신성, 블랙홀, 행성 고리, 천문대, 보호막 숫자
   const T = P.BY.comet; assert.ok(T.name === '별하' && P.F.includes(T), '별똥이 자리를 이어받아요');
   const mk = (g = 0, s = -1, mode = 'star') => { const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k ? 'pencil' : 'comet', lv: 9, team: k / 3 | 0, kit: k ? undefined : { g, s, r: [], h: 1 } }); const m = new Match(mode, 1, ps); m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); m.u.forEach((u, k) => { u.x = 1; u.y = 1 + k; }); const a = m.u[0], e = m.u[3]; a.x = e.x = 10.5; a.y = 25; e.y = 15; for (const o of m.u.slice(1)) { o.hp = o.max = 50000; o.regen = Infinity; } return [m, a, e]; };
@@ -247,7 +251,8 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   assert.equal((await call('', '/api/pop/me')).status, 401);
   const me = (await call(a.cookie, '/api/pop/me')).json; assert.deepEqual(Object.keys(me.f), ['pencil']); assert.equal(me.box.s, 1);
   const two = await Promise.all([call(a.cookie, '/api/pop/box', { k: 's' }), call(a.cookie, '/api/pop/box', { k: 's' })]); assert.deepEqual(two.map((r) => r.status).sort(), [200, 400], '상자 하나는 한 번만');
-  for (const [p, d] of [['box', { k: '__proto__' }], ['up', { f: 'constructor' }], ['road', { i: 0 }], ['road', { i: -1 }], ['sel', { f: 'comet' }], ['up', { f: 'comet' }], ['part', { f: 'pencil', k: 'g', i: 1 }], ['part', { f: 'pencil', k: '__proto__', i: 0 }], ['part', { f: 'pencil', k: 'r', i: 99 }]]) assert.equal((await call(a.cookie, '/api/pop/' + p, d)).status, 400, p + JSON.stringify(d));
+  const got = (await call(a.cookie, '/api/pop/me')).json.f, none = P.F.find((f) => !got[f.id]).id; // 상자에서 뭐가 나왔든 아직 없는 팡이
+  for (const [p, d] of [['box', { k: '__proto__' }], ['up', { f: 'constructor' }], ['road', { i: 0 }], ['road', { i: -1 }], ['sel', { f: none }], ['up', { f: none }], ['part', { f: 'pencil', k: 'g', i: 1 }], ['part', { f: 'pencil', k: '__proto__', i: 0 }], ['part', { f: 'pencil', k: 'r', i: 99 }]]) assert.equal((await call(a.cookie, '/api/pop/' + p, d)).status, 400, p + JSON.stringify(d));
   { // 스킨 뽑기: 코인이 모자라면 못 뽑아요
     for (const d of [{ n: 10 }, { n: 0 }, { n: -1 }, { n: 1, ban: '__proto__' }]) assert.equal((await call(b.cookie, '/api/pop/skin/pull', d)).status, 400); const l = await Promise.all([1, 2].map(() => call(b.cookie, '/api/pop/skin/pull', { n: 1 }))), ok = l.find((x) => x.status === 200); assert.ok(ok && ok.json.got.length === 1 && l.filter((x) => x.status === 200).every((x) => x.json.me.coins >= 0)); assert.equal((await call(b.cookie, '/api/pop/skin/wear', { f: 'pencil', id: 'bang_swim' })).status, 400); assert.equal((await call(b.cookie, '/api/pop/skin/wear', { f: 'pencil' })).status, 200);
     const sn = await call(b.cookie, '/api/pop/skin/seen', {}); assert.equal(sn.json.me.sk.seen, 1, '컷씬은 처음 한 번만'); assert.ok(!sn.json.me.sk.seenG, '배너마다 따로 세요'); const sg = await call(b.cookie, '/api/pop/skin/seen', { ban: 'galaxy' }); assert.equal(sg.json.me.sk.seenG, 1); assert.equal((await call(b.cookie, '/api/pop/skin/seen', { ban: '__proto__' })).status, 200);
@@ -259,7 +264,7 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   }
   await connect(a); await connect(b);
   // 같이하기 방
-  send(a, { a: 'mk', mode: 'gem', f: 'comet' }); const r = await wait(a, (e) => e.a === 'room', '방'); assert.equal(r.ps[0].f, 'pencil', '없는 팡이는 못 써요');
+  const had = (await call(a.cookie, '/api/pop/me')).json.f; send(a, { a: 'mk', mode: 'gem', f: P.F.find((f) => !had[f.id]).id }); const r = await wait(a, (e) => e.a === 'room', '방'); assert.equal(r.ps[0].f, 'pencil', '없는 팡이는 못 써요');
   send(b, { a: 'jn', code: 'ZZZZZ' }); await wait(b, (e) => e.a === 'no', '없는 방'); send(b, { a: 'jn', code: r.code.toLowerCase(), f: 'pencil' }); await wait(a, (e) => e.a === 'room' && e.ps.length === 2, '친구');
   send(b, { a: 'go' }); await sleep(200); assert.ok(!b.ev.some((e) => e.a === 'start'), '방장만 시작'); send(a, { a: 'go' });
   const sa = await wait(a, (e) => e.a === 'start', '시작'), sb = await wait(b, (e) => e.a === 'start', '시작'); assert.equal(sa.team, sb.team); assert.equal(sa.ps.filter((p) => p.bot).length, 4);

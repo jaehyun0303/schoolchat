@@ -157,8 +157,8 @@ function brandPanel(kind) {
   const feat = (icon, title, desc) => h('div', { class: 'feat-i' },
     h('div', { class: 'ic' }, icon), h('div', null, h('b', null, title), h('span', { class: 'd' }, desc)));
   return h('section', { class: 'brand' }, logo,
-    h('h1', null, '1분이면 끝나는', h('br'), '가입, 바로 시작해요'),
-    h('p', null, '닉네임과 비밀번호만 정하면 돼요. 가입하고 나면 친구를 찾아 대화를 시작할 수 있어요.'),
+    h('h1', null, '1분이면 끝나는', h('br'), '가입 신청'),
+    h('p', null, '닉네임과 비밀번호만 정하면 돼요. 운영자가 허락하면 친구를 찾아 대화를 시작할 수 있어요.'),
     h('div', { class: 'brand-foot' }, h('div', { class: 'feat' },
       feat(svg(IC.friends, 20, '#C7CCFF'), '채팅방 만들기', '반, 동아리, 팀별로 방을 만들어요'),
       feat(svg(IC.chat, 20, '#C7CCFF'), '1:1 개인 채팅', '친구와 조용히 따로 이야기해요'),
@@ -198,7 +198,8 @@ function showLogin() {
     if (!id.value.trim() || !pw.input.value) { err.textContent = '아이디와 비밀번호를 입력해 주세요.'; err.classList.add('on'); return; }
     submit.disabled = true;
     try {
-      await api('/api/login', { username: id.value.trim(), password: pw.input.value, remember: remember.checked });
+      const r = await api('/api/login', { username: id.value.trim(), password: pw.input.value, remember: remember.checked });
+      if (r.wait) return showWait();
       await boot();
     } catch (ex) { err.textContent = ex.message; err.classList.add('on'); submit.disabled = false; }
   });
@@ -216,7 +217,7 @@ function showSignup() {
   const lvl = h('span');
   const pw2 = h('input', { id: 'pw2', class: 'inp', type: 'password', placeholder: '비밀번호를 한 번 더 입력', autocomplete: 'new-password', maxlength: 100, required: true });
   const terms = h('input', { type: 'checkbox' });
-  const submit = h('button', { class: 'btn-primary', type: 'submit' }, '가입하고 시작하기');
+  const submit = h('button', { class: 'btn-primary', type: 'submit' }, '가입 신청하기');
   let idOk = false, checkedFor = '';
 
   async function checkId() {
@@ -246,7 +247,7 @@ function showSignup() {
   const form = h('form', { class: 'form signup', novalidate: true },
     h('button', { type: 'button', class: 'back', onclick: showLogin }, svg(IC.back, 18, '#5B6172', 2), '로그인으로'),
     h('h2', { style: 'margin-top:4px' }, '회원가입'),
-    h('p', { class: 'sub', style: 'margin:8px 0 20px' }, '친구들이 알아볼 수 있는 닉네임을 정해 주세요.'), err,
+    h('p', { class: 'sub', style: 'margin:8px 0 20px' }, '친구들이 알아볼 수 있는 닉네임을 정해 주세요. 운영자가 허락하면 바로 쓸 수 있어요.'), err,
     h('label', { class: 'l', for: 'nick', style: 'margin-bottom:6px' }, '닉네임'), nick,
     h('label', { class: 'l', for: 'uid', style: 'margin-bottom:6px' }, '아이디'),
     h('div', { class: 'inline' }, uid, h('button', { type: 'button', class: 'btn-ghost', style: 'height:50px', onclick: checkId }, '중복 확인')), hint,
@@ -269,12 +270,34 @@ function showSignup() {
     if (!terms.checked) return fail('이용약관과 개인정보 처리에 동의해 주세요.');
     submit.disabled = true;
     try {
-      await api('/api/signup', { nickname: name, username: u, password: pw1.input.value });
+      const r = await api('/api/signup', { nickname: name, username: u, password: pw1.input.value });
+      if (r.wait) return showWait();
       await boot();
     } catch (ex) { fail(ex.message); submit.disabled = false; }
   });
   root.replaceChildren(h('main', { class: 'auth signup' }, brandPanel('signup'), h('section', { class: 'form-side' }, form)));
   nick.focus();
+}
+
+// 가입 허락을 기다리는 화면. 허락이 떨어지면 저절로 디톡이 열려요
+let waitT = 0;
+async function showWait() {
+  clearTimeout(waitT);
+  const msg = h('p', { class: 'sub', role: 'status', style: 'margin:10px 0 22px;line-height:1.6' }, '운영자가 가입을 허락하면 이 화면이 저절로 디톡으로 바뀌어요. 창을 닫았다가 나중에 다시 와도 돼요.');
+  const box = h('div', { class: 'form' }, h('div', { style: 'font-size:52px;line-height:1', 'aria-hidden': 'true' }, '⏳'), h('h2', { style: 'margin-top:14px' }, '허락을 기다리는 중이에요'), msg,
+    h('button', { type: 'button', class: 'btn-primary', onclick: () => look(true) }, '지금 확인하기'),
+    h('button', { type: 'button', class: 'btn-line', style: 'margin-top:10px', onclick: async () => { if (!confirm('가입 신청을 취소할까요? 적은 정보는 지워져요.')) return; clearTimeout(waitT); try { await api('/api/signup/cancel', {}); showLogin(); } catch (ex) { toast(ex.message); look(); } } }, '신청 취소하기'));
+  root.replaceChildren(h('main', { class: 'auth' }, brandPanel('login'), h('section', { class: 'form-side' }, box)));
+  async function look(tap) {
+    clearTimeout(waitT); if (!box.isConnected) return; let r = null;
+    try { r = await api('/api/signup/status'); } catch { /* 잠깐 끊겨도 다시 물어봐요 */ }
+    if (!box.isConnected) return;
+    if (r && r.state === 'ok') return boot();
+    if (r && r.state !== 'wait') { showLogin(); return toast('가입이 허락되지 않았어요. 운영자에게 물어봐 주세요.'); }
+    if (tap) toast(r ? '아직 기다리는 중이에요.' : '연결이 잠깐 끊겼어요.');
+    waitT = setTimeout(look, document.hidden ? 60000 : 10000);
+  }
+  look();
 }
 
 // ---------- 데이터 헬퍼 ----------
@@ -458,6 +481,7 @@ function renderSide() {
       h('button', { class: 'btn-line btn-notes', onclick: (e) => { DPerf.set(!DPerf.on()); e.target.textContent = DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'; } }, DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'),
       h('button', { class: 'btn-line btn-notes', onclick: openNotices }, S.me.admin ? '📣 전체 공지 쓰기·보기' : '📣 전체 공지 보기'),
       h('button', { class: 'btn-line btn-notes', onclick: openDol }, '⚔️ DOL 캐릭터 아이디어 보내기'),
+      S.me.admin && h('button', { class: 'btn-line btn-notes', onclick: openSignups }, '🙋 가입 신청 보기' + (S.me.signups ? ` (${S.me.signups})` : '')),
       S.me.admin && h('button', { class: 'btn-line btn-notes', onclick: openNickList }, '🛡️ 바뀐 닉네임 보기'),
       installEvt && h('button', { class: 'btn-install', onclick: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderSide(); } }, '앱으로 설치하기'),
       !installEvt && !matchMedia('(display-mode: standalone)').matches && h('p', { class: 'install-hint' }, '앱으로 쓰려면 브라우저 메뉴(⋮)에서 "앱 설치" 또는 "홈 화면에 추가"를 눌러요.'),
@@ -988,6 +1012,14 @@ async function adminNick(uid, name) {
   const v = prompt(`'${name}' 님의 새 닉네임을 적어 주세요.\n비워 두면 임시 이름이 되고, 들어올 때 본인이 새로 정해야 해요.`, ''); if (v === null) return;
   try { await api('/api/admin/nickname', { id: uid, nickname: v }); toast('닉네임을 바꿨어요.'); } catch (ex) { toast(ex.message); }
 }
+// 관리자: 가입 신청 허락·거절
+async function openSignups() {
+  let r; try { r = await api('/api/admin/signups'); } catch (ex) { return toast(ex.message); }
+  const act = async (x, ok, e) => { if (!ok && !confirm(`'${x.nick}' 님의 가입을 거절할까요? 계정이 만들어지지 않아요.`)) return; e.target.closest('.pn-i').querySelectorAll('button').forEach((b) => { b.disabled = true; }); try { await api('/api/admin/signup', { id: x.id, ok }); toast(ok ? `${x.nick} 님을 허락했어요.` : '가입을 거절했어요.'); } catch (ex) { toast(ex.message); } openSignups(); };
+  openSheet(`🙋 가입 신청 ${r.list.length}개`, () => (r.list.length ? h('div', { class: 'pn' }, r.list.map((x) => h('section', { class: 'pn-i' },
+    h('div', { class: 'pn-h' }, h('b', null, x.nick), h('span', null, noticeAt(x.at))), h('p', { class: 'dol-t' }, '아이디: ' + x.username),
+    h('div', { style: 'display:flex;gap:8px;margin-top:10px' }, h('button', { class: 'btn-install', style: 'flex:1;margin:0', onclick: (e) => act(x, true, e) }, '허락'), h('button', { class: 'btn-line', style: 'flex:1;margin:0', onclick: (e) => act(x, false, e) }, '거절'))))) : h('p', null, '기다리는 신청이 없어요.')), 'sheet-sm');
+}
 async function openNickList() {
   let r; try { r = await api('/api/admin/nicknames'); } catch (ex) { return toast(ex.message); }
   openSheet('🛡️ 바뀐 닉네임', () => (r.list.length ? h('div', { class: 'pn' }, r.list.map((x) => h('section', { class: 'pn-i' },
@@ -1472,6 +1504,7 @@ function connectWs() {
     if (d.type === 'sky') return Sky.on(d);
     if (d.type === 'pop') return Pop.on(d);
     if (d.type === 'fc') return FC.on(d);
+    if (d.type === 'signup') { S.me.signups = d.n; if (d.nick) toast(`🙋 ${d.nick} 님이 가입 허락을 기다려요. 설정에서 볼 수 있어요.`); if (S.nav === 'settings') renderSide(); return; }
     if (d.type === 'notice') return showNotice(d.notice);
     if (d.type === 'notice_removed') { if (noticeBar && noticeBar.nid === d.id) closeNotice(); return; }
     if (d.type === 'presence') {
@@ -1630,7 +1663,10 @@ async function boot() {
   if (jc) { try { sessionStorage.setItem('join', jc); } catch { /* 무시 */ } history.replaceState(null, '', '/'); }
   try {
     await api('/api/state'); // 로그인 여부 확인
-  } catch (ex) { return showLogin(); }
+  } catch (ex) {
+    try { const r = await api('/api/signup/status'); if (r.state === 'wait') return showWait(); if (r.state === 'ok') return boot(); if (r.state === 'no') { showLogin(); return toast('가입이 허락되지 않았어요. 운영자에게 물어봐 주세요.'); } } catch { /* 무시 */ }
+    return showLogin();
+  }
   buildApp();
   await refreshState();
   S.retry = 0;

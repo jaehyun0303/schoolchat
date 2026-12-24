@@ -6,7 +6,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let srv;
 async function up() { srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DB_PATH: db }, stdio: ['ignore', 'ignore', 'inherit'] }); for (let i = 0; i < 80; i++) { try { await fetch(base + '/api/config'); return; } catch { await sleep(100); } } throw new Error('서버가 안 켜져요'); }
 const down = () => new Promise((r) => { srv.on('exit', r); srv.kill(); });
 async function call(cookie, p, body) { const r = await fetch(base + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', cookie: cookie || '' }, body: body && JSON.stringify(body) }); return { status: r.status, cookie: (r.headers.get('set-cookie') || '').split(';')[0], json: await r.json() }; }
-const join = (nickname, username) => call('', '/api/signup', { nickname, username, password: 'password123' });
+let boss = ''; // 관리자가 있으면 허락까지 받아요
+async function join(nickname, username) {
+  const r = await call('', '/api/signup', { nickname, username, password: 'password123' }); if (username === 'leegen') boss = r.cookie; if (!r.json.wait) return r;
+  const x = (await call(boss, '/api/admin/signups')).json.list.find((q) => q.username === username); assert.equal((await call(boss, '/api/admin/signup', { id: x.id, ok: true })).status, 200); return call('', '/api/login', { username, password: 'password123' });
+}
 (async () => {
   await up();
   const adm = await join('제현', 'leegen'); assert.equal(adm.status, 200, '관리자는 제현을 쓸 수 있어요');

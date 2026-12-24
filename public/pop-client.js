@@ -195,12 +195,12 @@ const Pop = (() => {
   const roadBar = () => { const t = Math.max(me.best, me.tr), i = P.ROAD.findIndex((r) => r.at > t), a = i > 0 ? P.ROAD[i - 1].at : 0, b = i < 0 ? t : P.ROAD[i].at; return [i < 0 ? 100 : (t - a) / Math.max(1, b - a) * 100, i < 0 ? '끝까지 왔어요!' : `다음 선물 ${b}`]; };
   const badge = (n) => (n ? h('em', { class: 'pl-n' }, n === true ? '!' : n) : null);
   function draw() {
-    if (!root || G) return; const sc = root.querySelector('.pop-body')?.scrollTop || 0, was = root.dataset.tab;
+    if (!root || G) return; const sc = root.querySelector('.pop-body')?.scrollTop || 0, was = root.dataset.tab, nw = root.querySelector('.nw');
     const lob = tab === 'home' && room && room.vs; if (lob) unstage(); if (tab === 'home' && !lob) fill(root, home());
     else fill(root, h('div', { class: 'pop-menu' },
       h('header', { class: 'pop-top' }, h('button', { type: 'button', class: 'pl-back', 'aria-label': '뒤로', onclick: () => { if (!lob) go('home'); else if (confirm('친선 전투 방에서 나갈까요?')) tx({ a: 'out' }); } }, '◀'), h('b', { class: 'pop-logo' }, lob ? '친선 전투' : TITLE[tab]), h('div', { class: 'pop-curs' }, tab === 'event' && me.ev ? cur(bead(), me.ev.b, '여우폭탄 구슬') : cur('🏆', me.tr, '트로피'), cur('🪙', me.coins, '코인'))),
       h('div', { class: 'pop-body' }, { pals, box: boxTab, road, rank, mode: modes, friends, clan, event, home: lobby }[tab]())));
-    root.dataset.tab = lob ? 'lobby' : tab; if (was === root.dataset.tab && was !== 'home') root.querySelector('.pop-body').scrollTop = sc;
+    root.dataset.tab = lob ? 'lobby' : tab; if (was === root.dataset.tab && was !== 'home') root.querySelector('.pop-body').scrollTop = sc; if (nw) root.append(nw); // 읽고 있던 소식은 화면을 다시 그려도 남겨요
   }
   function home() {
     const f = BY[me.sel], o = me.f[me.sel], M = MODES[room ? room.mode : mode], host = room && room.host === S.me.id, canMode = !wait && (!room || host), [pc, nx] = roadBar();
