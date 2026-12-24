@@ -31,13 +31,14 @@ module.exports = function createKart(d, hooks) {
     const Tr = K.track(trackK), now = Date.now();
     const order = g.players.slice().sort(() => Math.random() - 0.5);
     const P = {};
+    const tm = opt.team && g.teams ? g.teams : null; // 팀전: 사람 → 0(레드) | 1(블루)
     g.players.forEach((uid, k) => {
       const slot = order.indexOf(uid), s = K.grid(Tr, slot);
       const look = K.lookOf((g.karts || {})[uid]);
-      P[uid] = { k, kart: look.kart, look, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: [], shield: 0, stun: null, fin: 0, left: false };
+      P[uid] = { k, team: tm ? (tm[uid] ? 1 : 0) : null, kart: look.kart, look, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: [], shield: 0, stun: null, fin: 0, left: false };
     });
     g.st = {
-      phase: 'count', trackK, mode: opt.mode === 'speed' ? 'speed' : 'item', ranked: !!opt.ranked && g.players.length >= 2, rewards: null, laps: FAST ? 1 : Tr.def.laps,
+      phase: 'count', trackK, mode: opt.mode === 'speed' ? 'speed' : 'item', team: !!tm, teams: null, ranked: !!opt.ranked && g.players.length >= 2, rewards: null, laps: FAST ? 1 : Tr.def.laps,
       goAt: now + T.intro, endAt: 0, P, boxes: Tr.boxes.map(() => 0), hz: new Map(), hzSeq: 1, timers: [], results: null
     };
     g.st.tick = setInterval(() => tick(g), 66);
@@ -62,14 +63,15 @@ module.exports = function createKart(d, hooks) {
     const st = g.st, now = Date.now();
     ranks(g);
     return {
-      type: 'game_kart', id: g.id, phase: st.phase, track: st.trackK, mode: st.mode, ranked: st.ranked, rewards: st.rewards, laps: st.laps,
+      type: 'game_kart', id: g.id, phase: st.phase, track: st.trackK, mode: st.mode, team: st.team, teams: st.teams, ranked: st.ranked, rewards: st.rewards, laps: st.laps,
       goIn: st.goAt - now, endIn: st.endAt ? st.endAt - now : 0, me: uid,
-      players: g.players.map((u) => { const p = st.P[u]; return { uid: u, k: p.k, kart: p.kart, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dist: p.dist, rank: p.rank, fin: p.fin, left: p.left }; }),
+      players: g.players.map((u) => { const p = st.P[u]; return { uid: u, k: p.k, team: p.team, kart: p.kart, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dist: p.dist, rank: p.rank, fin: p.fin, left: p.left }; }),
       items: st.P[uid] ? st.P[uid].items : [], boxes: st.boxes.map((t) => Math.max(0, t - now)),
       hz: [...st.hz.values()].map(hzView), results: st.results
     };
   }
-  const hzView = (h) => ({ id: h.id, t: h.t, x: h.x, y: h.y, z: h.z });
+  const hzView = (h) => ({ id: h.id, t: h.t, x: h.x, y: h.y, z: h.z, tm: h.tm == null ? undefined : h.tm });
+  const mate = (st, a, b) => st.team && a !== b && st.P[a] && st.P[b] && st.P[a].team === st.P[b].team; // 같은 팀끼리는 아이템에 안 맞아요
 
   function tick(g) {
     const st = g.st, now = Date.now();
@@ -92,13 +94,14 @@ module.exports = function createKart(d, hooks) {
     st.phase = 'end';
     stop(g);
     const list = ranks(g);
-    st.results = list.map(({ uid, p }) => ({ uid, rank: p.rank, time: p.fin || null, left: p.left }));
+    st.results = list.map(({ uid, p }) => ({ uid, rank: p.rank, time: p.fin || null, left: p.left, ...(st.team ? { team: p.team, pts: K.teamPts(p.rank, !!p.fin) } : {}) }));
+    if (st.team) { st.teams = K.teamScore(st.results.map((r) => ({ team: r.team, rank: r.rank, fin: !!r.time }))); for (const r of st.results) r.win = r.team === st.teams.win; }
     try { st.rewards = await hooks.reward(st.results.map((r) => ({ ...r })), st.ranked); } catch (e) { console.error('카트 보상 오류:', e.message); st.rewards = null; }
-    sendP(g, { type: 'game_kartend', id: g.id, results: st.results, rewards: st.rewards, ranked: st.ranked });
+    sendP(g, { type: 'game_kartend', id: g.id, results: st.results, rewards: st.rewards, ranked: st.ranked, teams: st.teams });
     const parts = [];
     for (const r of st.results) parts.push(r.time ? `${r.rank}등 ${await d.nickOf(r.uid)} (${fmt(r.time)})` : `${await d.nickOf(r.uid)} ${r.left ? '나감' : '리타이어'}`);
     const tr = K.TRACKS[st.trackK];
-    await hooks.finish(g, `🏎️ 디톡 레이서 · ${tr.icon} ${tr.name} (${st.ranked ? '랭킹전 · ' : ''}${st.mode === 'item' ? '아이템전' : '스피드전'}): ${parts.join(' / ')}`);
+    await hooks.finish(g, `🏎️ 디톡 레이서 · ${tr.icon} ${tr.name} (${st.ranked ? '랭킹전 · ' : ''}${st.mode === 'item' ? '아이템전' : '스피드전'}${st.team ? ' · 팀전' : ''}): ${st.team ? `${K.TEAMS[st.teams.win].icon} ${K.TEAMS[st.teams.win].name} 승리! ${st.teams.score[0]} 대 ${st.teams.score[1]} — ` : ''}${parts.join(' / ')}`);
   }
 
   // ----- 아이템 효과 -----
@@ -114,8 +117,8 @@ module.exports = function createKart(d, hooks) {
     p.stun = { eff, until: now + ms };
     sendP(g, { type: 'game_kartfx', id: g.id, k: 'hit', uid, eff, ms, by });
   }
-  function addHz(g, t, pos, life) {
-    const st = g.st, h = { id: st.hzSeq++, t, x: pos.x, y: pos.y, z: pos.z, until: Date.now() + life };
+  function addHz(g, t, pos, life, by) {
+    const st = g.st, h = { id: st.hzSeq++, t, x: pos.x, y: pos.y, z: pos.z, until: Date.now() + life, tm: st.team && st.P[by] ? st.P[by].team : null };
     st.hz.set(h.id, h);
     sendP(g, { type: 'game_kartfx', id: g.id, k: 'hz', hz: hzView(h) });
     return h;
@@ -129,19 +132,19 @@ module.exports = function createKart(d, hooks) {
     const lat = K.nearest(Tr, p.x, p.z, p.idx).lat;
     const list = ranks(g);
     if (it === 'boost') return fx({ k: 'boost' });
-    if (it === 'banana') return addHz(g, 'banana', K.at(Tr, p.idx - 3, Math.max(-Tr.half + 1.5, Math.min(Tr.half - 1.5, lat))), T.banana);
+    if (it === 'banana') return addHz(g, 'banana', K.at(Tr, p.idx - 3, Math.max(-Tr.half + 1.5, Math.min(Tr.half - 1.5, lat))), T.banana, uid);
     if (it === 'shield') { p.shield = Date.now() + T.shield; return fx({ k: 'shield', ms: T.shield }); }
     if (it === 'water') {
       const pos = K.at(Tr, p.idx + 15, Math.max(-Tr.half + 2, Math.min(Tr.half - 2, lat)));
       fx({ k: 'throw', x: pos.x, y: pos.y, z: pos.z, ms: 600 });
       later(g, 600, () => {
-        for (const o of g.players) { const q = st.P[o]; if (o !== uid && Math.hypot(q.x - pos.x, q.z - pos.z) < 5.5 && Math.abs(q.y - pos.y) < 4) hit(g, o, 'trap', uid); }
-        addHz(g, 'water', pos, T.puddle);
+        for (const o of g.players) { const q = st.P[o]; if (o !== uid && !mate(st, uid, o) && Math.hypot(q.x - pos.x, q.z - pos.z) < 5.5 && Math.abs(q.y - pos.y) < 4) hit(g, o, 'trap', uid); }
+        addHz(g, 'water', pos, T.puddle, uid);
       });
       return;
     }
     if (it === 'missile') {
-      const ahead = list.filter((x) => x.p.rank < p.rank && !x.p.fin && !x.p.left);
+      const ahead = list.filter((x) => x.p.rank < p.rank && !x.p.fin && !x.p.left && !mate(st, uid, x.uid));
       const tgt = ahead[ahead.length - 1];
       if (!tgt) return fx({ k: 'missile', to: 0, ms: 900 });
       const gap = Math.max(0, tgt.p.dist - p.dist) * K.STEP;
@@ -153,7 +156,7 @@ module.exports = function createKart(d, hooks) {
     }
     if (it === 'ink' || it === 'zap') {
       fx({ k: it });
-      for (const x of list) if (x.uid !== uid && (it === 'zap' || x.p.rank < p.rank)) hit(g, x.uid, it === 'ink' ? 'ink' : 'zap', uid);
+      for (const x of list) if (x.uid !== uid && !mate(st, uid, x.uid) && (it === 'zap' || x.p.rank < p.rank)) hit(g, x.uid, it === 'ink' ? 'ink' : 'zap', uid);
     }
   }
 
@@ -219,7 +222,7 @@ module.exports = function createKart(d, hooks) {
     }
     if (a === 'hz') {
       const h = st.hz.get(Number(m.h));
-      if (!h || Math.hypot(h.x - p.x, h.z - p.z) > 6 || Math.abs(h.y - p.y) > 4) return;
+      if (!h || Math.hypot(h.x - p.x, h.z - p.z) > 6 || Math.abs(h.y - p.y) > 4 || (st.team && h.tm === p.team)) return;
       st.hz.delete(h.id);
       sendP(g, { type: 'game_kartfx', id: g.id, k: 'hzdel', h: h.id });
       return hit(g, uid, h.t === 'banana' ? 'spin' : 'trap', 0);

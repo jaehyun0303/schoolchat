@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS rr_records (
 );
 CREATE INDEX IF NOT EXISTS rr_records_rank ON rr_records(course, ms);`;
 
-module.exports = function createRacerR({ client, get, run, all }) {
+module.exports = function createRacerR({ client, get, run, all, sendTo, nickOf, isOnline, isBlocked }) {
   async function init() { await client.executeMultiple(SCHEMA); }
 
   async function rankOf(course, ms) { return (await get('SELECT COUNT(*) AS n FROM rr_records WHERE course = ? AND ms < ?', [course, ms])).n + 1; }
@@ -59,6 +59,23 @@ module.exports = function createRacerR({ client, get, run, all }) {
       res.json({ ok: true, best, prev: old ? old.ms : null, bestMs, rank: await rankOf(course, bestMs) });
     }));
   }
+  // 도전장: 내 최고 기록을 친구에게 보내요
+  const invT = new Map();
+  async function ws(uid, m) {
+    if (m.a !== 'inv') return;
+    const S = (o) => sendTo(uid, { type: 'rr', ...o }), to = Number(m.uid), course = String(m.course || '');
+    if (!Number.isInteger(to) || to === uid || !R.courseOf(course)) return;
+    if (!isOnline(to)) return S({ a: 'no', t: '지금 디톡에 없는 친구예요.' });
+    const k = uid + '>' + to;
+    if (Date.now() - (invT.get(k) || 0) < 8000) return S({ a: 'no', t: '방금 보냈어요. 조금만 기다려 주세요.' });
+    const mine = await get('SELECT ms FROM rr_records WHERE user_id = ? AND course = ?', [uid, course]);
+    if (!mine) return S({ a: 'no', t: '이 코스를 먼저 완주해야 도전장을 보낼 수 있어요.' });
+    if (await isBlocked(uid, to) || await isBlocked(to, uid)) return S({ a: 'no', t: '지금은 보낼 수 없는 친구예요.' });
+    if (invT.size > 5000) invT.clear();
+    invT.set(k, Date.now());
+    sendTo(to, { type: 'rr', a: 'inv', uid, nick: await nickOf(uid), course, ms: mine.ms });
+    return S({ a: 'ok', t: '도전장을 보냈어요!' });
+  }
   async function removeUser(t, uid) { await t.execute({ sql: 'DELETE FROM rr_records WHERE user_id = ?', args: [uid] }); }
-  return { init, routes, removeUser };
+  return { init, routes, ws, removeUser };
 };

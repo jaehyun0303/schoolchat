@@ -57,10 +57,12 @@ function onGameEvent(d) {
     for (const g of d.games) { G.list.set(g.id, g); aiThink(g); }
   } else if (d.type === 'game_tick') return Surv.onTick(d);
   else if (d.type.startsWith('game_spy')) return Spy.on(d);
+  else if (d.type.startsWith('game_kartinv')) return KartLobby.on(d);
   else if (d.type.startsWith('game_kart')) return Kart.on(d);
   else if (d.type === 'game_error') return toast(d.text);
   else if (d.type === 'game_open') return openStage(d.id);
   renderGameBar();
+  KartLobby.changed();
   refreshSheet();
   if (G.stage) renderStage();
 }
@@ -98,30 +100,8 @@ function openGameLobby(convId) {
   });
 }
 
-// ---------- 디톡 레이서 로비 ----------
-// 모두가 같이 쓰는 '🏎️ 디톡 레이서 로비' 방으로 가서, 열린 레이스에 참여하거나 새 레이스를 열어요
-async function openRacerLobby() {
-  let convId;
-  try { convId = (await api('/api/kart/lobby', {})).id; await refreshState(); } catch (ex) { return toast(ex.message); }
-  if (S.convs.has(convId)) openConv(convId);
-  requestGames(convId);
-  openSheet('🏎️ 디톡 레이서 로비', () => {
-    const list = gamesOf(convId).filter((g) => g.type === 'kart' && g.status !== 'done');
-    return [
-      h('p', { class: 'seg-hint', style: 'margin:0 0 12px' }, '디톡 친구들 누구나 모이는 레이스 대기실이에요. 열린 레이스에 참여하거나 새 레이스를 열어 보세요!'),
-      h('button', { class: 'g-tile g-kart', style: 'width:100%;margin-bottom:12px', onclick: () => { closeSheet(); wsSend({ type: 'game', convId, action: 'create', kind: 'kart' }); } },
-        h('span', { class: 'gt-ic' }, '🏁'), h('b', null, '새 레이스 열기'), h('i', null, '아이템전 · 스피드전 · 랭킹전'), h('em', null, '최대 8명')),
-      h('div', { class: 'lab' }, list.length ? `열린 레이스 · ${list.length}` : '아직 열린 레이스가 없어요'),
-      list.map((g) => h('button', { class: 'g-card', onclick: () => { closeSheet(); if (g.status === 'lobby' && !g.players.includes(S.me.id)) wsSend({ type: 'game', convId, action: 'join', id: g.id }); openStage(g.id); } },
-        h('span', { class: 'gt-ic sm' }, '🏎️'),
-        h('span', { class: 'mem-t' }, h('b', null, (g.opt && g.opt.ranked ? '랭킹전' : '레이스') + ' · ' + (g.opt && g.opt.mode === 'speed' ? '스피드전' : '아이템전'),
-          h('span', { class: 'tag ' + (g.status === 'lobby' ? 'tag-owner' : 'tag-vote') }, statusLabel(g))),
-          h('span', { class: 'uid', style: 'margin:0;white-space:normal' }, g.players.map(nick).join(', '))),
-        h('span', { class: 'btn-sm ' + (g.status === 'lobby' && !g.players.includes(S.me.id) ? '' : 'ghost') },
-          g.status === 'lobby' && !g.players.includes(S.me.id) ? '참여' : g.players.includes(S.me.id) ? '열기' : '구경')))
-    ];
-  });
-}
+// ---------- 디톡 레이서 로비 (kart-lobby.js) ----------
+function openRacerLobby() { KartLobby.open(); }
 
 // ---------- 게임 화면(스테이지) ----------
 function openStage(id) {
@@ -158,6 +138,7 @@ function closeStage(silent) {
   Kart.stop();
   G.stage.root.remove();
   G.stage = null;
+  KartLobby.back();
 }
 function renderStage() {
   const st = G.stage;
@@ -172,7 +153,7 @@ function renderStage() {
   const mode = g.type + ':' + g.status;
   const first = st.mode !== mode;
   if (first) { st.mode = mode; fill(st.body); st.sel = null; st.promo = null; }
-  if (g.status === 'lobby') return lobbyView(g, st.body);
+  if (g.status === 'lobby') return g.type === 'kart' ? KartLobby.room(g, st.body) : lobbyView(g, st.body);
   if (g.type === 'omok') omokView(g, st.body);
   else if (g.type === 'chess') chessView(g, st.body);
   else if (g.type === 'word') wordView(g, st.body, first);
@@ -203,12 +184,10 @@ function lobbyView(g, body) {
     chess: '정식 규칙 체스예요. 말을 누르면 갈 수 있는 칸이 보여요. 친구가 들어오면 바로 시작하고, 이때 흑백은 랜덤이에요. 혼자라면 AI와 둘 수 있어요.',
     word: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 두음법칙(리→이, 력→역)을 쓸 수 있고, 한 번 나온 단어는 안 돼요. 제한 시간(15초부터 점점 짧아져요) 안에 못 이으면 탈락, 마지막까지 남으면 우승! 사전에 있는 명사만 쓸 수 있어요.',
     spy: '밤의 학교에 크루원과 임포스터(4~6명이면 1명, 7명 이상이면 2명)가 섞여 있어요. 크루원은 학교 곳곳의 임무를 끝내거나, 회의에서 임포스터를 찾아 쫓아내면 이겨요. 임포스터는 몰래 크루원을 처치하고 환기구로 숨고, 정전·보일러 과열로 방해해요. 쓰러진 친구를 발견하면 신고, 급식실 비상벨로 회의를 열 수 있어요. 살아 있는 동안엔 회의 때만 대화할 수 있어요!',
-    kart: '3D 카트 레이스! ↑ 가속, ↓ 브레이크, ← → 방향, Shift 드리프트, Ctrl 아이템/부스터, R 트랙 복귀. 방향키+Shift를 짧게 톡 치면 짧은 드리프트(게이지 약 20%), 길게 누르면 크게 돌아요. 반대 방향키로 차체를 바로 세우고, 드리프트 중에 ↑를 뗐다가 카트가 똑바로 서는 순간 다시 누르면 순간 부스터! 출발 신호에 맞춰 ↑를 누르면 출발 부스터, 앞 카트 바로 뒤에 붙으면 드래프트. 스피드전은 게이지로 부스터를 모으고(최대 2개), 아이템전은 ? 상자에서 아이템을 얻어요. 휴대폰은 가속이 자동이에요.',
     survivor: '방향키/WASD 또는 화면을 끌어서 움직여요. 연필은 자동으로 날아가요. 경험치를 모아 레벨업하면 능력을 골라요. 같이 들어온 친구들도 화면에 보여요. 오래 버틴 순서로 순위가 정해져요!'
   }[g.type];
   fill(body, h('div', { class: 'lobby' },
     h('div', { class: 'lobby-ic' }, t.icon), h('h3', null, t.name), h('p', { class: 'lobby-rule' }, rules),
-    g.type === 'kart' && Kart.lobbyOpts(g),
     g.type === 'chess' && host && g.players.length === 1 && aiPicker(g),
     h('div', { class: 'slots' }, slots),
     h('div', { class: 'g-row' },

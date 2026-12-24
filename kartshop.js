@@ -83,6 +83,8 @@ module.exports = function createKartShop({ client, get, run, all }) {
       rank: p.ranked_games ? (await get('SELECT COUNT(*) AS n FROM kart_profile WHERE ranked_games > 0 AND rp > ?', [p.rp])).n + 1 : null
     };
   }
+  // 로비에서 보이는 모습: 카트·꾸미기·레벨·티어
+  async function card(uid) { const m = await pub(uid); return { look: { ...m.look, kart: m.equipped }, lv: K.levelOf(m.races, m.wins).lv, rp: m.rp }; }
   // 레이스를 시작할 때 각자 장착한 카트
   async function equipped(uids) {
     const out = {};
@@ -91,26 +93,26 @@ module.exports = function createKartShop({ client, get, run, all }) {
   }
 
   // ----- 레이스가 끝나면 보상 -----
-  // results: [{ uid, rank, time, left }] (순위 순서). ranked: 랭킹전인지
+  // results: [{ uid, rank, time, left, team?, win? }] (순위 순서). ranked: 랭킹전인지. 팀전은 이긴 팀 모두가 우승이에요
   async function reward(results, ranked) {
-    const n = results.length, day = kstDay(), out = {};
+    const n = results.length, team = n > 1 && results.some((r) => r.team != null), won = (r) => !r.left && (team ? !!r.win : r.rank === 1), day = kstDay(), out = {};
     const prof = {};
     for (const r of results) prof[r.uid] = await profile(r.uid);
     // 랭킹전 RP: 모든 상대와 1:1로 비교하는 엘로 방식. 나간 사람은 꼴찌로 쳐요.
     const drp = {};
     if (ranked && n >= 2) {
-      const Kf = 40 / (n - 1);
+      const Kf = 40 / (team ? n / 2 : n - 1);
       for (const a of results) {
         let d = 0;
         for (const b of results) {
-          if (a === b) continue;
+          if (a === b || (team && a.team === b.team)) continue; // 팀전은 상대 팀하고만 비교해요
           const ra = prof[a.uid].rp, rb = prof[b.uid].rp;
           const E = 1 / (1 + 10 ** ((rb - ra) / 400));
-          const S = a.rank < b.rank ? 1 : 0;
+          const S = team ? (won(a) ? 1 : 0) : a.rank < b.rank ? 1 : 0;
           d += Kf * (S - E);
         }
         d = Math.round(d);
-        if (a.rank === 1 && d < 5) d = 5; // 1등은 최소 +5
+        if ((team ? won(a) : a.rank === 1) && d < 5) d = 5; // 1등은 최소 +5
         drp[a.uid] = d;
       }
     }
@@ -122,7 +124,7 @@ module.exports = function createKartShop({ client, get, run, all }) {
           if (used < SOLO_PER_DAY) { rw.coins = r.time ? 20 : 5; await run('UPDATE kart_profile SET solo_day = ?, solo_n = ? WHERE user_id = ?', [day, used + 1, r.uid]); }
           else rw.notes.push('혼자 달리기 보상은 하루 10번까지예요');
         } else {
-          rw.coins = r.time ? 30 + 15 * (n - r.rank) + (r.rank === 1 ? 30 : 0) : 15;
+          rw.coins = r.time ? 30 + 15 * (n - r.rank) + (won(r) ? 30 : 0) : won(r) ? 30 : 15;
           if (ranked) rw.coins = Math.round(rw.coins * 1.5);
         }
         const bonus = K.petEff(K.lookOf(parse(p.look, {})), ranked).coin;
@@ -132,14 +134,14 @@ module.exports = function createKartShop({ client, get, run, all }) {
       let rp = p.rp, tierUp = null;
       if (ranked && n >= 2) {
         rp = Math.max(0, p.rp + drp[r.uid]);
-        if (r.rank === 1 && !r.left) rw.gems += 3;
+        if (won(r)) rw.gems += 3;
         const before = K.tierOf(p.best_rp), after = K.tierOf(rp);
         if (rp > p.best_rp && after.rp > before.rp) { tierUp = after.name; rw.gems += 50; rw.notes.push(`${after.icon} ${after.name} 첫 달성 +50💎`); }
         await run('UPDATE kart_profile SET rp = ?, best_rp = MAX(best_rp, ?), ranked_games = ranked_games + 1, ranked_wins = ranked_wins + ? WHERE user_id = ?',
-          [rp, rp, r.rank === 1 && !r.left ? 1 : 0, r.uid]);
+          [rp, rp, won(r) ? 1 : 0, r.uid]);
       }
       await run('UPDATE kart_profile SET coins = coins + ?, gems = gems + ?, races = races + 1, wins = wins + ? WHERE user_id = ?',
-        [rw.coins, rw.gems, n > 1 && r.rank === 1 && !r.left ? 1 : 0, r.uid]);
+        [rw.coins, rw.gems, n > 1 && won(r) ? 1 : 0, r.uid]);
       out[r.uid] = { coins: rw.coins, gems: rw.gems, notes: rw.notes, rp: ranked && n >= 2 ? rp : null, drp: ranked && n >= 2 ? drp[r.uid] : null, tier: K.tierOf(rp).name, tierUp };
     }
     return out;
@@ -217,5 +219,5 @@ module.exports = function createKartShop({ client, get, run, all }) {
     await t.execute({ sql: 'DELETE FROM kart_profile WHERE user_id = ?', args: [uid] });
     await t.execute({ sql: 'DELETE FROM kart_owned WHERE user_id = ?', args: [uid] });
   }
-  return { init, pub, equipped, reward, routes, removeUser, isAdmin };
+  return { init, pub, card, equipped, reward, routes, removeUser, isAdmin };
 };

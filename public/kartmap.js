@@ -340,7 +340,26 @@
   ];
   const tierOf = (rp) => { let t = TIERS[0]; for (const x of TIERS) if (rp >= x.rp) t = x; return t; };
 
-  const api = { STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
+  // ----- 팀전 -----
+  const TEAMS = [{ name: '레드 팀', icon: '🔴', c: '#F0424B' }, { name: '블루 팀', icon: '🔵', c: '#2F7BFF' }];
+  const PTS = [10, 8, 6, 5, 4, 3, 2, 1];
+  const teamPts = (rank, fin) => (fin ? PTS[rank - 1] || 0 : 0); // 끝까지 달린 사람만 점수를 받아요
+  // rows: [{ team, rank, fin }]. 두 팀 인원이 다르면 적은 쪽 인원수만큼, 점수가 높은 사람부터 더해요. 같으면 1등(제일 앞선 사람)이 있는 팀이 이겨요
+  function teamScore(rows) {
+    const t = [[], []];
+    for (const r of rows) t[r.team ? 1 : 0].push(teamPts(r.rank, r.fin));
+    const n = Math.min(t[0].length, t[1].length), score = t.map((a) => a.sort((x, y) => y - x).slice(0, n).reduce((x, y) => x + y, 0));
+    const top = rows.slice().sort((a, b) => a.rank - b.rank)[0];
+    return { score, win: score[0] === score[1] ? (top && top.team ? 1 : 0) : score[1] > score[0] ? 1 : 0 };
+  }
+  // ----- 레이서 레벨: 달린 판과 이긴 판으로 올라요 -----
+  function levelOf(races, wins) {
+    let xp = (races || 0) * 10 + (wins || 0) * 15, lv = 1, need = 30;
+    while (xp >= need && lv < 99) { xp -= need; lv++; need = 30 + (lv - 1) * 12; }
+    return { lv, xp, need, p: Math.min(1, xp / need) };
+  }
+
+  const api = { TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

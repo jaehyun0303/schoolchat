@@ -18,6 +18,7 @@ const TYPES = {
 const CHESS_AI = [null, '쉬움', '보통', '어려움', '고수', '마스터']; // 난도 이름 (생각은 플레이어 기기의 public/chess-ai.js가 해요). AI의 사람 번호는 0
 const aiLevel = (v) => Math.max(1, Math.min(5, Math.trunc(Number(v)) || 2));
 const MAX_PER_ROOM = 10;
+const FAST = process.env.KART_FAST === '1';
 const OMOK = 15;
 const SURVIVE_MS = 5 * 60000;
 const START_WORDS = ['학교', '사과', '기차', '바다', '나무', '가방', '하늘', '연필', '고양이', '우유', '토끼', '자동차', '도서관', '축구', '노래', '구름', '시계', '바나나'];
@@ -49,9 +50,20 @@ module.exports = function createGames(d) {
     if (g.type === 'survivor' && g.st) Object.assign(v, { seed: g.st.seed, startAt: g.st.startAt, endAt: g.st.endAt, stats: g.st.stats });
     // 밤의 학교는 역할이 비밀이라 공개 정보에는 단계만 넣어요 (자세한 상태는 참가자에게 따로 보내요)
     if (g.type === 'spy' && g.st) v.phase = g.st.phase;
-    if (g.type === 'kart') { v.opt = g.opt; if (g.st) v.phase = g.st.phase; }
+    if (g.type === 'kart') { v.opt = g.opt; if (g.opt.team) v.teams = teamsOf(g); v.looks = g.looks; if (g.st) v.phase = g.st.phase; }
     return v;
   }
+  // 레이서 팀: 들어온 사람은 인원이 적은 팀으로. 한 팀은 최대 4명
+  function teamsOf(g) {
+    const t = g.teams || (g.teams = {});
+    for (const u of Object.keys(t)) if (!g.players.includes(Number(u))) delete t[u];
+    for (const u of g.players) if (t[u] == null) { const n = [0, 0]; for (const k of Object.values(t)) n[k]++; t[u] = n[1] < n[0] ? 1 : 0; }
+    return t;
+  }
+  const teamCount = (g) => { const n = [0, 0], t = teamsOf(g); for (const u of g.players) n[t[u]]++; return n; };
+  // 방에 서 있는 모습(카트·꾸미기)과 레벨
+  async function lookIn(g, uid) { try { const l = await d.kartShop.card(uid); (g.looks = g.looks || {})[uid] = l; } catch { /* 기본 모습 */ } }
+  const invT = new Map(); // 초대를 너무 자주 못 보내게
   async function broadcast(g) {
     const v = view(g);
     d.sendMany(await d.memberIds(g.convId), { type: 'game', game: v });
@@ -110,7 +122,7 @@ module.exports = function createGames(d) {
       try { g.karts = await d.kartShop.equipped(g.players); } catch { g.karts = {}; }
       kart.start(g);
       const tr = KartMap.TRACKS[g.st.trackK];
-      await say(g, `🏎️ 디톡 레이서 출발! ${g.st.ranked ? '🏆 랭킹전 · ' : ''}${tr.icon} ${tr.name} · ${g.st.mode === 'item' ? '아이템전' : '스피드전'} · ${g.players.length}명`);
+      await say(g, `🏎️ 디톡 레이서 출발! ${g.st.ranked ? '🏆 랭킹전 · ' : ''}${tr.icon} ${tr.name} · ${g.st.mode === 'item' ? '아이템전' : '스피드전'}${g.st.team ? ' · 팀전' : ''} · ${g.players.length}명`);
     }
     await broadcast(g);
   }
@@ -213,7 +225,8 @@ module.exports = function createGames(d) {
       if (mine.length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
       if (m.kind === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기를 열 수 없어요.');
       const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
-      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)), ranked: !!m.ranked };
+      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)), ranked: !!m.ranked, team: !!m.team };
+      if (m.kind === 'kart') await lookIn(g, uid);
       games.set(g.id, g);
       if (m.kind === 'chess' && m.ai) { await startAi(g, { level: m.ai, col: m.col }); return d.sendTo(uid, { type: 'game_open', id: g.id }); }
       await broadcast(g);
@@ -232,6 +245,7 @@ module.exports = function createGames(d) {
       if (g.players.length >= T.max) return err(uid, '자리가 다 찼어요.');
       if (g.type === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기에 참여할 수 없어요.');
       g.players.push(uid);
+      if (g.type === 'kart') await lookIn(g, uid);
       if (T.min === 2 && T.max === 2) return start(g); // 1:1 게임은 두 명이 모이면 바로 시작
       return broadcast(g);
     }
@@ -244,12 +258,42 @@ module.exports = function createGames(d) {
       if (m.mode === 'item' || m.mode === 'speed') g.opt.mode = m.mode;
       if (m.track != null) g.opt.track = Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0));
       if (m.ranked != null) g.opt.ranked = !!m.ranked;
+      if (m.team != null) { g.opt.team = !!m.team; g.teams = null; }
       return broadcast(g);
+    }
+    if (a === 'team' || a === 'mix') { // 팀 바꾸기(내 팀만) · 팀 섞기(방장)
+      if (g.type !== 'kart' || !g.opt.team || g.status !== 'lobby' || !me) return;
+      if (a === 'mix') { if (g.hostId !== uid) return; g.teams = {}; shuffle(g.players.slice()).forEach((u, i) => { g.teams[u] = i % 2; }); return broadcast(g); }
+      const to = m.t ? 1 : 0, t = teamsOf(g);
+      if (t[uid] === to) return;
+      if (teamCount(g)[to] >= 4) return err(uid, '그 팀은 자리가 다 찼어요. (한 팀 4명)');
+      t[uid] = to; return broadcast(g);
+    }
+    if (a === 'look') { if (g.type !== 'kart' || g.status !== 'lobby' || !me) return; await lookIn(g, uid); return broadcast(g); } // 방에 있는 동안 카트를 바꿨어요
+    if (a === 'invite') { // 접속한 친구에게 바로 초대 보내기
+      if (g.type !== 'kart' || !me) return;
+      const to = Number(m.uid);
+      if (g.status !== 'lobby') return err(uid, '이미 시작한 게임이에요.');
+      if (!Number.isInteger(to) || to === uid || g.players.includes(to)) return;
+      if (g.players.length >= T.max) return err(uid, '자리가 다 찼어요.');
+      if (!d.isOnline(to)) return err(uid, '지금 디톡에 없는 친구예요.');
+      const k = uid + '>' + to;
+      if (Date.now() - (invT.get(k) || 0) < 8000) return err(uid, '방금 초대했어요. 조금만 기다려 주세요.');
+      if (await d.isBlocked(uid, to) || await d.isBlocked(to, uid)) return err(uid, '지금은 초대할 수 없는 친구예요.');
+      if (invT.size > 5000) invT.clear();
+      invT.set(k, Date.now());
+      d.sendTo(to, { type: 'game_kartinv', id: g.id, convId, uid, nick: await d.nickOf(uid), opt: g.opt, n: g.players.length });
+      return d.sendTo(uid, { type: 'game_kartinvok', id: g.id, uid: to });
     }
     if (a === 'start') {
       if (g.hostId !== uid || g.status !== 'lobby') return;
       if (g.players.length < T.min) return err(uid, `${T.min}명 이상 모여야 시작할 수 있어요.`);
       if (g.type === 'kart' && g.opt.ranked && g.players.length < 2 && !(await d.kartShop.isAdmin(uid))) return err(uid, '랭킹전은 2명 이상 모여야 시작할 수 있어요.');
+      if (g.type === 'kart' && g.opt.team) {
+        const n = teamCount(g);
+        if (!n[0] || !n[1]) return err(uid, '팀전은 레드 팀과 블루 팀에 한 명씩은 있어야 해요.');
+        if (g.opt.ranked && n[0] !== n[1]) return err(uid, '랭킹 팀전은 두 팀의 인원이 같아야 해요.');
+      }
       return start(g);
     }
     if (a === 'cancel') {
@@ -358,5 +402,13 @@ module.exports = function createGames(d) {
     if (!g || (g.type !== 'spy' && g.type !== 'kart') || g.status !== 'playing' || g.convId !== Number(m.convId) || !g.players.includes(uid)) return;
     (g.type === 'spy' ? spy : kart).action(g, uid, m).catch(() => {});
   }
-  return { handle, onLeave, fast, dueum, TYPES };
+  // 레이서 방에서 기다리다가 디톡을 꺼 버린 사람은 45초 뒤에 자리를 비워요 (빈 방이 목록에 남지 않게)
+  function offline(uid) {
+    if (![...games.values()].some((g) => g.type === 'kart' && g.status === 'lobby' && g.players.includes(uid))) return;
+    setTimeout(() => {
+      if (d.isOnline(uid)) return;
+      for (const g of [...games.values()]) if (g.type === 'kart' && g.status === 'lobby' && g.players.includes(uid)) handle(uid, g.convId, { action: 'leave', id: g.id }).catch(() => {});
+    }, FAST ? 300 : 45000).unref();
+  }
+  return { handle, onLeave, offline, fast, dueum, TYPES };
 };

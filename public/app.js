@@ -1050,6 +1050,7 @@ async function logout() {
   Sky.close();
   Pop.close();
   FC.close();
+  KartLobby.reset();
   await dropPushOnLogout();
   try { await api('/api/logout', {}); } catch { /* 무시 */ }
   S.ws && (S.ws.onclose = null, S.ws.close());
@@ -1504,6 +1505,7 @@ function connectWs() {
     if (d.type === 'sky') return Sky.on(d);
     if (d.type === 'pop') return Pop.on(d);
     if (d.type === 'fc') return FC.on(d);
+    if (d.type === 'rr') return RR.on(d);
     if (d.type === 'signup') { S.me.signups = d.n; if (d.nick) toast(`🙋 ${d.nick} 님이 가입 허락을 기다려요. 설정에서 볼 수 있어요.`); if (S.nav === 'settings') renderSide(); return; }
     if (d.type === 'notice') return showNotice(d.notice);
     if (d.type === 'notice_removed') { if (noticeBar && noticeBar.nid === d.id) closeNotice(); return; }
@@ -1562,7 +1564,7 @@ function onMessage(m) {
   const list = S.msgs.get(m.convId);
   if (list && !list.some((x) => x.id === m.id)) list.push(m);
   c.last = m;
-  const viewing = S.active === m.convId && !document.hidden;
+  const viewing = (S.active === m.convId || KartLobby.watching(m.convId)) && !document.hidden;
   if (m.userId !== S.me.id && !viewing) {
     c.unread++;
     if ((m.mentions || []).includes(S.me.id)) c.mention = (c.mention || 0) + 1;

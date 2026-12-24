@@ -45,7 +45,7 @@ const run = async (sql, args = []) => {
 // 여러 조회를 DB에 한 번만 다녀와서 끝내요. DB가 멀리 있어서(한 번에 약 80ms) 왕복 횟수가 곧 속도예요.
 const many = async (list) => (await client.batch(list.map(([sql, args = []]) => ({ sql, args })), 'read')).map(toRows);
 const kartShop = createKartShop({ client, get, run, all });
-const racerR = createRacerR({ client, get, run, all });
+const racerR = createRacerR({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isOnline: (id) => isOnline(id), isBlocked: (a, b) => isBlocked(a, b) });
 const pop = createPop({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
 const fc = createFc({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
 const skyIsle = createSkyIsle({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
@@ -1330,7 +1330,7 @@ server.on('upgrade', async (req, socket, head) => {
 
 // ---------- 미니게임 ----------
 const games = createGames({
-  memberIds, sendTo, sendMany, sysMessage, nickOf, kartShop,
+  memberIds, sendTo, sendMany, sysMessage, nickOf, kartShop, isOnline, isBlocked,
   convOf: (id) => get('SELECT * FROM convs WHERE id = ?', [id]),
   mutedLeft: async (convId, uid) => {
     const r = (await members(convId)).get(uid);
@@ -1357,6 +1357,7 @@ async function handleWs(uid, m) {
   if (m.type === 'sky') return skyIsle.ws(uid, m);
   if (m.type === 'pop') return pop.ws(uid, m);
   if (m.type === 'fc') return fc.ws(uid, m);
+  if (m.type === 'rr') return racerR.ws(uid, m);
   const convId = Number(m.convId);
   if (!convId || !(await isMember(convId, uid))) return;
   if (m.type === 'send') {
@@ -1451,6 +1452,7 @@ wss.on('connection', (ws) => {
       skyIsle.leave(uid).catch(() => {});
       pop.drop(uid);
       fc.drop(uid);
+      games.offline(uid);
       const now = Date.now();
       run('UPDATE users SET last_seen = ? WHERE id = ?', [now, uid]).catch(() => {});
       broadcast({ type: 'presence', userId: uid, online: false, lastSeen: now });

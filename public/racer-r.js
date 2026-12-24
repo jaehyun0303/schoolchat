@@ -27,73 +27,115 @@ const RR = (() => {
   async function libs() { if (L) return; const [t, W, C, F] = await Promise.all(['/vendor/three/build/three.module.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js'].map((u) => import(u))); THREE = t; L = { W, C, F }; }
 
   // =========================================================
-  //  메뉴
+  //  로비: 고른 코스의 도로 위에 내 차가 서 있고, 메뉴가 둘러싸요 (모양은 디톡 레이서 로비와 같은 kl-*)
   // =========================================================
+  let LB = null; // { el, rank, pane, w(세상), ren, … }
+  let rival = null; // 도전장: { uid, nick, course, ms }
   function open() {
     if (root) return;
     root = h('div', { class: 'rr' });
     document.body.append(root);
-    root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !G) close(); });
+    root.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || G) return; if (LB && LB.pane) shut(); else close(); });
     menu();
   }
   function close() {
-    stop();
+    stop(); unlobby();
     if (root) root.remove();
     root = null;
   }
-  async function menu() {
-    stop();
-    const C = M.courseOf(CFG.course) || M.COURSES[0];
-    let rank = null;
-    const body = h('div', { class: 'rr-menu' });
-    fill(root, body);
-    const draw = () => {
-      const car = M.carOf(CFG.car), T = M.track(C.id);
-      const stat = (label, v) => h('div', { class: 'rr-st' }, h('span', null, label), h('i', null, h('u', { style: `width:${Math.round(clamp(v, 0.05, 1) * 100)}%` })));
-      const seg = (key, opts) => h('div', { class: 'rr-seg' }, opts.map(([v, l]) => h('button', { type: 'button', class: CFG[key] === v ? 'on' : '', onclick: () => { CFG[key] = v; save(); draw(); } }, l)));
-      const tog = (key, label, hint) => h('label', { class: 'rr-tog' }, h('input', { type: 'checkbox', checked: !!CFG[key], onchange: (e) => { CFG[key] = e.target.checked; save(); } }), h('span', null, h('b', null, label), hint && h('i', null, hint)));
-      fill(body,
-        h('div', { class: 'rr-top' },
-          h('div', { class: 'rr-logo' }, h('b', null, '디톡 레이서 ', h('em', null, 'R')), h('i', null, 'DTalk Racer Reality')),
-          h('button', { type: 'button', class: 'rr-x', 'aria-label': '닫기', onclick: close }, '✕')),
-        h('div', { class: 'rr-grid' },
-          h('section', { class: 'rr-col' },
-            h('h3', null, '🏔️ 코스'),
-            h('div', { class: 'rr-courses' }, M.COURSES.map((c) => {
-              const t = M.track(c.id);
-              return h('button', { type: 'button', class: 'rr-course ' + c.sky + (c.id === C.id ? ' on' : ''), onclick: () => { CFG.course = c.id; save(); menu(); } },
-                h('b', null, c.name), h('i', null, c.sub), h('em', null, `${(t.len / 1000).toFixed(1)}km · 오르막 ${Math.round(t.Y[t.N - 1] - t.Y[0])}m · 헤어핀 ${t.corners.filter((k) => k.sev === 0).length}개`));
-            })),
-            h('h3', null, '🚗 차'),
-            h('div', { class: 'rr-cars' }, M.CARS.map((c) => h('button', { type: 'button', class: 'rr-car' + (c.id === car.id ? ' on' : ''), onclick: () => { CFG.car = c.id; CFG.paint = null; save(); draw(); } },
-              h('b', null, c.name), h('em', null, c.drive), h('i', null, c.desc),
-              stat('출력', (c.power - 80000) / 140000), stat('최고 속도', (c.top - 52) / 22), stat('그립', (c.rear - 0.84) / 0.25), stat('다루기 쉬움', c.drive === 'AWD' ? 0.9 : (c.rear - 0.82) / 0.2)))),
-            h('div', { class: 'rr-paints' }, M.PAINTS.map((p) => h('button', { type: 'button', class: 'rr-paint' + (paintOf() === p ? ' on' : ''), style: `--c:${hex(p)}`, 'aria-label': '색', onclick: () => { CFG.paint = p; save(); draw(); } }))),
-            h('h3', null, '⚙️ 설정'),
-            h('div', { class: 'rr-opt' }, h('span', null, '카메라'), seg('cam', CAMS)),
-            h('div', { class: 'rr-opt' }, h('span', null, '고스트'), seg('ghost', [['me', '내 최고 기록'], ['top', '1위'], ['off', '끄기']])),
-            tog('assist', '카운터 보조', '차가 미끄러지면 핸들을 반대로 살짝 돌려 줘요. 처음엔 켜 두세요'),
-            tog('low', '저사양 모드', '나무·그림자를 줄여서 태블릿에서도 부드럽게'),
-            isTouch() && tog('tilt', '기울여서 핸들 조작', '태블릿을 좌우로 기울이면 핸들이 돌아가요'),
-            tog('mute', '소리 끄기')),
-          h('section', { class: 'rr-col' },
-            h('h3', null, `🏆 ${C.name} 랭킹`),
-            h('div', { class: 'rr-rank' }, rank === null ? h('p', { class: 'rr-dim' }, '불러오는 중…')
-              : [rank.me ? h('div', { class: 'rr-me' }, h('b', null, `내 기록 ${M.fmt(rank.me.ms)}`), h('i', null, `${rank.me.rank}위 · ${M.carOf(rank.me.car).name} · ${rank.me.runs}번 완주`))
-                : h('div', { class: 'rr-me' }, h('b', null, '아직 완주 기록이 없어요'), h('i', null, '끝까지 달리면 기록이 올라가요')),
-              rank.list.length ? h('ol', null, rank.list.map((r) => h('li', { class: r.userId === S.me.id ? 'me' : '' },
-                h('b', null, r.rank), h('span', { class: 'rr-dot', style: `--c:${hex(r.paint || M.carOf(r.car).color)}` }), h('span', null, r.nickname), h('em', null, M.fmt(r.ms)))))
-                : h('p', { class: 'rr-dim' }, '첫 기록의 주인공이 되어 보세요!')]),
-            h('div', { class: 'rr-keys' }, isTouch()
-              ? '왼쪽 ◀ ▶ 핸들 · 오른쪽 가속/브레이크 · 사이드브레이크로 드리프트'
-              : '↑ 가속 · ↓ 브레이크/후진 · ← → 핸들 · Space 사이드브레이크(드리프트) · C 카메라 · R 도로로 돌아가기 · Esc 메뉴'),
-            h('button', { type: 'button', class: 'rr-go', onclick: () => start(C.id) }, '출발 🏁'),
-            h('p', { class: 'rr-dim' }, `총 ${T.corners.length}굽이 · 완주하면 서버가 주행 기록을 확인한 뒤 랭킹에 올려요`)))
-      );
-    };
-    draw();
-    try { rank = await api('/api/rr/ranking?course=' + C.id); } catch (ex) { rank = { list: [], me: null }; toast(ex.message); }
-    if (root && root.contains(body)) draw();
+  const courseNow = () => M.courseOf(CFG.course) || M.COURSES[0];
+  const rows = (d) => `${(d.len / 1000).toFixed(1)}km · ${d.corners.length}굽이 · 헤어핀 ${d.corners.filter((k) => k.sev === 0).length}개`;
+  const stat = (label, v) => h('div', { class: 'rr-st' }, h('span', null, label), h('i', null, h('u', { style: `width:${Math.round(clamp(v, 0.05, 1) * 100)}%` })));
+  const stats = (c) => [stat('출력', (c.power - 80000) / 140000), stat('최고 속도', (c.top - 52) / 22), stat('그립', (c.rear - 0.84) / 0.25), stat('다루기 쉬움', c.drive === 'AWD' ? 0.9 : (c.rear - 0.82) / 0.2)];
+  function unlobby() {
+    if (!LB) return; const l = LB; LB = null; cancelAnimationFrame(l.raf); if (l.ro) l.ro.disconnect(); clearWorld(l); if (l.ren) { if (l.post) l.post.dispose(); l.ren.dispose(); l.ren.forceContextLoss(); }
+  }
+  const freeCar = (m) => m.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach((q) => q.dispose()); } });
+  function clearWorld(l) { if (!l.world) return; if (l.car) { l.world.scene.remove(l.car.g); freeCar(l.car); l.car = null; } for (const o of l.world.owned) o.dispose(); l.world = null; }
+  function menu() {
+    stop(); unlobby();
+    const ic = KartLobby.ic, btn = KartLobby.btn, bar = (i, l, f) => btn('kl-bt', i, l, f, 24), round = (i, l, f) => btn('kl-rd', i, l, f, 24), sq = (i, l, f) => h('button', { type: 'button', class: 'kl-sq', 'aria-label': l, title: l, onclick: f }, ic(i, 20));
+    const l = LB = { el: h('div', { class: 'kl kl-rr' }), yaw: 0.62, spin: 0 };
+    l.card = h('div', { class: 'kl-card' }); l.side = h('div', { class: 'rl-info' }); l.top = h('div', { class: 'kl-chat rl-top' }); l.rv = h('div', { class: 'rl-rival' });
+    fill(l.el, h('div', { class: 'kl-shade' }),
+      h('div', { class: 'kl-tl' }, l.card, h('div', { class: 'kl-rds' }, round('trophy', '랭킹', () => pane('rank')), round('friends', '도전장', () => pane('friends')), round('flag', '카트 로비', () => { close(); KartLobby.open(); }))),
+      h('div', { class: 'rl-logo' }, h('b', null, '디톡 레이서 ', h('em', null, 'R')), l.rv),
+      h('div', { class: 'kl-tr' }, sq('gear', '설정', () => pane('set')), sq('close', '닫기', close)), l.side,
+      h('div', { class: 'kl-bl' }, l.top),
+      h('div', { class: 'kl-foot' }, h('nav', { class: 'kl-bar' }, bar('map', '코스', () => pane('course')), bar('garage', '차고', () => pane('car')), bar('trophy', '랭킹', () => pane('rank')), bar('friends', '도전장', () => pane('friends')), bar('gear', '설정', () => pane('set'))),
+        h('button', { type: 'button', class: 'kl-go rr-go', onclick: () => start(courseNow().id) }, h('b', null, '출발'))));
+    fill(root, l.el); hud2(); loadRank(); view3d();
+  }
+  function hud2() {
+    const l = LB; if (!l) return; const C = courseNow(), T = M.track(C.id), car = M.carOf(CFG.car), r = l.rank, my = r && r.me;
+    fill(l.card, avatar('dm', S.me.id, S.me.nickname, 58), h('div', null, h('b', null, S.me.nickname), h('i', null, my ? `내 최고 ${M.fmt(my.ms)}` : r ? '아직 완주 기록이 없어요' : '기록 불러오는 중…'), my && h('i', null, `${my.rank}위 · ${my.runs}번 완주`)));
+    fill(l.side, h('button', { type: 'button', class: 'rl-course ' + C.sky, onclick: () => pane('course') }, h('i', null, '코스'), h('b', null, C.name), h('span', null, rows(T))), h('button', { type: 'button', class: 'rl-car', onclick: () => pane('car') }, h('i', null, `차 · ${car.drive}`), h('b', null, car.name), stats(car)));
+    const t = r && r.list[0]; fill(l.top, KartLobby.ic('trophy', 20), h('div', null, h('p', null, t ? [h('b', null, '1위 ' + t.nickname), M.fmt(t.ms)] : r ? '첫 기록의 주인공이 되어 보세요!' : '…')));
+    if (rival && rival.course !== C.id) rival = null;
+    l.rv.hidden = !rival; if (rival) fill(l.rv, h('span', null, `${rival.nick} 님의 ${M.fmt(rival.ms)}에 도전 중`), h('button', { type: 'button', 'aria-label': '도전 그만하기', onclick: () => { rival = null; hud2(); } }, '✕'));
+  }
+  async function loadRank() { const l = LB, id = courseNow().id; l.rank = null; let r; try { r = await api('/api/rr/ranking?course=' + id); } catch (ex) { r = { list: [], me: null }; toast(ex.message); } if (LB !== l || courseNow().id !== id) return; l.rank = r; hud2(); if (l.pane) l.pane.draw(); }
+  function shut() { if (LB && LB.pane) { LB.pane.el.remove(); LB.pane = null; } }
+  function pane(name) {
+    const l = LB; if (!l) return; if (l.pane && l.pane.name === name) return shut(); shut();
+    const T = { course: '코스 고르기', car: '차고', rank: `${courseNow().name} 랭킹`, friends: '도전장 보내기', set: '설정' }[name], b = h('div', { class: 'kl-pb' });
+    const back = h('div', { class: 'kl-back', onpointerdown: (e) => { if (e.target === back) shut(); } }, h('div', { class: 'kl-pane', role: 'dialog', 'aria-label': T }, h('div', { class: 'kl-ph' }, h('b', null, T), h('button', { type: 'button', class: 'kl-sq', 'aria-label': '닫기', onclick: shut }, KartLobby.ic('close', 18))), b));
+    const draw = () => { const y = b.scrollTop; PANES[name](b); b.scrollTop = y; }; l.pane = { name, el: back, draw }; l.el.append(back); draw();
+  }
+  const sentR = new Map();
+  const PANES = {
+    course: (b) => fill(b, h('div', { class: 'rr-courses' }, M.COURSES.map((c) => h('button', { type: 'button', class: 'rr-course ' + c.sky + (c.id === courseNow().id ? ' on' : ''), onclick: () => { if (CFG.course === c.id) return shut(); CFG.course = c.id; save(); hud2(); PANES.course(b); loadRank(); view3d(); } }, h('b', null, c.name), h('i', null, c.sub), h('em', null, rows(M.track(c.id))))))),
+    car: (b) => fill(b, h('div', { class: 'rr-cars' }, M.CARS.map((c) => h('button', { type: 'button', class: 'rr-car' + (c.id === M.carOf(CFG.car).id ? ' on' : ''), onclick: () => { CFG.car = c.id; CFG.paint = null; save(); hud2(); PANES.car(b); putCar(); } }, h('b', null, c.name), h('em', null, c.drive), h('i', null, c.desc), stats(c)))),
+      h('h4', null, '색'), h('div', { class: 'rr-paints' }, M.PAINTS.map((p) => h('button', { type: 'button', class: 'rr-paint' + (paintOf() === p ? ' on' : ''), style: `--c:${hex(p)}`, 'aria-label': '색', onclick: () => { CFG.paint = p; save(); PANES.car(b); putCar(); } })))),
+    rank: (b) => { const r = LB.rank; fill(b, r === null ? h('p', { class: 'kl-dim' }, '불러오는 중…') : [
+      h('div', { class: 'rr-me' }, r.me ? [h('b', null, `내 기록 ${M.fmt(r.me.ms)}`), h('i', null, `${r.me.rank}위 · ${M.carOf(r.me.car).name} · ${r.me.runs}번 완주`)] : [h('b', null, '아직 완주 기록이 없어요'), h('i', null, '끝까지 달리면 기록이 올라가요')]),
+      r.list.length ? h('div', { class: 'rr-rank' }, h('ol', null, r.list.map((x) => h('li', { class: x.userId === S.me.id ? 'me' : '' }, h('b', null, x.rank), h('span', { class: 'rr-dot', style: `--c:${hex(x.paint || M.carOf(x.car).color)}` }), h('span', null, x.nickname), h('em', null, M.fmt(x.ms)), x.userId !== S.me.id && h('button', { type: 'button', class: 'rl-vs', onclick: () => { rival = { uid: x.userId, nick: x.nickname, ms: x.ms, course: courseNow().id }; shut(); hud2(); } }, '도전'))))) : h('p', { class: 'kl-dim' }, '첫 기록의 주인공이 되어 보세요!')]); },
+    friends: (b) => {
+      const my = LB.rank && LB.rank.me, us = [...S.users.values()].filter((u) => u.id !== S.me.id && !S.blocked.has(u.id)).sort((x, y) => y.online - x.online || x.nickname.localeCompare(y.nickname, 'ko'));
+      fill(b, h('p', { class: 'kl-dim' }, my ? `내 기록 ${M.fmt(my.ms)}을 깨 보라고 친구에게 보내요. 친구 화면에는 내 차가 반투명하게 같이 달려요.` : `${courseNow().name}를 한 번 완주하면 그 기록으로 도전장을 보낼 수 있어요.`),
+        h('div', { class: 'kl-fr' }, us.slice(0, 200).map((u) => { const w = Date.now() - (sentR.get(u.id) || 0) < 8000; return h('div', { class: u.online ? '' : 'off' }, avatar('dm', u.id, u.nickname, 40, u.online), h('span', null, h('b', null, u.nickname), h('i', null, u.online ? '접속 중' : '쉬는 중')), h('button', { type: 'button', disabled: !my || !u.online || w, onclick: () => { sentR.set(u.id, Date.now()); wsSend({ type: 'rr', a: 'inv', uid: u.id, course: courseNow().id }); PANES.friends(b); setTimeout(() => { if (LB && LB.pane && LB.pane.name === 'friends') LB.pane.draw(); }, 8100); } }, w ? '보냈어요' : '보내기')); })));
+    },
+    set: (b) => {
+      const seg = (key, opts) => h('div', { class: 'rr-seg' }, opts.map(([v, l]) => h('button', { type: 'button', class: CFG[key] === v ? 'on' : '', onclick: () => { CFG[key] = v; save(); PANES.set(b); } }, l)));
+      const tog = (key, label, hint, fn) => h('label', { class: 'rr-tog' }, h('input', { type: 'checkbox', checked: !!CFG[key], onchange: (e) => { CFG[key] = e.target.checked; save(); if (fn) fn(); } }), h('span', null, h('b', null, label), hint && h('i', null, hint)));
+      fill(b, h('div', { class: 'rr-opt' }, h('span', null, '카메라'), seg('cam', CAMS)), h('div', { class: 'rr-opt' }, h('span', null, '고스트'), seg('ghost', [['me', '내 최고 기록'], ['top', '1위'], ['off', '끄기']])),
+        tog('assist', '카운터 보조', '차가 미끄러지면 핸들을 반대로 살짝 돌려 줘요. 처음엔 켜 두세요'), tog('low', '저사양 모드', '나무·그림자를 줄여서 태블릿에서도 부드럽게', () => { const l = LB; if (l && l.ren) { l.ren.domElement.remove(); clearWorld(l); if (l.post) l.post.dispose(); l.ren.dispose(); l.ren.forceContextLoss(); l.ren = l.post = null; cancelAnimationFrame(l.raf); if (l.ro) l.ro.disconnect(); view3d(); } }),
+        isTouch() && tog('tilt', '기울여서 핸들 조작', '태블릿을 좌우로 기울이면 핸들이 돌아가요'), tog('mute', '소리 끄기'),
+        h('h4', null, '조작'), h('p', { class: 'kl-dim' }, isTouch() ? '왼쪽 ◀ ▶ 핸들 · 오른쪽 가속/브레이크 · 사이드브레이크로 드리프트' : '↑ 가속 · ↓ 브레이크/후진 · ← → 핸들 · Space 사이드브레이크(드리프트) · C 카메라 · R 도로로 돌아가기 · Esc 메뉴'));
+    }
+  };
+  // ----- 로비의 3D -----
+  async function view3d() {
+    const l = LB, id = courseNow().id, n = (l.turn = (l.turn || 0) + 1), ok = () => LB === l && l.turn === n;
+    const w = h('div', { class: 'kl-wait' }, h('div', { class: 'rr-spin' }), h('b', null, '산길을 만드는 중…')); l.el.querySelector('.kl-wait')?.remove(); l.el.prepend(w); l.el.classList.add('wait');
+    try {
+      await libs(); await new Promise((r) => setTimeout(r, 40)); if (!ok()) return;
+      const low = !!CFG.low;
+      if (!l.ren) {
+        const r = l.ren = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = false; r.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1 : 1.5)); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = !low; r.shadowMap.type = THREE.PCFSoftShadowMap; r.domElement.className = 'kl-cv';
+        l.cam = new THREE.PerspectiveCamera(36, 1.6, 0.1, 3000); l.post = low ? null : L.F.post(THREE, r);
+        const size = () => { const q = l.el.getBoundingClientRect(); if (q.width) { r.setSize(q.width, q.height, false); l.cam.aspect = q.width / q.height; l.cam.updateProjectionMatrix(); } }; l.ro = new ResizeObserver(size); l.ro.observe(l.el); size(); l.pace = DPerf.auto(r, size);
+        let x = null; r.domElement.onpointerdown = (e) => { x = e.clientX; try { r.domElement.setPointerCapture(e.pointerId); } catch { /* */ } }; r.domElement.onpointermove = (e) => { if (x != null) { l.spin -= (e.clientX - x) * 0.008; x = e.clientX; } }; r.domElement.onpointerup = r.domElement.onpointercancel = () => { x = null; };
+        l.el.prepend(r.domElement); l.last = now(); const loop = () => { if (LB !== l || !l.ren) return; l.raf = requestAnimationFrame(loop); draw3d(l); }; l.raf = requestAnimationFrame(loop);
+      }
+      clearWorld(l); const T = M.track(id); l.T = T; l.world = L.W.build(THREE, l.ren, M, T, low); l.ren.toneMappingExposure = l.world.K.expo; putCar(); w.remove(); l.el.classList.remove('wait');
+    } catch { if (ok()) fill(w, h('b', null, '이 기기에서는 3D 화면을 볼 수 없어요'), h('i', null, '메뉴는 그대로 쓸 수 있어요')); }
+  }
+  function putCar() { const l = LB; if (!l || !l.world) return; if (l.car) { l.world.scene.remove(l.car.g); freeCar(l.car); } const T = l.T, i = l.at = T.startI + 8; l.car = L.C.carMesh(THREE, M.carOf(CFG.car), paintOf(), { low: !!CFG.low }); l.car.g.position.set(T.X[i], T.Y[i] + 0.02, T.Z[i]); l.car.g.rotation.set(-Math.atan2(T.Y[i + 1] - T.Y[i - 1], 2 * M.STEP), T.H[i], 0, 'YXZ'); for (const w of l.car.wheels) if (w.front) w.pivot.rotation.y = 0.32; l.world.scene.add(l.car.g); }
+  function draw3d(l) {
+    const t = now(), dt = (t - l.last) / 1000; l.last = t; if (!l.world || document.hidden) return; l.pace(dt);
+    const p = l.car.g.position, wide = l.cam.aspect > 1, a = l.T.H[l.at] + 0.62 + Math.sin(t / 5200) * 0.16 + l.spin, r = wide ? 6.7 : 9.2, sx = Math.cos(a) * (wide ? 0.15 : 0), sz = -Math.sin(a) * (wide ? 0.15 : 0);
+    l.cam.position.set(p.x + Math.sin(a) * r, p.y + (wide ? 1.35 : 1.9), p.z + Math.cos(a) * r); l.cam.lookAt(p.x + sx, p.y + (wide ? 0.72 : 0.55), p.z + sz);
+    l.world.update(p.x, p.y, p.z, l.at);
+    if (l.post) { l.post.u.blur.value = 0; l.post.u.vig.value = 0.26; l.post.render(l.world.scene, l.cam); } else l.ren.render(l.world.scene, l.cam);
+  }
+  // ----- 도전장 받기 -----
+  let inv = null;
+  function on(d) {
+    if (d.a === 'ok' || d.a === 'no') return toast(d.t);
+    if (d.a !== 'inv' || G || Kart.alive() || S.blocked.has(d.uid) || !M.courseOf(d.course)) return;
+    if (inv) inv.remove(); const e = inv = h('div', { class: 'kl-inv rr-i', role: 'alert' }, avatar('dm', d.uid, d.nick, 44), h('div', null, h('b', null, `${d.nick} 님의 도전장`), h('i', null, `레이서 R · ${M.courseOf(d.course).name} · ${M.fmt(d.ms)} 깨 보기`)), h('span', null, h('button', { type: 'button', class: 'no', onclick: () => e.remove() }, '다음에'), h('button', { type: 'button', class: 'yes', onclick: () => { e.remove(); for (const X of [Pop, FC, Sky, KartLobby]) try { X.close(); } catch { /* */ } CFG.course = d.course; save(); rival = { uid: d.uid, nick: d.nick, ms: d.ms, course: d.course }; if (root) menu(); else open(); } }, '도전하기')));
+    document.body.append(e); setTimeout(() => e.remove(), 25000);
   }
 
   // =========================================================
@@ -101,7 +143,7 @@ const RR = (() => {
   // =========================================================
   const CAMS = [['chase', '뒤에서'], ['bumper', '범퍼 (56cm)'], ['hood', '보닛'], ['cockpit', '운전석']];
   async function start(courseId) {
-    stop();
+    stop(); unlobby();
     const T = M.track(courseId), car = M.carOf(CFG.car), paint = paintOf(), low = !!CFG.low;
     const wrap = h('div', { class: 'rr-game' }, h('div', { class: 'rr-load' }, h('div', { class: 'rr-spin' }), h('b', null, '산길을 만드는 중…'), h('i', null, `${T.corners.length}굽이 · ${(T.len / 1000).toFixed(1)}km`)));
     fill(root, wrap);
@@ -195,9 +237,9 @@ const RR = (() => {
 
   // ----- 고스트 -----
   async function loadGhost() {
-    if (CFG.ghost === 'off') return;
+    const vs = rival && rival.course === G.T.id ? rival : null; if (CFG.ghost === 'off' && !vs) return;
     try {
-      const r = await api(`/api/rr/ghost?course=${G.T.id}&who=${CFG.ghost}`);
+      const r = await api(`/api/rr/ghost?course=${G.T.id}&who=${vs ? vs.uid : CFG.ghost}`);
       if (!G || !r.ghost) return;
       const gm = L.C.carMesh(THREE, M.carOf(r.car), r.paint || M.carOf(r.car).color, { ghost: true });
       G.scene.add(gm.g);
@@ -386,13 +428,14 @@ const RR = (() => {
       h('p', { class: 'rr-fr' }, '기록 확인 중…'),
       h('div', { class: 'rr-fb' },
         h('button', { type: 'button', class: 'rr-go', onclick: () => start(g.T.id) }, '다시 달리기'),
-        h('button', { type: 'button', class: 'rr-sec', onclick: () => menu() }, '메뉴 · 랭킹')));
+        h('button', { type: 'button', class: 'rr-sec', onclick: () => menu() }, '로비로')));
     setTimeout(() => { if (G === g) G.wrap.append(box); }, 1200);
+    const vs = rival && rival.course === g.T.id ? rival : null; if (vs) box.querySelector('.rr-ft').after(h('p', { class: 'rr-fs' }, ms < vs.ms ? `🥇 ${vs.nick} 님을 ${((vs.ms - ms) / 1000).toFixed(3)}초 차이로 이겼어요!` : `${vs.nick} 님보다 ${((ms - vs.ms) / 1000).toFixed(3)}초 늦었어요`));
     try {
       const r = await api('/api/rr/record', { course: g.T.id, ms: Math.round(ms), car: g.car.id, paint: g.paint, ghost: g.ghostRec });
       box.querySelector('.rr-fr').textContent = r.best ? `🏆 랭킹 ${r.rank}위에 올랐어요!` : `지금 랭킹 ${r.rank}위 (최고 기록 ${M.fmt(r.bestMs)})`;
     } catch (ex) { box.querySelector('.rr-fr').textContent = ex.message; }
   }
 
-  return { open, close, debug: () => G };
+  return { open, close, on, debug: () => G, lobby: () => LB };
 })();

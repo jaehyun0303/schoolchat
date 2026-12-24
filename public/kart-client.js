@@ -586,7 +586,7 @@ const Kart = (() => {
     }
     build(g, body);
   }
-  function again(g) { const o = g.opt || {}; closeStage(true); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: 'kart', mode: o.mode, track: o.track, ranked: o.ranked }); }
+  function again(g) { const o = g.opt || {}; closeStage(true); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: 'kart', mode: o.mode, track: o.track, ranked: o.ranked, team: o.team }); }
 
   function build(g, body) {
     stop();
@@ -670,12 +670,14 @@ const Kart = (() => {
   }
 
   function colorOf(k) { return KM.COLORS[k % KM.COLORS.length].c; }
+  const teamOf = (uid) => { const p = V && V.st && V.st.team ? V.st.players.find((q) => q.uid === uid) : null; return p ? p.team : null; };
+  const colOf = (uid, k) => { const t = teamOf(uid); return t == null ? colorOf(k) : KM.TEAMS[t].c; }; // 팀전에서는 팀 색
   function addKart(p) {
     const addPets = (km) => { if (km.petM) V.scene.add(km.petM); if (km.flyM) V.scene.add(km.flyM); };
-    if (p.uid === S.me.id) { const km = kartMesh(colorOf(p.k), p.look || p.kart); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
+    if (p.uid === S.me.id) { const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
     if (V.others.has(p.uid)) return;
-    const km = kartMesh(colorOf(p.k), p.look || p.kart); addPets(km);
-    const lab = labelSprite(nick(p.uid), colorOf(p.k)); lab.position.y = 2.6; km.g.add(lab);
+    const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart); addPets(km);
+    const lab = labelSprite(nick(p.uid), colOf(p.uid, p.k)); lab.position.y = 2.6; km.g.add(lab);
     V.scene.add(km.g);
     V.others.set(p.uid, { km, k: p.k, kart: p.kart, buf: [{ t: now(), x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 0, f: 0 }], rank: p.rank, dist: p.dist, fin: p.fin, left: p.left, stun: null, shieldT: 0, shrinkT: 0 });
   }
@@ -711,6 +713,7 @@ const Kart = (() => {
     H.lap = h('div', { class: 'kt-lap' });
     H.time = h('div', { class: 'kt-time' });
     H.board = h('div', { class: 'kt-board' });
+    if (st.team) H.team = h('div', { class: 'kt-team' });
     H.mini = h('canvas', { class: 'kt-mini', width: 300, height: 300 });
     H.items = h('div', { class: 'kt-items' });
     H.spd = h('div', { class: 'kt-spd' });
@@ -729,7 +732,7 @@ const Kart = (() => {
       h('button', { type: 'button', class: 'kt-tb', title: '저사양 모드', onclick: (e) => { V.low = !V.low; try { localStorage.setItem('kart-low', V.low ? '1' : '0'); } catch { /* */ } V.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, V.low ? 1 : 1.75)); V.resize(); e.currentTarget.classList.toggle('on', V.low); e.currentTarget.blur(); } }, '🐢'));
     H.tools.lastChild.classList.toggle('on', !!V.low);
     V.wrap.append(H.lines, H.ink,
-      h('div', { class: 'kt-tl' }, H.rank, h('div', null, H.lap, H.time)), H.board,
+      h('div', { class: 'kt-tl' }, H.rank, h('div', null, H.lap, H.time)), H.board, H.team,
       h('div', { class: 'kt-tr' }, H.mini, H.tools), H.items,
       h('div', { class: 'kt-bc' }, H.spd, st.mode === 'speed' && H.gauge), H.msg, H.sub, H.feed, H.warn, H.help);
     if (isTouch()) touchPad();
@@ -808,8 +811,8 @@ const Kart = (() => {
     const c = V.H.mini.getContext('2d');
     c.clearRect(0, 0, 300, 300); c.drawImage(V.mmBase, 0, 0);
     const dot = (x, z, col, r, ring) => { const [px, py] = mmXY(x, z); c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = ring ? 4 : 2; c.strokeStyle = ring ? '#fff' : '#000'; c.stroke(); };
-    for (const [, o] of V.others) { if (o.left) continue; const p = o.km.g.position; dot(p.x, p.z, colorOf(o.k), 8); }
-    dot(V.me.x, V.me.z, colorOf(V.mine.k), 11, true);
+    for (const [uid, o] of V.others) { if (o.left) continue; const p = o.km.g.position; dot(p.x, p.z, colOf(uid, o.k), 8); }
+    dot(V.me.x, V.me.z, colOf(S.me.id, V.mine.k), 11, true);
   }
 
   // ---------- 입력 ----------
@@ -936,7 +939,7 @@ const Kart = (() => {
       if (d.got) { sfx('item'); V.H.items.classList.remove('kt-got'); void V.H.items.offsetWidth; V.H.items.classList.add('kt-got'); /* 'pop'은 디톡 팡팡의 전체 화면 배경 이름이라 쓰면 화면 반이 주황색으로 덮여요 */ }
       return;
     }
-    if (d.type === 'game_kartend') { V.rewards = d.rewards; V.ranked = d.ranked; showResults(d.results); return; }
+    if (d.type === 'game_kartend') { V.rewards = d.rewards; V.st.teams = d.teams; V.ranked = d.ranked; showResults(d.results); return; }
     if (d.type !== 'game_kartfx') return;
     const who = (u) => (u === S.me.id ? '나' : nick(u));
     if (d.k === 'go') { V.phase = 'race'; return; }
@@ -1182,7 +1185,7 @@ const Kart = (() => {
         if (Math.hypot(b.x - me.x, b.z - me.z) < 2.5 && Math.abs(b.y - me.y) < 3) { V.boxesHid[i] = t + 2500; gsend(V.g, { action: 'box', b: i }); }
       });
       for (const [, hz] of V.hz) {
-        if (hz.sent || me.h > 1.2 || Math.hypot(hz.x - me.x, hz.z - me.z) > (hz.t === 'banana' ? 1.9 : 3.2) || Math.abs(hz.y - me.y) > 3) continue;
+        if (hz.sent || (hz.tm != null && hz.tm === teamOf(S.me.id)) || me.h > 1.2 || Math.hypot(hz.x - me.x, hz.z - me.z) > (hz.t === 'banana' ? 1.9 : 3.2) || Math.abs(hz.y - me.y) > 3) continue;
         hz.sent = true; gsend(V.g, { action: 'hz', h: hz.id });
       }
     }
@@ -1416,7 +1419,12 @@ const Kart = (() => {
     const key = rows.map((r) => r.uid + ':' + r.rank + (r.fin ? 'f' : '')).join(',');
     if (H.board.dataset.k !== key) {
       H.board.dataset.k = key;
-      fill(H.board, rows.map((r) => h('div', { class: r.uid === S.me.id ? 'me' : '' }, h('b', null, r.rank), h('i', { style: `background:${colorOf(r.k)}` }), h('span', null, r.uid === S.me.id ? '나' : nick(r.uid)), r.fin && h('em', null, '🏁'))));
+      fill(H.board, rows.map((r) => h('div', { class: r.uid === S.me.id ? 'me' : '' }, h('b', null, r.rank), h('i', { style: `background:${colOf(r.uid, r.k)}` }), h('span', null, r.uid === S.me.id ? '나' : nick(r.uid)), r.fin && h('em', null, '🏁'))));
+    }
+    if (H.team && !V.results) { // 지금 순위대로 끝나면 몇 대 몇인지
+      const all = [{ team: teamOf(S.me.id), rank, fin: true }]; for (const [uid, o] of V.others) all.push({ team: teamOf(uid), rank: o.rank || 9, fin: !o.left });
+      const ts = KM.teamScore(all), k = ts.score.join(':') + ts.win;
+      if (H.team.dataset.k !== k) { H.team.dataset.k = k; fill(H.team, [0, 1].map((i) => h('span', { class: 't' + i + (ts.win === i ? ' up' : '') + (teamOf(S.me.id) === i ? ' mine' : '') }, h('i', null, KM.TEAMS[i].name), h('b', null, ts.score[i])))); }
     }
     drawMini();
     if (V.flashT > 0) { V.flashT -= 0.09; V.wrap.classList.toggle('kt-zap', V.flashT > 0); }
@@ -1445,18 +1453,19 @@ const Kart = (() => {
     const list = V.results;
     const g = V.g;
     V.wrap.querySelector('.kt-res')?.remove();
-    const myR = list && list.find((r) => r.uid === S.me.id);
+    const myR = list && list.find((r) => r.uid === S.me.id), tw = V.st.team && V.st.teams;
     const box = h('div', { class: 'kt-res' },
       h('div', { class: 'kt-res-card' },
-        h('h3', null, myR && myR.rank === 1 && myR.time ? '🏆 우승!' : '🏁 레이스 끝!'),
+        h('h3', null, tw ? (myR && myR.win && !myR.left ? '🏆 우리 팀 승리!' : '🏁 상대 팀 승리') : myR && myR.rank === 1 && myR.time ? '🏆 우승!' : '🏁 레이스 끝!'),
+        tw && h('div', { class: 'kt-ts' }, [0, 1].map((i) => h('span', { class: 't' + i + (tw.win === i ? ' up' : '') }, h('i', null, KM.TEAMS[i].name), h('b', null, tw.score[i])))),
         list ? h('ol', null, list.map((r) => h('li', { class: r.uid === S.me.id ? 'me' : '' },
-          h('b', null, r.time ? r.rank : '-'), h('i', { style: `background:${colorOf((V.st.players.find((p) => p.uid === r.uid) || {}).k || 0)}` }),
-          h('span', null, r.uid === S.me.id ? '나' : nick(r.uid)), h('em', null, r.time ? fmtT(r.time) : r.left ? '나감' : '리타이어'))))
+          h('b', null, r.time ? r.rank : '-'), h('i', { style: `background:${colOf(r.uid, (V.st.players.find((p) => p.uid === r.uid) || {}).k || 0)}` }),
+          h('span', null, r.uid === S.me.id ? '나' : nick(r.uid)), r.pts != null && h('u', null, `+${r.pts}점`), h('em', null, r.time ? fmtT(r.time) : r.left ? '나감' : '리타이어'))))
           : h('p', null, g.result || ''),
         rewardBox(),
         h('div', { class: 'g-row' },
           h('button', { class: 'btn-sm', onclick: () => again(g) }, '한 판 더 열기'),
-          h('button', { class: 'btn-sm ghost', onclick: () => closeStage(true) }, '채팅으로'))));
+          h('button', { class: 'btn-sm ghost', onclick: () => closeStage(true) }, KartLobby.isOpen() ? '로비로' : '채팅으로'))));
     V.wrap.append(box);
   }
 
@@ -1473,7 +1482,7 @@ const Kart = (() => {
     V = null;
   }
   // ---------- 재화 · 차고 · 랭킹 ----------
-  const W = { me: null, at: 0, chips: new Set() };
+  const W = { me: null, at: 0 };
   const fmtN = (n) => Number(n || 0).toLocaleString('ko-KR');
   async function loadMe(force) {
     if (!force && W.me && Date.now() - W.at < 15000) return W.me;
@@ -1481,17 +1490,8 @@ const Kart = (() => {
     // 계정에 저장한 조작 설정을 처음 한 번 가져와요 (다른 기기에서 바꾼 것도 같이 써요)
     if (W.me && W.me.settings && !W.cfgSynced) { CFG = { ...DEF_CFG, ...W.me.settings }; saveCfg(false); }
     if (W.me) W.cfgSynced = true;
-    for (const c of W.chips) if (c.isConnected) drawChip(c); else W.chips.delete(c);
     return W.me;
   }
-  function drawChip(c) {
-    const m = W.me;
-    if (!m) return fill(c, '불러오는 중…');
-    const t = KM.tierOf(m.rp);
-    fill(c, h('span', { class: 'kt-coin' }, '🪙 ' + fmtN(m.coins)), h('span', { class: 'kt-gem' }, '💎 ' + fmtN(m.gems)),
-      h('span', { class: 'kt-tier', style: `--tc:${t.c}` }, `${t.icon} ${t.name} ${m.rp}`), h('span', { class: 'kt-cur' }, '🏎️ ' + KM.kartOf(m.equipped).name));
-  }
-  function walletChip() { const c = h('div', { class: 'kt-wallet' }); W.chips.add(c); drawChip(c); loadMe(); return c; }
   function rewardBox() {
     const rw = V && (V.rewards || V.st.rewards), r = rw && rw[S.me.id];
     if (!r) return null;
@@ -1538,7 +1538,7 @@ const Kart = (() => {
       ];
     };
     const act = async (url, k, msg) => {
-      try { W.me = await api(url, { kart: k.id }); W.at = Date.now(); toast(msg); openSheet('🏁 차고 · 카트 상점', draw); for (const c of W.chips) drawChip(c); }
+      try { W.me = await api(url, { kart: k.id }); W.at = Date.now(); toast(msg); openSheet('🏁 차고 · 카트 상점', draw); }
       catch (ex) { toast(ex.message); }
     };
     openSheet('🏁 차고 · 카트 상점', draw);
@@ -1594,7 +1594,7 @@ const Kart = (() => {
     const pv = decoPreview();
     const curLook = () => { const m = W.me || {}; const lk = { ...(m.look || {}), kart: m.equipped || 'basic' }; if (trying) lk[trying.slot] = trying.id; return lk; };
     const act = async (url, body, msg) => {
-      try { W.me = await api(url, body); W.at = Date.now(); trying = null; toast(msg); refreshSheet(); for (const c of W.chips) drawChip(c); }
+      try { W.me = await api(url, body); W.at = Date.now(); trying = null; toast(msg); refreshSheet(); }
       catch (ex) { toast(ex.message); }
     };
     const draw = () => {
@@ -1752,27 +1752,7 @@ const Kart = (() => {
     });
   }
 
-  // 로비에서 고르는 것: 모드와 트랙
-  function lobbyOpts(g) {
-    const o = g.opt || { mode: 'item', track: 0 }, host = g.hostId === S.me.id;
-    const set = (patch) => host && gsend(g, { action: 'opt', ...patch });
-    return h('div', { class: 'kt-opts' },
-      walletChip(),
-      h('div', { class: 'kt-btns' },
-        h('button', { type: 'button', class: 'kt-xb', onclick: openGarage }, '🏁 차고 · 상점'),
-        h('button', { type: 'button', class: 'kt-xb', onclick: openRanking }, '🏆 랭킹')),
-      h('div', { class: 'kt-btns' },
-        h('button', { type: 'button', class: 'kt-xb', onclick: () => openDeco() }, '🎨 꾸미기 · 펫'),
-        h('button', { type: 'button', class: 'kt-xb', onclick: openSettings }, '⚙️ 조작 설정')),
-      h('div', { class: 'kt-seg kt-rk' }, [[false, '🎮 일반전', '편하게 한 판'], [true, '🏆 랭킹전', '2명 이상 · RP가 오르내려요 · 코인 1.5배']].map(([k, l, d2]) =>
-        h('button', { type: 'button', class: !!o.ranked === k ? 'on' : '', disabled: !host, onclick: () => set({ ranked: k }) }, h('b', null, l), h('i', null, d2)))),
-      h('div', { class: 'kt-seg' }, [['item', '🎁 아이템전', '상자에서 아이템을 얻어 친구를 방해해요'], ['speed', '💨 스피드전', '드리프트로 게이지를 채워 부스터 대결']].map(([k, l, d2]) =>
-        h('button', { type: 'button', class: o.mode === k ? 'on' : '', disabled: !host, onclick: () => set({ mode: k }) }, h('b', null, l), h('i', null, d2)))),
-      h('div', { class: 'kt-tracks' }, h('button', { type: 'button', class: 'kt-trk rnd' + (o.track === -1 ? ' on' : ''), disabled: !host, onclick: () => set({ track: -1 }), style: '--sky:#C9B8FF;--gr:#8B5CF6' },
-        h('span', null, '🎲'), h('b', null, '랜덤 트랙'), h('i', null, '시작할 때 골라요')), KM.TRACKS.map((tr, i) =>
-        h('button', { type: 'button', class: 'kt-trk' + (o.track === i ? ' on' : ''), disabled: !host, onclick: () => set({ track: i }), style: `--sky:${tr.theme.sky};--gr:${tr.theme.ground}` },
-          h('span', null, tr.icon), h('b', null, tr.name), h('i', null, `${tr.laps}바퀴 · ${Math.round(KM.track(i).len)}m`)))),
-      !host && h('p', { class: 'seg-hint' }, '모드와 트랙은 방을 연 사람이 골라요.'));
-  }
-  return { debug: () => V, view, stop, on, lobbyOpts, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
+  // 로비(kart-lobby.js)가 같이 쓰는 것
+  const lib = async () => { await loadLibs(); return THREE; };
+  return { debug: () => V, view, stop, on, lib, kartMesh, loadMe, me: () => W.me, openGarage, openRanking, openCharge, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
 })();

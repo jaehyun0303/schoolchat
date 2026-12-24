@@ -53,14 +53,14 @@ const has = (u, f) => u.ws.events.some(f);
   await sleep(200);
   const gid = U[0].ws.events.find((e) => e.type === 'game_open').id;
   const pub = () => U[1].ws.events.filter((e) => e.type === 'game' && e.game.id === gid).pop().game;
-  assert.deepEqual(pub().opt, { mode: 'speed', track: 2, ranked: false });
+  assert.deepEqual(pub().opt, { mode: 'speed', track: 2, ranked: false, team: false });
   for (const u of U.slice(1)) send(u, { action: 'join', id: gid });
   send(U[1], { action: 'opt', id: gid, mode: 'item' });
   await sleep(150);
   assert.equal(pub().opt.mode, 'speed', '방 연 사람만 모드를 바꿔요');
   send(U[0], { action: 'opt', id: gid, mode: 'item', track: 0 });
   await sleep(150);
-  assert.deepEqual(pub().opt, { mode: 'item', track: 0, ranked: false });
+  assert.deepEqual(pub().opt, { mode: 'item', track: 0, ranked: false, team: false });
   send(U[0], { action: 'start', id: gid });
   await sleep(250);
   const init = U[0].ws.events.find((e) => e.type === 'game_kart');
@@ -261,8 +261,49 @@ const has = (u, f) => u.ws.events.some(f);
   const best = K.KARTS.slice().sort((x, y) => (y.spd + y.acc + y.gauge + (y.boost || 1)) - (x.spd + x.acc + x.gauge + (x.boost || 1)))[0];
   assert.equal(best.id, 'phantom'); assert.ok(best.price.gem, '최고 카트는 젬 카트');
 
+  // --- 팀전 · 초대 ---
+  assert.deepEqual(K.teamScore([{ team: 0, rank: 1, fin: true }, { team: 1, rank: 2, fin: true }, { team: 1, rank: 3, fin: true }]), { score: [10, 8], win: 0 }, '인원이 다르면 적은 쪽 수만큼만 더해요');
+  assert.deepEqual(K.teamScore([{ team: 1, rank: 1, fin: false }, { team: 0, rank: 2, fin: false }]), { score: [0, 0], win: 1 }, '동점이면 제일 앞선 사람의 팀');
+  assert.equal(K.levelOf(0, 0).lv, 1); assert.ok(K.levelOf(30, 10).lv > K.levelOf(5, 0).lv);
+  const game = (u, id) => u.ws.events.filter((e) => e.type === 'game' && e.game.id === id).pop().game, errs = (u) => u.ws.events.filter((e) => e.type === 'game_error').length;
+  for (const u of U) u.ws.events = [];
+  send(A, { action: 'create', kind: 'kart', mode: 'item', track: 0, team: true }); await sleep(200);
+  const tg = A.ws.events.find((e) => e.type === 'game_open').id;
+  send(A, { action: 'invite', id: tg, uid: B.id }); await sleep(120);
+  const iv = B.ws.events.find((e) => e.type === 'game_kartinv');
+  assert.ok(iv && iv.id === tg && iv.uid === A.id && iv.opt.team, '초대가 도착해요'); assert.ok(has(A, (e) => e.type === 'game_kartinvok'));
+  B.ws.events = B.ws.events.filter((e) => e.type !== 'game_kartinv');
+  send(A, { action: 'invite', id: tg, uid: B.id }); await sleep(100);
+  assert.ok(!has(B, (e) => e.type === 'game_kartinv'), '초대를 연달아 보낼 수 없어요');
+  send(B, { action: 'invite', id: tg, uid: C.id }); await sleep(100);
+  assert.ok(!has(C, (e) => e.type === 'game_kartinv'), '방에 없는 사람은 초대할 수 없어요');
+  send(B, { action: 'join', id: tg }); await sleep(120);
+  assert.notEqual(game(A, tg).teams[A.id], game(A, tg).teams[B.id], '들어오면 인원이 적은 팀으로');
+  const at = game(A, tg).teams[A.id];
+  send(B, { action: 'team', id: tg, t: at }); await sleep(100);
+  assert.equal(game(A, tg).teams[B.id], at, '팀 옮기기');
+  let e0 = errs(A); send(A, { action: 'start', id: tg }); await sleep(120);
+  assert.equal(game(A, tg).status, 'lobby', '한 팀이 비면 시작할 수 없어요'); assert.ok(errs(A) > e0);
+  send(C, { action: 'join', id: tg }); await sleep(120);
+  assert.equal(game(A, tg).teams[C.id], 1 - at);
+  send(B, { action: 'mix', id: tg }); await sleep(80); assert.equal(game(A, tg).teams[B.id], at, '팀 섞기는 방장만');
+  send(A, { action: 'opt', id: tg, ranked: true }); await sleep(80); e0 = errs(A); send(A, { action: 'start', id: tg }); await sleep(120);
+  assert.ok(errs(A) > e0 && game(A, tg).status === 'lobby', '랭킹 팀전은 인원이 같아야 해요');
+  send(A, { action: 'opt', id: tg, ranked: false }); await sleep(80); send(A, { action: 'start', id: tg }); await sleep(250);
+  const ti = A.ws.events.find((e) => e.type === 'game_kart' && e.id === tg);
+  assert.ok(ti.team && ti.players.find((p) => p.uid === A.id).team === ti.players.find((p) => p.uid === B.id).team && ti.players.find((p) => p.uid === C.id).team !== ti.players.find((p) => p.uid === A.id).team, '레이스에도 팀이 남아요');
+  await sleep(800); for (const u of [C, B, A]) { send(u, { action: 'resign', id: tg }); await sleep(120); }
+  await sleep(300);
+  const te = A.ws.events.find((e) => e.type === 'game_kartend' && e.id === tg);
+  assert.ok(te && te.teams && te.teams.score.length === 2 && te.results.every((r) => r.team != null && r.win === (r.team === te.teams.win)), '팀 결과');
+  // 방에서 기다리다가 디톡을 끄면 자리를 비워요
+  send(C, { action: 'create', kind: 'kart', mode: 'item', track: 0 }); await sleep(150);
+  const cg = C.ws.events.filter((e) => e.type === 'game_open').pop().id; C.ws.close(); await sleep(800);
+  assert.ok(!(((await call(A.cookie, '/api/state')).json.games || []).some((g) => g.id === cg)), '나간 사람의 빈 방은 사라져요');
+  assert.ok(A.ws.events.some((e) => /game/.test(e.type) && (e.id === cg || (e.game && e.game.id === cg))));
+
   // '.pop'은 디톡 팡팡의 전체 화면 배경이라, 다른 게임이 이 이름을 붙이면 화면이 주황색으로 덮여요
-  for (const f of ['kart-client.js', 'racer-r.js', 'spy-client.js', 'sky-client.js', 'fc-client.js', 'app.js']) { const q = path.join(__dirname, '..', 'public', f); if (fs.existsSync(q)) assert.ok(!/classList\.\w+\('pop'|class: '(?:[^']* )?pop[ ']/.test(fs.readFileSync(q, 'utf8')), `${f}: 'pop' 클래스는 팡팡 전용`); }
+  for (const f of ['kart-client.js', 'kart-lobby.js', 'racer-r.js', 'spy-client.js', 'sky-client.js', 'fc-client.js', 'app.js']) { const q = path.join(__dirname, '..', 'public', f); if (fs.existsSync(q)) assert.ok(!/classList\.\w+\('pop'|class: '(?:[^']* )?pop[ ']/.test(fs.readFileSync(q, 'utf8')), `${f}: 'pop' 클래스는 팡팡 전용`); }
 
   console.log('디톡 레이서 테스트 통과');
   srv.kill(); process.exit(0);

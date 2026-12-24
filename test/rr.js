@@ -115,6 +115,15 @@ function physics() {
   assert.equal(big.status, 200, JSON.stringify(big.json));
   assert.equal((await call(U[0].cookie, '/api/rr/ranking?course=c99')).json.list[0].nickname, '마루');
 
+  // 도전장
+  const WebSocket = require('ws'), W = [];
+  for (const u of U.slice(0, 2)) { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { cookie: u.cookie } }); w.ev = []; w.on('message', (d) => w.ev.push(JSON.parse(d))); await new Promise((r) => w.on('open', r)); W.push(w); }
+  const us = (await call(U[0].cookie, '/api/state')).json.users, uidOf = (n) => us.find((x) => x.nickname === n).id, inv = (w, uid, course) => w.send(JSON.stringify({ type: 'rr', a: 'inv', uid, course })), last = (w, a) => w.ev.filter((e) => e.type === 'rr' && e.a === a);
+  inv(W[1], uidOf('라온'), 'c99'); await sleep(200);
+  assert.equal(last(W[0], 'inv')[0].ms, c99.length * 100, '도전장에는 내 최고 기록이 담겨요'); assert.equal(last(W[1], 'ok').length, 1);
+  inv(W[1], uidOf('라온'), 'c99'); inv(W[0], uidOf('마루'), 'c99'); await sleep(200);
+  assert.equal(last(W[0], 'inv').length, 1, '연달아 못 보내요'); assert.equal(last(W[1], 'inv').length, 0, '완주 안 한 코스는 못 보내요');
+
   // 클라이언트 파일이 내려가요
   for (const f of ['/rrmap.js', '/rrphys.js', '/racer-r.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js']) assert.equal((await fetch(base + f)).status, 200, f);
 
