@@ -10,7 +10,8 @@ const Kart = (() => {
   const MODELS = {}; // 이름 → THREE.Object3D | false
   const MODEL_FILES = ['kart', 'itembox', 'banana', 'balloon', 'missile', 'tree'];
   const MODEL_SIZE = { kart: 2.6, itembox: 1.7, banana: 1.1, balloon: 1.6, missile: 1.6, tree: 7 };
-  const isTouch = () => matchMedia('(pointer: coarse)').matches;
+  const isTouch = () => DTouch.on();
+  addEventListener('dt-touch', () => { if (V && V.H && !V.H.pad && V.st && isTouch()) { touchPad(); renderItems(); if (V.H.help) V.H.help.hidden = true; } }); // 디벗: 경기 중에 화면을 누르면 버튼이 나와요
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const angWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

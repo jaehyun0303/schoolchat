@@ -6,7 +6,9 @@ const Sky = (() => {
   const CS = 16, CN = W / CS;
   let THREE = null, root = null, G = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
-  const isTouch = () => matchMedia('(pointer: coarse)').matches;
+  const isTouch = () => DTouch.on();
+  const skyTouch = () => { if (!G || !G.wrap) return; const on = isTouch(); G.wrap.classList.toggle('mouse', !on); G.mouse = null; G.pad = [0, 0]; if (on && document.pointerLockElement) { G.drag = false; document.exitPointerLock(); } };
+  addEventListener('dt-touch', skyTouch); // 디벗: 화면을 누르면 조이스틱이 나오고, 마우스를 쓰면 들어가요
   let CFG = { low: null, mute: false, sens: 1 };
   try { CFG = { ...CFG, ...JSON.parse(localStorage.getItem('sky-cfg') || '{}') }; } catch { /* 기본값 */ }
   if (CFG.low == null) CFG.low = isTouch();
@@ -515,9 +517,9 @@ const Sky = (() => {
     listen(window, 'blur', () => { G.keys = {}; G.mouse = null; });
     listen(document, 'visibilitychange', () => { if (document.hidden) saveMe(); });
     const turn = (dx, dy, s) => { G.me.r -= dx * s * CFG.sens; G.me.rp = clamp(G.me.rp - dy * s * CFG.sens, -1.55, 1.55); };
-    if (isTouch()) {
+    { // 손가락: 화면을 끌어서 둘러보고 왼쪽 원으로 걸어요
       let id = null, px = 0, py = 0;
-      listen(cv, 'pointerdown', (e) => { wake(); if (id == null) { id = e.pointerId; px = e.clientX; py = e.clientY; } });
+      listen(cv, 'pointerdown', (e) => { if (!isTouch()) return; wake(); if (id == null) { id = e.pointerId; px = e.clientX; py = e.clientY; } });
       listen(window, 'pointermove', (e) => { if (e.pointerId === id && !G.ui) { turn(e.clientX - px, e.clientY - py, 0.006); px = e.clientX; py = e.clientY; } });
       const end = (e) => { if (e.pointerId === id) id = null; }; listen(window, 'pointerup', end); listen(window, 'pointercancel', end);
       const knob = h('i'), stick = h('div', { class: 'sky-stick', 'aria-label': '걷기' }, knob); let sid = null;
@@ -526,9 +528,11 @@ const Sky = (() => {
       const up = () => { sid = null; G.pad = [0, 0]; knob.style.transform = ''; }; stick.addEventListener('pointerup', up); stick.addEventListener('pointercancel', up);
       const btn = (cls, t, down, off) => { const b = h('button', { type: 'button', class: 'sky-pad ' + cls }, t); b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); wake(); down(); }); const u = () => { b.classList.remove('on'); off && off(); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); return b; };
       G.wrap.insertBefore(h('div', { class: 'sky-touch' }, stick, btn('dig', '캐기', () => { G.mouse = 'dig'; attack(); }, () => { G.mouse = null; }), btn('put', '놓기', () => { G.mouse = 'put'; G.putT = 0; }, () => { G.mouse = null; }), btn('jump', '뛰기', () => { const n = performance.now(); if (n - (G.spT || 0) < 280) fly(); G.spT = n; G.keys.up = true; }, () => { G.keys.up = false; }), free() && btn('down', '아래', () => { G.keys.down = true; }, () => { G.keys.down = false; })), G.H.ui);
-    } else {
-      listen(cv, 'mousedown', (e) => { wake(); if (document.pointerLockElement !== cv && cv.requestPointerLock) { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); if (!G.drag) { G.drag = true; return; } } G.mouse = e.button === 2 ? 'put' : 'dig'; G.putT = 0; if (e.button === 0) attack(); });
-      listen(window, 'mouseup', () => { G.mouse = null; }); listen(cv, 'contextmenu', (e) => e.preventDefault());
+      skyTouch();
+    }
+    { // 마우스
+      listen(cv, 'mousedown', (e) => { if (isTouch()) return; wake(); if (document.pointerLockElement !== cv && cv.requestPointerLock) { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); if (!G.drag) { G.drag = true; return; } } G.mouse = e.button === 2 ? 'put' : 'dig'; G.putT = 0; if (e.button === 0) attack(); });
+      listen(window, 'mouseup', () => { if (!isTouch()) G.mouse = null; }); listen(cv, 'contextmenu', (e) => e.preventDefault());
       listen(document, 'mousemove', (e) => { if (G.skip) { G.skip--; return; } if (!G.ui && (document.pointerLockElement === cv)) turn(clamp(e.movementX, -200, 200), clamp(e.movementY, -200, 200), 0.0024); });
       listen(document, 'pointerlockchange', () => { G.skip = 1; if (!document.pointerLockElement && G && !G.ui && G.drag) { G.drag = false; openUi('menu'); } });
       listen(cv, 'wheel', (e) => { e.preventDefault(); pick(G.sel + Math.sign(e.deltaY)); }, { passive: false });

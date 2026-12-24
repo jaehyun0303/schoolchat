@@ -11,7 +11,8 @@ const RR = (() => {
   const lerp = (a, b, t) => a + (b - a) * t;
   const angWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const now = () => performance.now();
-  const isTouch = () => matchMedia('(pointer: coarse)').matches;
+  const isTouch = () => DTouch.on();
+  addEventListener('dt-touch', () => { if (G && G.wrap && G.kd && isTouch()) pads(); }); // 디벗: 달리는 중에 화면을 누르면 버튼이 나와요
   const hex = (v) => '#' + Number(v).toString(16).padStart(6, '0');
 
   // ----- 설정 (이 기기에 저장) -----
@@ -492,7 +493,11 @@ const RR = (() => {
     };
     G.ku = (e) => { if (!G) return; const k = map[e.code]; if (k) G.keys[k] = false; };
     addEventListener('keydown', G.kd); addEventListener('keyup', G.ku);
-    if (isTouch()) {
+    pads();
+  }
+  function pads() {
+    if (isTouch() && !G.pads) {
+      G.pads = true;
       const btn = (cls, label, k) => {
         const b = h('button', { type: 'button', class: 'rr-pad ' + cls }, label);
         const on = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* */ } G.keys[k] = true; b.classList.add('on'); audioWake(); };

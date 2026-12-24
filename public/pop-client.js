@@ -4,7 +4,7 @@
 const Pop = (() => {
   const P = window.PopMap, { F, BY, RAR, MODES } = P;
   let THREE = null, root = null, me = null, G = null, room = null, wait = null, tab = 'home', mode = 'gem', busy = false;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, isTouch = () => CFG.touch || matchMedia('(pointer: coarse)').matches;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, isTouch = () => CFG.touch || DTouch.on();
   let CFG = { low: null, mute: false, touch: false, walk: false }; try { CFG = { ...CFG, ...JSON.parse(localStorage.getItem('pop-cfg') || '{}') }; } catch { /* 기본값 */ }
   if (CFG.low == null || (!CFG.low && !CFG.pick)) CFG.low = isTouch() || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4; /* 학교 노트북처럼 가벼운 기기는 처음부터 저사양 모드. 직접 바꾸면(pick) 그대로 둬요 */ if (MODES[CFG.mode]) mode = CFG.mode;
   const saveCfg = () => { CFG.mode = mode; try { localStorage.setItem('pop-cfg', JSON.stringify(CFG)); } catch { /* */ } };
@@ -252,7 +252,7 @@ const Pop = (() => {
     const now = room ? room.mode : mode, set = (k) => { if (room) { if (room.host !== S.me.id) return go('home'); tx({ a: 'set', mode: k }); } else { mode = k; saveCfg(); } go('home'); };
     return h('div', { class: 'pl-modes' }, !(room && room.vs) && friendlyBtn(), [...(room && room.vs ? [] : [MODES.raid]), ...Object.values(MODES)].map((m) => h('button', { type: 'button', class: m.id === now ? 'on' : '', style: `--mc:${MCOL[m.id]}`, onclick: () => set(m.id) }, h('span', null, m.ic), h('b', null, m.name), h('i', null, m.how), m.raid ? evOn() && h('em', null, `구슬 ${me.ev.d.r || 0}/${EVT.RAID.n}`) : me.stars1.includes(m.id) && h('em', null, '⭐ 첫 승리'))));
   }
-  function options() { pop(h('h2', { class: 'pl-h' }, '설정'), h('div', { class: 'pop-opts' }, opt('low', '저사양 모드'), opt('mute', '소리 끄기'), !matchMedia('(pointer: coarse)').matches && opt('touch', '화면 스틱 켜기 (화면을 터치할 수 있는 노트북)'), !isTouch() && opt('walk', '방향키로 걷기 (끄면 방향키로 공격)')), h('p', { class: 'pop-how' }, isTouch() ? '왼쪽을 끌어서 걷고, 빨간 스틱으로 공격, 노란 스틱으로 필살기를 써요. 초록 단추는 가젯, 보라 단추는 하이퍼차지예요.' : '걷기 WASD · 공격 방향키나 왼쪽 클릭 · 자동 조준 공격 Q(꾹 누르면 계속) · 필살기 Space나 오른쪽 클릭 · 가젯 E · 하이퍼차지 R. 마우스가 없으면 왼손은 WASD, 오른손은 방향키예요')); }
+  function options() { pop(h('h2', { class: 'pl-h' }, '설정'), h('div', { class: 'pop-opts' }, opt('low', '저사양 모드'), opt('mute', '소리 끄기'), !matchMedia('(pointer: coarse)').matches && opt('touch', '화면 조이스틱 항상 켜기 (꺼도 화면을 손으로 누르면 나와요)'), !isTouch() && opt('walk', '방향키로 걷기 (끄면 방향키로 공격)')), h('p', { class: 'pop-how' }, isTouch() ? '왼쪽을 끌어서 걷고, 빨간 스틱으로 공격, 노란 스틱으로 필살기를 써요. 초록 단추는 가젯, 보라 단추는 하이퍼차지예요.' : '걷기 WASD · 공격 방향키나 왼쪽 클릭 · 자동 조준 공격 Q(꾹 누르면 계속) · 필살기 Space나 오른쪽 클릭 · 가젯 E · 하이퍼차지 R. 마우스가 없으면 왼손은 WASD, 오른손은 방향키예요')); }
   function profile() { const n = F.filter((f) => me.f[f.id]).length, top = Object.keys(me.f).sort((a, b) => me.f[b].tr - me.f[a].tr).slice(0, 3), it = (t, v) => h('span', null, h('i', null, t), h('b', null, v)); pop(h('div', { class: 'pl-pro' }, avatar('dm', S.me.id, S.me.nickname, 64), h('h2', { class: 'pl-h' }, S.me.nickname), h('div', { class: 'pl-st' }, it('트로피', me.tr), it('최고 트로피', Math.max(me.best, me.tr)), it('이긴 판', `${me.wins}/${me.plays}`), it('모은 팡이', `${n}/${F.length}`), it('클랜', me.clan ? me.clan.name : '없음')), h('div', { class: 'pop-got' }, top.map((id) => h('span', null, pic(id), h('b', null, BY[id].name), h('i', null, `랭크 ${P.rankOf(me.f[id].tr)} · 🏆${me.f[id].tr}`)))))); }
 
   // ----- 친구 초대 -----
@@ -594,9 +594,6 @@ const Pop = (() => {
       const m = build(p.f, p.sk, CFG.low), c = p.id === G.you && !G.spec ? 0x6dff8a : mine ? 0x4b9bff : 0xff4d63, ring = new THREE.Mesh(G.ringG, flatM(c, 0.85)); ring.scale.setScalar(0.62); ring.position.y = 0.05; m.add(ring); const aur = new THREE.Mesh(G.disc, flatM(0xffd23f, 0.4)); aur.scale.setScalar(0.75); aur.position.y = 0.04; aur.visible = false; m.add(aur); m.scale.setScalar(p.f === 'storm' ? 2.9 : 1.18); if (p.f === 'storm') { el2.classList.add('boss'); H.feed.hidden = true; H.boss = h('u'); H.bossN = h('i'); G.wrap.append(h('div', { class: 'pop-boss' }, h('b', null, `${M.ic} ${p.nick}`), h('div', null, H.boss, H.bossN))); } const alt = LOOK[p.f + 'X'] && !m.userData.hold ? build(p.f + 'X') : null; if (alt) { alt.visible = false; m.add(alt); } m.visible = false; G.scene.add(m); G.u.set(p.id, { ...p, m, alt, el: el2, bar, hb, ex, am, emo, aur, on: false, x: 0, y: 0, tx: 0, ty: 0, a: 0, ta: 0, ph: 0, atk: 0, hit: 0 }); }
     const me2 = G.u.get(G.you), f = BY[me2.f]; G.f = f; G.st = P.statOf(f, me2.lv, me2.kit); G.kit = me2.kit; for (const t of d.turs) EV.t(['t', ...t]);
     if (G.spec) { H.who = h('b'); const b = (t, d2, l) => h('button', { type: 'button', 'aria-label': l, onclick: () => tx({ a: 'sp', d: d2 }) }, t); H.who.textContent = me2.nick; G.wrap.classList.add('spec'); G.wrap.append(h('div', { class: 'pop-spec' }, b('◀', -1, '앞 사람 보기'), h('span', null, h('i', null, '👀 관전 중'), H.who), b('▶', 1, '다음 사람 보기'))); return; }
-    const ab = (cls, t, key, has, fn) => { if (!has) return null; const i = h('i'), b = h('b', null, t), e = isTouch() ? h('button', { type: 'button', class: 'pop-ab tch ' + cls, 'aria-label': t, onpointerdown: (ev) => { ev.preventDefault(); fn(); } }, i, b) : h('div', { class: 'pop-ab ' + cls }, h('div', { class: 'ring' }, i), b, h('i', null, key)); e.ring = i; return e; };
-    H.gad = ab('gad', '가젯', 'E', G.kit.g >= 0, gadget); H.hyp = ab('hyp', isTouch() ? '하이퍼' : '하이퍼차지', 'R', G.kit.h, hyper);
-    if (!isTouch()) G.wrap.append(h('div', { class: 'pop-abs' }, h('div', { class: 'pop-ab pop-atk' }, h('b', null, '공격'), h('i', null, CFG.walk ? '클릭 · Q' : '방향키 · Q')), H.gad, H.hyp, h('div', { class: 'pop-ab pop-supb' }, h('div', { class: 'ring' }, H.sup), h('b', null, '필살기'), h('i', null, 'Space')))); else for (const e of [H.gad, H.hyp]) if (e) G.wrap.append(e);
     if (G.kit.g >= 0) G.gname = f.gad[G.kit.g].t.split(':')[0];
     say(`${M.ic} ${M.name}`, 3200);
   }
@@ -809,6 +806,16 @@ const Pop = (() => {
   const cones = new Map(); function cone(ang) { if (!cones.has(ang)) { const n = 24, p = [0, 0, 0], ix = []; for (let k = 0; k <= n; k++) { const a = (k / n - 0.5) * ang * Math.PI / 180; p.push(Math.sin(a), 0, Math.cos(a)); if (k) ix.push(0, k, k + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); cones.set(ang, g); } return cones.get(ang); }
 
   // ----- 조작 -----
+  // 손가락이면 조이스틱과 둥근 단추, 마우스·키보드면 키 안내. 게임 중에 바뀌어도 바로 갈아 끼워요
+  function controls() {
+    const H = G.ui, on = isTouch(); if (!H.sup0) H.sup0 = H.sup; for (const e of [H.abs, H.gad, H.hyp]) if (e) e.remove(); H.abs = null;
+    const ab = (cls, t, key, has, fn) => { if (!has) return null; const i = h('i'), b = h('b', null, t), e = isTouch() ? h('button', { type: 'button', class: 'pop-ab tch ' + cls, 'aria-label': t, onpointerdown: (ev) => { ev.preventDefault(); fn(); } }, i, b) : h('div', { class: 'pop-ab ' + cls }, h('div', { class: 'ring' }, i), b, h('i', null, key)); e.ring = i; return e; };
+    H.gad = ab('gad', '가젯', 'E', G.kit.g >= 0, gadget); H.hyp = ab('hyp', isTouch() ? '하이퍼' : '하이퍼차지', 'R', G.kit.h, hyper);
+    if (!isTouch()) G.wrap.append(H.abs = h('div', { class: 'pop-abs' }, h('div', { class: 'pop-ab pop-atk' }, h('b', null, '공격'), h('i', null, CFG.walk ? '클릭 · Q' : '방향키 · Q')), H.gad, H.hyp, h('div', { class: 'pop-ab pop-supb' }, h('div', { class: 'ring' }, H.sup0), h('b', null, '필살기'), h('i', null, 'Space')))); else for (const e of [H.gad, H.hyp]) if (e) G.wrap.append(e);
+    G.wrap.classList.toggle('notouch', !on); H.sup = on ? G.supS.firstChild : H.sup0; H.supB = on ? G.supS : null;
+    G.ms = on ? null : [0, 0]; G.down = G.auto = false; G.ak = {}; G.aim = null; G.hold = 0; G.tt = null; G.mv = [0, 0];
+  }
+  window.addEventListener('dt-touch', () => { if (G && G.supS && !CFG.touch) controls(); });
   function input() {
     if (G.spec) { const g = G; g.sender = setInterval(() => { if (G === g && !g.done && S.ws !== g.sock && S.ws && S.ws.readyState === 1) { g.sock = S.ws; tx({ a: 'hi', c: g.cid }); } }, 500); listen(window, 'keydown', (e) => { if (/^(ArrowLeft|KeyA)$/.test(e.code)) tx({ a: 'sp', d: -1 }); if (/^(ArrowRight|KeyD)$/.test(e.code)) tx({ a: 'sp', d: 1 }); }); return; }
     const cv = G.view, K = { KeyW: 'u', KeyS: 'd', KeyA: 'l', KeyD: 'r' }, AR = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' }; if (CFG.walk) Object.assign(K, AR);
@@ -816,12 +823,12 @@ const Pop = (() => {
     const lift = (e) => { const a = AR[e.code]; if (e.code === 'KeyQ') G.auto = false; if (!a || !G.ak[a]) return; if (!G.kbN && !hose()) keyShot(); G.ak[a] = false; }; // 톡 눌렀다 떼도 한 발은 나가요
     listen(window, 'keydown', (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; wake(); if (K[e.code]) { G.keys[K[e.code]] = true; e.preventDefault(); } press(e); if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); shoot(true); } if (e.code === 'KeyE') gadget(); if (e.code === 'KeyR') hyper(); }); listen(window, 'keyup', (e) => { if (K[e.code]) G.keys[K[e.code]] = false; lift(e); }); listen(window, 'blur', () => { G.keys = {}; G.ak = {}; G.auto = G.down = false; });
     const g = G; g.sender = setInterval(() => { if (G !== g || g.done) return; if (S.ws !== g.sock && S.ws && S.ws.readyState === 1) { g.sock = S.ws; tx({ a: 'hi', c: g.cid }); } }, 250);
-    if (!isTouch()) { G.ms = [0, 0]; const pt = (e) => { const b = cv.getBoundingClientRect(); G.ms = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; }; listen(cv, 'mousemove', pt); listen(cv, 'mousedown', (e) => { wake(); pt(e); G.kb = false; if (e.button === 2) shoot(true); else { G.down = true; if (hose()) G.dT = 0; else shoot(false); } }); listen(window, 'mouseup', () => { G.down = false; }); return; }
+    const pt = (e) => { const b = cv.getBoundingClientRect(); G.ms = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; }; listen(cv, 'mousemove', (e) => { if (!isTouch()) pt(e); }); listen(cv, 'mousedown', (e) => { if (isTouch()) return; wake(); pt(e); G.kb = false; if (e.button === 2) shoot(true); else { G.down = true; if (hose()) G.dT = 0; else shoot(false); } }); listen(window, 'mouseup', () => { G.down = false; });
     // 화면 스틱: 왼쪽은 어디든 눌러 걷기, 오른쪽은 끌어서 겨누고 놓으면 쏴요. 톡 누르면 자동 조준
     // 누른 자리가 곧 스틱 한가운데예요. 손가락이 원 밖으로 나가면 스틱이 따라와서, 어디서든 살짝만 움직여도 방향이 바뀌어요
     listen(cv, 'pointerdown', (e) => touchAt(e)); listen(window, 'pointermove', (e) => { if (e.pointerId === G.ttId) touchAt(e); });
     const pad = (b, at, dead, move, end, start) => { const RR = 46, k = b.lastElementChild; let pid = null, hx = 0, hy = 0, ox = 0, oy = 0, on = false;
-      const down = (e) => { if (pid != null || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); wake(); pid = e.pointerId; on = false; if (start) start(); const r = b.getBoundingClientRect(); hx = r.left + r.width / 2; hy = r.top + r.height / 2; ox = e.clientX; oy = e.clientY; b.classList.add('on'); b.style.transform = `translate(${ox - hx}px,${oy - hy}px)`; };
+      const down = (e) => { if (!isTouch() || pid != null || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); wake(); pid = e.pointerId; on = false; if (start) start(); const r = b.getBoundingClientRect(); hx = r.left + r.width / 2; hy = r.top + r.height / 2; ox = e.clientX; oy = e.clientY; b.classList.add('on'); b.style.transform = `translate(${ox - hx}px,${oy - hy}px)`; };
       listen(at.el, 'pointerdown', (e) => { if (at.in(e)) down(e); }); if (at.el !== b) listen(b, 'pointerdown', down);
       listen(window, 'pointermove', (e) => { if (e.pointerId !== pid) return; let x = e.clientX - ox, y = e.clientY - oy, l = Math.hypot(x, y); if (l > RR) { const q = 1 - RR / l; ox += x * q; oy += y * q; x -= x * q; y -= y * q; l = RR; b.style.transform = `translate(${ox - hx}px,${oy - hy}px)`; } k.style.transform = `translate(${x * 0.85}px,${y * 0.85}px)`; on = l > (on ? dead * 0.6 : dead); const m = Math.min(1, Math.max(0.05, (l - dead * 0.6) / (RR - dead * 0.6))) / (l || 1); move(on, x * m, y * m, x / (l || 1), y / (l || 1)); });
       const up = (ok) => (e) => { if (e.pointerId !== pid) return; pid = null; b.classList.remove('on'); b.style.transform = k.style.transform = ''; end(ok); }; listen(window, 'pointerup', up(true)); listen(window, 'pointercancel', up(false)); };
@@ -829,13 +836,13 @@ const Pop = (() => {
     pad(base, { el: cv, in: (e) => e.clientX <= innerWidth * 0.55 }, 6, (on, x, y, ux, uy) => { G.mv = on ? [ux, uy] : [0, 0]; }, () => { G.mv = [0, 0]; });
     const stick = (cls, sup, lab) => { const b = h('div', { class: 'pop-st ' + cls }, sup ? h('div', { class: 'ring' }) : null, h('i', null, lab)); let a = null;
       pad(b, sup ? { el: b, in: () => true } : { el: cv, in: (e) => e.clientX > innerWidth * 0.55 && e.clientY > innerHeight * 0.35 }, 8, (on, x, y) => { a = G.aim = on ? { x, y, sup } : null; }, (ok) => { const q = a; a = G.aim = null; if (hose() && !sup) { G.hold = 0; if (ok && !q && !G.hosing) { fire(0, 0, false, true); G.hosing = true; } return; } if (!sup) G.hold = 0; if (!ok) return; if (q) { const R = range(sup); fire(q.x * R, q.y * R, sup, false); } else fire(0, 0, sup, true); }, () => { if (!sup) G.hold = performance.now(); }); return b; };
-    const sb = stick('sp', true, '필살'); G.ui.sup = sb.firstChild; G.ui.supB = sb; G.wrap.append(stick('at', false, '공격'), sb);
+    const sb = stick('sp', true, '필살'); G.supS = sb; G.wrap.append(stick('at', false, '공격'), sb); controls();
   }
   const morphed = () => !!(G.u.get(G.you).fl & 66048), swims = () => !!(G.u.get(G.you).fl & WET), atkOf = () => (G.f.wat && swims() ? G.f.wat : morphed() ? G.f.sup.atk : G.f.atk);
   const range = (sup) => { const a = sup ? G.f.sup : atkOf(); return (a.range || a.r || 4) * (sup ? 1 : G.st.rng); };
   function cursor() { const r = (G.ray = G.ray || new THREE.Raycaster()); r.setFromCamera({ x: G.ms[0], y: G.ms[1] }, G.cam); const o = r.ray.origin, d = r.ray.direction, t = (0.5 - o.y) / d.y, m = G.u.get(G.you).m.position; return [o.x + d.x * t - m.x, o.z + d.z * t - m.z]; }
   // 파도일 때 손가락이 닿은 바닥 자리
-  function touchAt(e) { if (!sprays() || !(G.u.get(G.you).fl & TIDE)) return; const b = G.gl.domElement.getBoundingClientRect(), m = G.u.get(G.you).m.position; G.ttId = e.pointerId; G.ms = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; const v = cursor(); G.ms = null; G.tt = [v[0] + m.x, v[1] + m.z]; }
+  function touchAt(e) { if (!isTouch() || !sprays() || !(G.u.get(G.you).fl & TIDE)) return; const b = G.gl.domElement.getBoundingClientRect(), m = G.u.get(G.you).m.position; G.ttId = e.pointerId; G.ms = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; const v = cursor(); G.ms = null; G.tt = [v[0] + m.x, v[1] + m.z]; }
   // 마우스 없이: 방향키 쪽으로 쏴요. 그 방향 가까이에 적이 있으면 그 적을 겨눠요
   const held = () => G.auto || G.ak.u || G.ak.d || G.ak.l || G.ak.r;
   function keyDir(sup) {
@@ -922,8 +929,8 @@ const Pop = (() => {
   // ----- 매 프레임 -----
   function frame() {
     const now = performance.now(), real = (now - G.last) / 1000, dt = Math.min(0.05, real); G.last = now; G.dt = dt; const s = G.flip ? -1 : 1, my = G.u.get(G.you);
-    if (!isTouch()) { const k = G.keys, x = (k.r ? 1 : 0) - (k.l ? 1 : 0), y = (k.d ? 1 : 0) - (k.u ? 1 : 0), l = Math.hypot(x, y) || 1; G.mv = [x / l, y / l]; if (!hose() && now - (G.dT || 0) > 180 && G.ammo >= 1) { if (G.down) { G.dT = now; shoot(false); } else if (held() && now - G.kbAt > 60) keyShot(); } } // 60ms: 방향키 두 개(대각선)를 같이 누를 틈
-    G.fn = (G.fn || 0) + 1; if (G.kh && G.t > 1.2) { G.kh = 0; say('⌨️ 마우스가 없어도 돼요! WASD 걷기 · 방향키 공격 · Q 자동 공격', 5000); } pace(real); stream(now, my);
+    const kw = G.keys.u || G.keys.d || G.keys.l || G.keys.r; if (!isTouch() || kw || G.kw) { G.kw = kw; const k = G.keys, x = (k.r ? 1 : 0) - (k.l ? 1 : 0), y = (k.d ? 1 : 0) - (k.u ? 1 : 0), l = Math.hypot(x, y) || 1; G.mv = [x / l, y / l]; if (!isTouch() && !hose() && now - (G.dT || 0) > 180 && G.ammo >= 1) { if (G.down) { G.dT = now; shoot(false); } else if (held() && now - G.kbAt > 60) keyShot(); } } // 60ms: 방향키 두 개(대각선)를 같이 누를 틈
+    G.fn = (G.fn || 0) + 1; if (G.kh && G.t > 1.2) { G.kh = 0; say(DTouch.can() ? '👆 화면을 손으로 누르면 조이스틱이 나와요! 키보드는 WASD 걷기 · 방향키 공격' : '⌨️ 마우스가 없어도 돼요! WASD 걷기 · 방향키 공격 · Q 자동 공격', 5000); } pace(real); stream(now, my);
     if (!G.spec) walk(real, s);
     for (const o of G.u.values()) {
       const ox = o.x, oy = o.y, me2 = o === my; if (me2 && G.mp && !G.spec) { o.x = G.mp.x; o.y = G.mp.y; } else { const k = 1 - Math.exp(-dt * 13); if (Math.hypot(o.tx - o.x, o.ty - o.y) > 4) { o.x = o.tx; o.y = o.ty; } o.x = lerp(o.x, o.tx, k); o.y = lerp(o.y, o.ty, k); }
