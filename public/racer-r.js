@@ -463,9 +463,9 @@ const RR = (() => {
     input();
     loadGhost();
     G.resize = () => { const r = wrap.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); };
-    addEventListener('resize', G.resize); G.resize();
+    addEventListener('resize', G.resize); G.resize(); G.pace = DPerf.auto(renderer, G.resize);
     G.goAt = now() + 3600;
-    G.loop = () => { if (!G || !G.loop) return; G.raf = requestAnimationFrame(G.loop); frame(); };
+    G.loop = () => { if (!G || !G.loop) return; G.raf = requestAnimationFrame(G.loop); const pt = performance.now(); if (G.paceT) G.pace((pt - G.paceT) / 1000); G.paceT = pt; frame(); };
     G.raf = requestAnimationFrame(G.loop);
   }
   function stop() {

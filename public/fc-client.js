@@ -1,0 +1,24 @@
+'use strict';
+// ⚽ 디톡 일레븐: 메뉴 (경기 화면은 public/fc/match.js)
+const FC = (() => {
+  let root = null, run = null, seq = 0; const D = window.FcData, CFG = Object.assign({ team: 'kr', foe: 'wd', lv: 1, half: 150, sky: 'night', low: null, mute: false }, (() => { try { return JSON.parse(localStorage.getItem('fc-cfg')) || {}; } catch { return {}; } })()); const save = () => { try { localStorage.setItem('fc-cfg', JSON.stringify(CFG)); } catch { /* */ } };
+  if (CFG.low === null) CFG.low = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  function css() { if (document.getElementById('fc-css')) return Promise.resolve(); return new Promise((ok) => { const l = h('link', { id: 'fc-css', rel: 'stylesheet', href: '/fc/fc.css' }); l.onload = l.onerror = ok; document.head.append(l); }); }
+  async function open() { if (root) return; await css(); if (root) return; root = h('div', { class: 'fc', role: 'dialog', 'aria-label': '디톡 일레븐' }); document.body.append(root); menu(); }
+  function close() { seq++; if (run) run.stop(); run = null; if (root) root.remove(); root = null; }
+  const seg = (k, list) => h('div', { class: 'fc-seg' }, ...list.map(([v, t]) => h('button', { type: 'button', class: CFG[k] === v ? 'on' : '', onclick: () => { CFG[k] = v; save(); menu(); } }, t)));
+  const shirt = (k) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 64 60'); const p = (d, f) => { const e = document.createElementNS(s.namespaceURI, 'path'); e.setAttribute('d', d); e.setAttribute('fill', f); s.append(e); }; p('M20 4 L4 13 L10 27 L16 24 V56 H48 V24 L54 27 L60 13 L44 4 C40 10 24 10 20 4Z', k.a); p('M4 13 L10 27 L13 25.5 L7 11.3Z M60 13 L54 27 L51 25.5 L57 11.3Z', k.b); p('M20 4 C24 10 40 10 44 4 L41 3 C38 7 26 7 23 3Z', k.b); if (k.pat === 3) p('M46 14 L18 50 V42 L42 12Z', k.b); return s; };
+  const side = (id, k) => { const T = D.team(id), av = Math.round(T.players.reduce((a, p) => a + D.ovr(p), 0) / 11); return h('div', { class: 'fc-tm', style: `--c:${T.kit.a}` }, shirt(T.kit), h('b', null, T.name), h('strong', null, av), h('i', null, T.form), h('button', { type: 'button', onclick: () => { const i = D.TEAMS.findIndex((t) => t.id === CFG[k]); CFG[k] = D.TEAMS[(i + 1) % D.TEAMS.length].id; save(); menu(); } }, '팀 바꾸기')); };
+  function menu() {
+    if (!root) return; root.className = 'fc'; root.replaceChildren(h('div', { class: 'fc-home' }, h('header', null, h('div', { class: 'logo' }, h('b', null, '디톡 일레븐'), h('i', null, '내 팀으로 뛰는 11대11 축구')), h('button', { type: 'button', class: 'x', 'aria-label': '닫기', onclick: close }, '✕')),
+      h('div', { class: 'fc-vs' }, side(CFG.team, 'team'), h('em', null, 'VS'), side(CFG.foe, 'foe')),
+      h('div', { class: 'fc-set' }, h('label', null, '난이도'), seg('lv', window.FcSim.LV.map((l, i) => [i, l.n])), h('label', null, '경기 시간'), seg('half', [[90, '3분'], [150, '5분'], [240, '8분']]), h('label', null, '하늘'), seg('sky', [['day', '낮'], ['dusk', '노을'], ['night', '밤']]), h('label', null, '화면'), seg('low', [[false, '예쁘게'], [true, '부드럽게']])),
+      h('button', { type: 'button', class: 'fc-go', onclick: start }, '경기 시작'),
+      h('p', { class: 'fc-tip' }, DTouch.on() ? '왼쪽을 끌어서 달리고, 오른쪽 단추로 패스와 슛을 해요. 단추를 오래 누르면 더 세게 차요.' : `방향키 달리기 · S 패스 · W 스루패스 · D 슛 · A 크로스 · Shift 전력 질주 · Space 개인기${DTouch.can() ? ' · 화면을 누르면 조이스틱이 나와요' : ''}`))); }
+  async function start() {
+    const id = ++seq; root.className = 'fc play'; root.replaceChildren(h('div', { class: 'fc-load' }, h('b', null, '경기장으로 가는 중'), h('u', null, h('i')))); const a = D.team(CFG.team), b = D.team(CFG.foe); if (a.id === b.id) b.kit = { ...b.kit, a: '#23262f', b: '#ffffff', s: '#23262f', k: '#23262f', n: '#ffffff' };
+    try { const M = await import('/fc/match.js'); if (id !== seq || !root) return; const w = h('div', { class: 'fc-game' }), R = await M.play({ wrap: w, h, teams: [a, b], me: 0, human: [true, false], ai: [3, CFG.lv], half: CFG.half, sky: CFG.sky, low: CFG.low, mute: CFG.mute, touch: () => DTouch.on(), onEnd: result, onQuit: () => { run = null; menu(); } }); if (id !== seq || !root) return R.stop(); run = R; root.replaceChildren(w); }
+    catch (e) { console.error(e); if (root && id === seq) { menu(); toast('경기를 시작하지 못했어요: ' + e.message); } } }
+  function result({ m, stats, mvp }) { if (!root) return; const [a, b] = m.score, w = a > b ? ['승리!', 'win'] : a < b ? ['아쉬운 패배', 'lose'] : ['무승부', 'draw']; const box = h('div', { class: 'fc-res ' + w[1] }, h('h2', null, w[0]), stats, h('div', { class: 'mvp' }, h('i', null, '오늘의 선수'), h('b', null, mvp.q.name), h('strong', null, mvp.r.toFixed(1))), h('div', { class: 'row' }, h('button', { type: 'button', class: 'go', onclick: () => { run && run.stop(); run = null; start(); } }, '한 판 더'), h('button', { type: 'button', onclick: () => { run && run.stop(); run = null; menu(); } }, '메뉴로'))); root.append(box); }
+  return { open, close, debug: () => run };
+})();

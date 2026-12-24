@@ -320,6 +320,7 @@ function buildApp() {
     h('button', { class: 'rail-b rail-rr', 'aria-label': '디톡 레이서 R 열기', title: '디톡 레이서 R (리얼 드리프트)', onclick: () => RR.open() }, h('span', { class: 'rr-railic' }, 'R')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 하늘섬 열기', title: '디톡 하늘섬 (캐고 쌓고 모험)', onclick: () => Sky.open() }, h('span', { style: 'font-size:22px' }, '🏝️')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 팡팡 열기', title: '디톡 팡팡 (3대3 난투)', onclick: () => Pop.open() }, h('span', { style: 'font-size:22px' }, '💥')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 일레븐 열기', title: '디톡 일레븐 (11대11 축구)', onclick: () => FC.open() }, h('span', { style: 'font-size:22px' }, '⚽')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
     h('div', { style: 'flex:1' }),
@@ -339,11 +340,13 @@ function buildApp() {
     h('span', { class: 'rg-t' }, h('b', null, '디톡 하늘섬'), h('i', null, '친구들과 캐고 쌓고 모험해요')), h('span', { class: 'rg-ar' }, '›'));
   el.pop = h('button', { type: 'button', class: 'racer-go pop-go-card', onclick: () => Pop.open() }, h('span', { class: 'rg-ic' }, '💥'),
     h('span', { class: 'rg-t' }, h('b', null, '디톡 팡팡'), h('i', null, '3대3 난투! 상자에서 새 팡이를 뽑아요')), h('span', { class: 'rg-ar' }, '›'));
+  el.fc = h('button', { type: 'button', class: 'racer-go fc-go-card', onclick: () => FC.open() }, h('span', { class: 'rg-ic' }, '⚽'),
+    h('span', { class: 'rg-t' }, h('b', null, '디톡 일레븐'), h('i', null, '조이스틱으로 뛰는 11대11 축구')), h('span', { class: 'rg-ar' }, '›'));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
     h('div', { class: 'search' }, svg(IC.search, 18, '#5B6172', 2), h('label', { class: 'sr', for: 'q' }, '채팅방, 친구 검색'), el.search),
-    el.tabs, el.banner, el.racer, el.rr, el.sky, el.pop, el.list);
+    el.tabs, el.banner, el.racer, el.rr, el.sky, el.pop, el.fc, el.list);
 
   el.chatH = h('header', { class: 'chat-h' });
   el.findBar = h('div', { class: 'find' });
@@ -440,6 +443,7 @@ function renderSide() {
   el.rr.hidden = S.nav !== 'chats';
   el.sky.hidden = S.nav !== 'chats';
   el.pop.hidden = S.nav !== 'chats';
+  el.fc.hidden = S.nav !== 'chats';
   el.banner.replaceChildren(h('i'), `지금 온라인인 친구 ${onlineCount}명`);
 
   if (S.nav === 'settings') {
@@ -451,6 +455,7 @@ function renderSide() {
       h('button', { class: 'btn-out', onclick: logout }, '로그아웃'),
       pushSection(),
       h('button', { class: 'btn-line btn-notes', onclick: () => showPatchNotes(true) }, '📢 업데이트 소식'),
+      h('button', { class: 'btn-line btn-notes', onclick: (e) => { DPerf.set(!DPerf.on()); e.target.textContent = DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'; } }, DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'),
       h('button', { class: 'btn-line btn-notes', onclick: openNotices }, S.me.admin ? '📣 전체 공지 쓰기·보기' : '📣 전체 공지 보기'),
       h('button', { class: 'btn-line btn-notes', onclick: openDol }, '⚔️ DOL 캐릭터 아이디어 보내기'),
       S.me.admin && h('button', { class: 'btn-line btn-notes', onclick: openNickList }, '🛡️ 바뀐 닉네임 보기'),
@@ -1012,6 +1017,7 @@ function sendMessage() {
 async function logout() {
   Sky.close();
   Pop.close();
+  FC.close();
   await dropPushOnLogout();
   try { await api('/api/logout', {}); } catch { /* 무시 */ }
   S.ws && (S.ws.onclose = null, S.ws.close());

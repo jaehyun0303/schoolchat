@@ -353,7 +353,7 @@ const Sky = (() => {
     G.hand = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.21), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.3, depthTest: false, side: THREE.DoubleSide })); G.hand.renderOrder = 9; G.cam.add(G.hand); G.icons = {};
     G.chunks = Array.from({ length: CN * CN }, () => [null, null]); G.dirty = new Set(); G.relit = []; G.mobs = new Map(); G.ps = new Map();
     const size = () => { const b = G.wrap.getBoundingClientRect(); r.setSize(b.width, b.height, false); G.cam.aspect = b.width / Math.max(1, b.height); G.cam.updateProjectionMatrix(); };
-    listen(window, 'resize', size); size();
+    listen(window, 'resize', size); size(); G.pace = DPerf.auto(r, size);
   }
   const listen = (el2, ev, f, o) => { el2.addEventListener(ev, f, o); G.off.push(() => el2.removeEventListener(ev, f, o)); };
   function stop() {
@@ -392,7 +392,7 @@ const Sky = (() => {
     d.ps.forEach(addP); mobs(d.ms);
     for (const [k] of nearChunks()) { mesh(k % CN, Math.floor(k / CN)); G.dirty.delete(k); } // 가까운 곳은 바로 그려요
     G.ready = true; G.ride = 0; if (G.H) G.H.off.hidden = true;
-    if (first) { G.load.remove(); hud(); input(); audio(); G.last = performance.now(); const g = G; const loop = () => { if (G !== g) return; g.raf = requestAnimationFrame(loop); frame(); }; g.raf = requestAnimationFrame(loop); g.saver = setInterval(saveMe, 5000); }
+    if (first) { G.load.remove(); hud(); input(); audio(); G.last = performance.now(); const g = G; const loop = () => { if (G !== g) return; g.raf = requestAnimationFrame(loop); const pt = performance.now(); if (g.paceT) g.pace((pt - g.paceT) / 1000); g.paceT = pt; frame(); }; g.raf = requestAnimationFrame(loop); g.saver = setInterval(saveMe, 5000); }
     G.H.dim.textContent = ['🏝️ 하늘섬', '🔔 울림골', '🌌 별바다'][G.dim]; closeUi();
     if (!first) say(['🏝️ 하늘섬으로 돌아왔어요', '🔔 울림골 — 몸이 가벼워요! 종을 다시 누르면 돌아가요', '🌌 별바다 — 별등 3개를 켜면 밤고래가 내려와요'][G.dim], 5000);
     bar(); quest();

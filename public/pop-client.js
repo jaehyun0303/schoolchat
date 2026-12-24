@@ -906,7 +906,7 @@ const Pop = (() => {
     if (f.was) { const was = f.was; f.was = 0; if (v < was * 1.1) { f.stop = true; return sharp(f.old); } }
     const slow = v < 45, go = slow && f.slow; f.slow = slow; if (!go) return;
     if (!CFG.low && !G.lite) { G.lite = true; for (const l of G.pool.values()) l.forEach((a) => a.dispose()); G.pool.clear(); for (const o of G.u.values()) if (o.jet) { o.jet.end = true; o.jet = null; } return; }
-    const p = G.gl.getPixelRatio(); if (f.stop || p <= 0.75) return; f.was = v; f.old = p; sharp(Math.max(0.75, p * 0.78));
+    const p = G.gl.getPixelRatio(); const lo = v < 24 ? 0.5 : 0.75; if (f.stop || p <= lo) return; f.was = v; f.old = p; sharp(Math.max(lo, p * (v < 24 ? 0.65 : 0.78)));
   }
   function sharp(p) { G.gl.setPixelRatio(p); G.gl.setSize(G.vw, G.vh, false); }
 
