@@ -181,7 +181,7 @@ const FAN = (k) => ({ r: 3.2 + 3.3 * k, h: 0.76 - 0.53 * k });
 const FLOWER = `float flw(vec2 p,float n){float r=length(p),a=atan(p.x,p.y);float R=.55+.42*pw(abs(cos(a*n*.5)),.7);return R-r;}`;
 const withFn = (m, fn) => { m.material.fragmentShader = m.material.fragmentShader.replace('varying vec2 q;void main()', fn + 'varying vec2 q;void main()'); return m; };
 // ── 팔 모델: y = 길이(0~1.1), x = 옆, z = 손바닥 쪽
-function armGeo(T, low) {
+export function armGeo(T, low) {
   const p = [], ix = [], tube = (rings, N) => { const b = p.length / 3; for (const [x, y, z, rx, rz] of rings) for (let i = 0; i < N; i++) { const a = (i / N) * 6.28318; p.push(x + Math.cos(a) * rx, y, z + Math.sin(a) * rz); } for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < N; i++) { const a = b + j * N + i, e = b + j * N + ((i + 1) % N); ix.push(a, a + N, e, e, a + N, e + N); } };
   tube([[0, 0, 0, 0.13, 0.12], [0, 0.18, 0, 0.12, 0.108], [0, 0.4, 0, 0.094, 0.084], [0, 0.58, 0, 0.06, 0.054], [0, 0.66, 0, 0.084, 0.05], [0, 0.78, 0, 0.116, 0.048], [0, 0.86, 0, 0.108, 0.04], [0, 0.885, 0, 0.05, 0.018]], low ? 6 : 7);
   const S = 3; for (const [x, l] of [[-0.085, 0.19], [-0.03, 0.24], [0.028, 0.235], [0.082, 0.2]]) tube([[x, 0.835, 0, 0.03, 0.03], [x * 1.22, 0.85 + l * 0.55, 0.012, 0.026, 0.026], [x * 1.4, 0.85 + l, 0.02, 0.009, 0.009]], S);

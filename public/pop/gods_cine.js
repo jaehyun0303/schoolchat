@@ -6,7 +6,7 @@ const FXS = () => Promise.all([import('/pop/reze_vfx3d.js'), import('/pop/shibuk
 
 // ----- 무대: 밤의 대나무 숲, 카메라, 이펙트, 연기, 글자 -----
 // o.bare: 대나무 숲 없이 하늘과 빛만 (다른 배경을 직접 만들 때)
-export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑별빛나비요정쿠키새전설팡이미스틱플라워모든것은다무로돌아가리별하우주마법사초신성'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
+export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑별빛나비요정쿠키새전설팡이미스틱플라워모든것은다무로돌아가리별하우주마법사초신성컬스불길속의'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
 export function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   const V = THREE.Vector3, say = h('p', { class: 'gi-say' }), wh = h('div', { class: 'gi-wh' }), skip = h('button', { type: 'button', class: 'gi-skip' }, '건너뛰기 ▶▶'), box = h('div', { class: 'gi' });
   let r; try { r = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = false; } catch { return null; }
@@ -36,7 +36,7 @@ export function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   // 카메라: [시각, 카메라 자리, 보는 곳, {raw: 화면 비율에 안 맞추기, fov}]. 같은 시각이 두 번이면 장면을 뚝 바꿔요. shakes: [시각, 세기, 길이]
   const pos = new V(), look = new V(); function camera(t, asp, CAM, shakes) {
     let i = 0; while (i < CAM.length - 2 && CAM[i + 1][0] <= t) i++; const a = CAM[i], b = CAM[i + 1], k = b[0] > a[0] ? E(a[0], b[0], t) : 1; pos.fromArray(a[1]).lerp(new V(...b[1]), k); look.fromArray(a[2]).lerp(new V(...b[2]), k);
-    const raw = a[3], fov = raw ? raw.fov : 34; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } const far = raw ? 1 : pos.distanceTo(look) > 6 ? C(1, 2.3, 1.5 / asp) : C(1, o.bare ? 2.3 : 1.5, 1.15 / asp); pos.sub(look).multiplyScalar(far).add(look); pos.y = Math.max(0.35, pos.y); let sh = 0; for (const [q, p, n] of shakes) if (t >= q) sh += p * (1 - E(q + 0.05, q + n, t)); pos.x += Math.sin(t * 71) * sh; pos.y += Math.sin(t * 93 + 1) * sh * 0.7; cam.position.copy(pos); cam.lookAt(look);
+    const raw = a[3], fov = raw ? raw.fov : 34; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } const far = raw ? 1 : pos.distanceTo(look) > 6 ? C(1, o.far || 2.3, 1.5 / asp) : C(1, o.bare ? 2.3 : 1.5, 1.15 / asp); pos.sub(look).multiplyScalar(far).add(look); pos.y = Math.max(0.35, pos.y); let sh = 0; for (const [q, p, n] of shakes) if (t >= q) sh += p * (1 - E(q + 0.05, q + n, t)); pos.x += Math.sin(t * 71) * sh; pos.y += Math.sin(t * 93 + 1) * sh * 0.7; cam.position.copy(pos); cam.lookAt(look);
   }
   let txt = null; const talk = (t, TXT) => { const q = TXT.find((z) => t >= z[0] && t < z[1]) || null; if (q === txt) return; txt = q; say.className = 'gi-say' + (q ? ' on ' + (q[4] ? q[4] : q[2] === '레제' ? 'l' : q[2] === '시부키' ? 'r' : q[2] === '둘이 함께' ? 'lr' : q[2] === '바다요정 쿠키' ? 's' : 'm') : ''); if (q) say.replaceChildren(h('b', null, q[2]), h('span', null, q[3])); };
   const pose = (d, dt, w, sp, t, slow = 1) => { if (d.mix) { const keep = d.sw; o.animate(d, dt * slow, w, sp); d.sw = keep; } else d.inner.position.y = w ? Math.abs(Math.sin(t * 12)) * 0.12 : 0; };
