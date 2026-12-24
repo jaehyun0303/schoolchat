@@ -1,0 +1,277 @@
+Kim Seung-gyu|김승규|김승규|GK|74|gk|187|s300
+Lee Han-beom|이한범|이한범|CB|73|cb|188|s300
+Lee Gi-hyuk|이기혁|이기혁|CB|69|cbp|184|s300
+Kim Min-jae|김민재|김민재|CB|86|cbf|190|s300
+Kim Tae-hyeon|김태현|김태현|CB|70|cb|187|s300
+Hwang In-beom|황인범|황인범|CM|79|cmp|177|s300
+Son Heung-min|손흥민|손흥민|LW/ST|86|wgs|183|s300
+Paik Seung-ho|백승호|백승호|CDM/CM|75|dmp|180|s300
+Cho Gue-sung|조규성|조규성|ST|74|stt|188|q300
+Lee Jae-sung|이재성|이재성|CAM/CM|79|am|180|s300
+Hwang Hee-chan|황희찬|황희찬|ST/LW|77|stp|177|b300
+Song Bum-keun|송범근|송범근|GK|69|gk|194|s300
+Lee Tae-seok|이태석|이태석|LB|71|fb|174|s300
+Cho Wi-je|조위제|조위제|CB|66|cb|189|s300
+Kim Moon-hwan|김문환|김문환|RB|70|fba|173|s300
+Park Jin-seob|박진섭|박진섭|CDM/CB|71|dm|182|s300
+Bae Jun-ho|배준호|배준호|CAM/LW|73|am|180|q300
+Oh Hyeon-gyu|오현규|오현규|ST|77|stt|186|s300
+Lee Kang-in|이강인|이강인|RW/CAM|83|wgp|173|q310
+Yang Hyun-jun|양현준|양현준|RW|71|wg|179|s300
+Jo Hyeon-woo|조현우|조현우|GK|76|gk|189|q310
+Seol Young-woo|설영우|설영우|RB/LB|76|fba|180|s300
+Jens Castrop|카스트로프|CASTROP|RB/CM|73|cmb|178|s210
+Kim Jin-gyu|김진규|김진규|CM|71|cmp|177|s300
+Eom Ji-sung|엄지성|엄지성|LW|71|wg|177|s300
+Lee Dong-gyeong|이동경|이동경|CAM|72|amf|175|s300
+Patrik Schick|시크|SCHICK|ST|82|st|191|s132
+Raúl Jiménez|라울 히메네스|JIMÉNEZ|ST|79|stt|187|s202
+Santiago Giménez|산티아고 히메네스|GIMÉNEZ|ST|77|st|182|s212
+Alphonso Davies|데이비스|DAVIES|LB|84|fba|183|b600
+Jonathan David|조너선 데이비드|DAVID|ST|81|stf|178|b602
+Stephen Eustáquio|에우스타키우|EUSTÁQUIO|CM|75|cm|178|s213
+Cyle Larin|래린|LARIN|ST|74|stt|188|b602
+Gregor Kobel|코벨|KOBEL|GK|86|gk|195|s123
+Manuel Akanji|아칸지|AKANJI|CB|84|cbf|188|b503
+Ardon Jashari|야샤리|JASHARI|CM|77|cm|181|s112
+Alisson|알리송|ALISSON|GK|89|gk|193|s219
+Gabriel Magalhães|가브리에우|GABRIEL|CB|88|cb|190|b604
+Marquinhos|마르퀴뇨스|MARQUINHOS|CB|87|cbp|183|s413
+Casemiro|카세미루|CASEMIRO|CDM|82|dm|185|s303
+Vinícius Júnior|비니시우스|VINI JR.|LW|89|wg|176|c600
+Bruno Guimarães|브루누 기마랑이스|BRUNO G.|CM/CDM|86|cmp|182|s212
+Matheus Cunha|마테우스 쿠냐|CUNHA|ST/CAM|83|stf|183|s212
+Neymar|네이마르|NEYMAR JR|CAM/LW|81|am|175|q414
+Raphinha|하피냐|RAPHINHA|LW/RW|88|wgs|176|c412
+Bremer|브레메르|BREMER|CB|84|cbf|188|b600
+Fabinho|파비뉴|FABINHO|CDM|78|dm|188|b500
+Gabriel Martinelli|마르티넬리|MARTINELLI|LW|82|wg|178|s210
+Roger Ibañez|이바녜스|IBAÑEZ|CB|78|cbf|185|s402
+Yassine Bounou|부누|BOUNOU|GK|84|gk|195|s215
+Achraf Hakimi|하키미|HAKIMI|RB|89|fba|181|s403
+Noussair Mazraoui|마즈라위|MAZRAOUI|RB/LB|81|fbd|183|s314
+Brahim Díaz|브라힘 디아스|BRAHIM|CAM/RW|82|am|170|s211
+Ayoub El Kaabi|엘 카비|EL KAABI|ST|77|st|182|s402
+Neil El Aynaoui|엘 아이나위|EL AYNAOUI|CM|77|cmb|185|s311
+Andy Robertson|로버트슨|ROBERTSON|LB|81|fba|178|s123
+Scott McTominay|맥토미니|McTOMINAY|CM/CAM|84|cmb|191|q132
+John McGinn|맥긴|McGINN|CM|80|cmb|178|s133
+Merih Demiral|데미랄|DEMIRAL|CB|78|cb|190|s213
+Zeki Çelik|첼리크|ÇELIK|RB|77|fbd|180|s213
+Arda Güler|아르다 귈레르|GÜLER|CAM/RW|84|am|175|q110
+Hakan Çalhanoğlu|찰하놀루|ÇALHANOĞLU|CDM/CM|85|dmp|178|s212
+Kenan Yıldız|일디즈|YILDIZ|LW/CAM|84|wgp|185|q210
+Chris Richards|리처즈|RICHARDS|CB|78|cb|188|b501
+Weston McKennie|맥케니|McKENNIE|CM/RB|79|cmb|183|b501
+Christian Pulisic|풀리식|PULISIC|RW/LW|83|wgs|177|s121
+Malik Tillman|틸먼|TILLMAN|CAM|78|am|187|c400
+Piero Hincapié|인카피에|HINCAPIÉ|CB/LB|82|cbf|184|b600
+Willian Pacho|파초|PACHO|CB|86|cbf|187|b600
+Pervis Estupiñán|에스투피냔|ESTUPIÑÁN|LB|77|fba|175|b600
+Moisés Caicedo|카이세도|CAICEDO|CDM|88|dm|178|b600
+Enner Valencia|에네르 발렌시아|VALENCIA|ST|74|stp|177|b601
+Manuel Neuer|노이어|NEUER|GK|85|gk|193|s140
+Antonio Rüdiger|뤼디거|RÜDIGER|CB|84|cbf|190|b602
+Jonathan Tah|타|TAH|CB|86|cb|195|b602
+Nico Schlotterbeck|슐로터베크|SCHLOTTERBECK|CB|86|cbp|191|s140
+Aleksandar Pavlović|파블로비치|PAVLOVIĆ|CDM|83|dmp|188|s120
+Joshua Kimmich|키미히|KIMMICH|CDM/RB|88|dmp|177|s121
+Kai Havertz|하베르츠|HAVERTZ|ST/CAM|83|stf|193|s121
+Leon Goretzka|고레츠카|GORETZKA|CM|81|cmb|189|s122
+Jamal Musiala|무시알라|MUSIALA|CAM/LW|88|am|184|c500
+Nick Woltemade|볼테마데|WOLTEMADE|ST|81|stt|198|q130
+Florian Wirtz|비르츠|WIRTZ|CAM/LW|87|am|177|s131
+David Raum|라움|RAUM|LB|80|fba|180|q142
+Malick Thiaw|티아우|THIAW|CB|81|cb|194|b501
+Franck Kessié|케시에|KESSIÉ|CM/CDM|79|cmb|183|b702
+Yan Diomande|얀 디오망데|DIOMANDE|RW|82|wg|180|c700
+Amad Diallo|아마드|AMAD|RW|82|wgp|173|b700
+Evan Ndicka|은디카|NDICKA|CB|82|cb|192|b601
+Ousmane Diomande|우스만 디오망데|DIOMANDE|CB|80|cbf|190|b700
+Zion Suzuki|스즈키 자이언|SUZUKI|GK|79|gk|190|b500
+Yukinari Sugawara|스가와라|SUGAWARA|RB|74|fba|179|s300
+Kō Itakura|이타쿠라|ITAKURA|CB|78|cbp|186|s300
+Ao Tanaka|다나카 아오|TANAKA|CM|78|cm|180|s300
+Takefusa Kubo|구보|KUBO|RW|82|wgp|173|s300
+Ritsu Dōan|도안|DOAN|RW/CAM|80|wgs|172|s330
+Daizen Maeda|마에다|MAEDA|LW/ST|77|stp|173|b300
+Keito Nakamura|나카무라|NAKAMURA|LW|77|wgs|180|s300
+Junya Itō|이토 준야|ITO|RW|77|wg|176|s300
+Daichi Kamada|가마다|KAMADA|CM/CAM|79|cmp|184|s300
+Ayase Ueda|우에다|UEDA|ST|79|st|182|s300
+Hiroki Itō|이토 히로키|ITO|CB/LB|80|cbp|188|s300
+Takehiro Tomiyasu|도미야스|TOMIYASU|RB/CB|77|fbd|187|s300
+Kaishū Sano|사노|SANO|CDM|78|dm|176|s300
+Virgil van Dijk|반다이크|VAN DIJK|CB|88|cb|195|u508
+Nathan Aké|아케|AKÉ|CB/LB|81|cbp|180|l502
+Ryan Gravenberch|흐라번베르흐|GRAVENBERCH|CDM/CM|87|cmb|190|b601
+Memphis Depay|멤피스|MEMPHIS|ST|78|stf|178|b502
+Cody Gakpo|각포|GAKPO|LW|84|wgs|193|b500
+Tijjani Reijnders|레인더르스|REIJNDERS|CM|85|cmb|185|s311
+Micky van de Ven|판더펜|VAN DE VEN|CB|84|cbf|193|s130
+Donyell Malen|말런|MALEN|ST/RW|82|stp|176|b600
+Frenkie de Jong|더용|F. DE JONG|CM|87|cmp|180|s140
+Denzel Dumfries|둠프리스|DUMFRIES|RB|84|fba|188|b600
+Jorrel Hato|하토|HATO|LB/CB|78|fbd|182|b600
+Lucas Bergvall|베리발|BERGVALL|CM|79|cmb|186|s140
+Daniel Svensson|스벤손|SVENSSON|LB|79|fba|184|s140
+Alexander Isak|이사크|ISAK|ST|87|stf|192|b500
+Anthony Elanga|엘랑가|ELANGA|RW|79|wg|178|b600
+Viktor Gyökeres|요케레스|GYÖKERES|ST|86|st|187|s133
+Thibaut Courtois|쿠르투아|COURTOIS|GK|89|gk|200|s122
+Kevin De Bruyne|더브라위너|DE BRUYNE|CAM/CM|86|am|181|s151
+Youri Tielemans|틸레만스|TIELEMANS|CM|84|cmp|176|s132
+Romelu Lukaku|루카쿠|LUKAKU|ST|80|stt|191|b702
+Leandro Trossard|트로사르|TROSSARD|LW|82|wgs|172|s122
+Jérémy Doku|도쿠|DOKU|LW|86|wg|173|b700
+Senne Lammens|라멘스|LAMMENS|GK|82|gk|193|s120
+Amadou Onana|오나나|ONANA|CDM|83|dm|195|b601
+Zeno Debast|데바스트|DEBAST|CB|78|cbp|191|s121
+Mohamed Salah|살라|SALAH|RW|88|wgs|175|c318
+Omar Marmoush|마르무시|MARMOUSH|ST/LW|83|stp|183|s311
+Mehdi Taremi|타레미|TAREMI|ST|78|stf|187|s314
+Chris Wood|크리스 우드|WOOD|ST|78|stt|191|s132
+Saud Abdulhamid|압둘하미드|ABDULHAMID|RB|75|fba|171|b501
+Salem Al-Dawsari|살렘 알다우사리|AL-DAWSARI|LW|76|wgp|171|s404
+Hassan Al-Tambakti|알탐바크티|TAMBAKTI|CB|72|cbf|182|s502
+Firas Al-Buraikan|알부라이칸|AL-BURAIKAN|ST|73|st|181|s402
+Mohamed Kanno|칸노|KANNO|CM|72|cmb|192|b602
+Nawaf Al-Aqidi|알아키디|AL-AQIDI|GK|70|gk|184|s402
+David Raya|라야|RAYA|GK|88|gk|183|s215
+Joan Garcia|주안 가르시아|J. GARCIA|GK|87|gk|191|s211
+Unai Simón|우나이 시몬|SIMÓN|GK|86|gk|190|s211
+Álex Grimaldo|그리말도|GRIMALDO|LB|84|fba|171|s212
+Eric García|에리크 가르시아|ERIC|CB|82|cbp|182|s210
+Marcos Llorente|마르코스 요렌테|LLORENTE|RB/CM|83|fba|184|l130
+Mikel Merino|메리노|MERINO|CM/ST|84|cmb|189|s213
+Ferran Torres|페란 토레스|FERRAN|ST/LW|83|stp|184|s211
+Fabián Ruiz|파비안 루이스|FABIÁN|CM|85|cmp|189|s210
+Gavi|가비|GAVI|CM|82|cmb|173|s120
+Dani Olmo|다니 올모|OLMO|CAM|85|am|179|s212
+Pedro Porro|페드로 포로|PORRO|RB|82|fba|176|s210
+Aymeric Laporte|라포르트|LAPORTE|CB|82|cbp|191|s112
+Álex Baena|바에나|BAENA|LW/CAM|83|wgp|174|s211
+Rodri|로드리|RODRI|CDM|89|dmp|191|s112
+Nico Williams|니코 윌리암스|WILLIAMS JR|LW|86|wg|181|c600
+Martín Zubimendi|수비멘디|ZUBIMENDI|CDM|87|dmp|181|s211
+Lamine Yamal|야말|LAMINE YAMAL|RW|92|wgp|180|c420
+Pedri|페드리|PEDRI|CM|91|cmp|174|s211
+Mikel Oyarzabal|오야르사발|OYARZABAL|ST|85|stf|181|s211
+Pau Cubarsí|쿠바르시|CUBARSÍ|CB|85|cbp|184|s210
+Marc Cucurella|쿠쿠레야|CUCURELLA|LB|85|fbd|174|l220
+José María Giménez|히메네스|J.M. GIMÉNEZ|CB|82|cb|185|s213
+Ronald Araújo|아라우호|R. ARAUJO|CB|81|cbf|188|b601
+Manuel Ugarte|우가르테|UGARTE|CDM|78|dm|182|s213
+Rodrigo Bentancur|벤탕쿠르|BENTANCUR|CM|80|cm|187|s212
+Federico Valverde|발베르데|VALVERDE|CM/RB|88|cmb|182|s110
+Darwin Núñez|누녜스|D. NÚÑEZ|ST|80|stp|187|l212
+Maximiliano Araújo|막시 아라우호|M. ARAÚJO|LB/LW|80|fba|176|s400
+Malo Gusto|귀스토|GUSTO|RB|81|fba|179|c500
+Dayot Upamecano|우파메카노|UPAMECANO|CB|86|cbf|186|b701
+Jules Koundé|쿤데|KOUNDÉ|RB/CB|86|fbd|180|l600
+Manu Koné|마누 코네|KONÉ|CM|83|cmb|185|b701
+Ousmane Dembélé|뎀벨레|DEMBÉLÉ|ST/RW|91|stp|178|b600
+Aurélien Tchouaméni|추아메니|TCHOUAMÉNI|CDM|87|dm|187|b601
+Marcus Thuram|튀람|THURAM|ST|84|stp|192|b701
+Kylian Mbappé|음바페|MBAPPÉ|ST/LW|92|stp|178|b600
+Michael Olise|올리세|OLISE|RW|90|wgp|184|c500
+Bradley Barcola|바르콜라|BARCOLA|LW|85|wg|182|c500
+Adrien Rabiot|라비오|RABIOT|CM|83|cmb|188|l122
+Ibrahima Konaté|코나테|KONATÉ|CB|83|cbf|194|b702
+Mike Maignan|메냥|MAIGNAN|GK|87|gk|191|b701
+William Saliba|살리바|SALIBA|CB|89|cbf|192|b702
+Warren Zaïre-Emery|자이르에메리|ZAÏRE-EMERY|CM/RB|83|cmb|178|b600
+Théo Hernandez|테오 에르난데스|THÉO|LB|82|fba|184|b231
+Désiré Doué|두에|DOUÉ|LW/CAM|87|wgp|181|b600
+Lucas Hernandez|뤼카 에르난데스|L. HERNANDEZ|CB/LB|80|cb|184|b211
+Jean-Philippe Mateta|마테타|MATETA|ST|82|stt|192|b701
+Rayan Cherki|셰르키|CHERKI|CAM/RW|86|am|177|s412
+Alexander Sørloth|쇠를로트|SØRLOTH|ST|82|stt|195|q142
+Erling Haaland|홀란|HAALAND|ST|91|st|195|u040
+Martin Ødegaard|외데고르|ØDEGAARD|CAM/CM|86|am|178|s140
+Antonio Nusa|누사|NUSA|LW|80|wg|180|b600
+Julian Ryerson|뤼에르손|RYERSON|RB|80|fbd|183|s132
+Kalidou Koulibaly|쿨리발리|KOULIBALY|CB|81|cb|187|b701
+Sadio Mané|마네|MANÉ|LW|81|wgs|174|b701
+Nicolas Jackson|잭슨|JACKSON|ST|80|stp|187|b700
+Édouard Mendy|에두아르 멘디|MENDY|GK|80|gk|194|b701
+Pape Matar Sarr|파페 사르|P. M. SARR|CM|81|cmb|184|b700
+Ismaïla Sarr|이스마일라 사르|I. SARR|RW|81|wg|185|b700
+Riyad Mahrez|마레즈|MAHREZ|RW|79|wgp|179|s313
+Rayan Aït-Nouri|아이트누리|AÏT-NOURI|LB|82|fba|179|s312
+Ramy Bensebaini|벤세바이니|BENSEBAINI|CB/LB|80|cb|186|s413
+Ibrahim Maza|마자|MAZA|CAM|79|am|180|s310
+Lisandro Martínez|리산드로|LISANDRO|CB|83|cbp|175|s212
+Julián Alvarez|훌리안 알바레스|J. ALVAREZ|ST|88|stf|170|s210
+Lionel Messi|메시|MESSI|RW/CAM|87|wgp|170|s128
+Cristian Romero|로메로|C. ROMERO|CB|86|cb|185|s213
+Exequiel Palacios|팔라시오스|PALACIOS|CM|82|cm|177|s211
+Thiago Almada|알마다|ALMADA|CAM|79|am|171|s212
+Giuliano Simeone|줄리아노 시메오네|GIULIANO|RW|80|wg|173|s211
+Nicolás Otamendi|오타멘디|OTAMENDI|CB|78|cb|183|s215
+Alexis Mac Allister|맥앨리스터|MAC ALLISTER|CM|86|cmp|176|s143
+Lautaro Martínez|라우타로|LAUTARO|ST|88|st|174|s212
+Emiliano Martínez|에밀리아노 마르티네스|E. MARTÍNEZ|GK|85|gk|195|s213
+Enzo Fernández|엔소|ENZO|CM|86|cmp|178|s230
+Nahuel Molina|몰리나|MOLINA|RB|79|fba|175|s212
+Kevin Danso|단소|DANSO|CB|79|cbf|190|b701
+Marko Arnautović|아르나우토비치|ARNAUTOVIĆ|ST|75|stt|192|u222
+David Alaba|알라바|ALABA|CB/LB|79|cbp|180|b500
+Marcel Sabitzer|자비처|SABITZER|CM|80|cmb|178|s132
+Konrad Laimer|라이머|LAIMER|RB/CM|84|cmb|180|s131
+Daniel Muñoz|무뇨스|MUÑOZ|RB|83|fba|183|s411
+Richard Ríos|리카르도 리오스|RÍOS|CM|79|cmb|187|b401
+Luis Díaz|루이스 디아스|L. DÍAZ|LW|87|wg|180|c500
+James Rodríguez|하메스|JAMES|CAM|78|am|180|s212
+Jefferson Lerma|레르마|LERMA|CDM|78|dm|179|b702
+Yoane Wissa|위사|WISSA|ST|80|stp|176|b700
+Diogo Costa|디오구 코스타|D. COSTA|GK|86|gk|186|s212
+Rúben Dias|후벵 디아스|R. DIAS|CB|87|cb|187|s212
+Diogo Dalot|달로트|DALOT|RB/LB|80|fba|183|s212
+Matheus Nunes|마테우스 누네스|M. NUNES|RB/CM|81|cmb|183|s411
+Cristiano Ronaldo|호날두|RONALDO|ST|84|st|187|s310
+Bruno Fernandes|브루누 페르난드스|B. FERNANDES|CAM/CM|88|amf|179|s212
+Gonçalo Ramos|곤살루 하무스|G. RAMOS|ST|82|st|185|s211
+Bernardo Silva|베르나르두 실바|BERNARDO|CM/CAM|84|cmp|173|s124
+João Félix|주앙 펠릭스|J. FÉLIX|CAM/ST|81|stf|181|q220
+Gonçalo Inácio|이나시우|G. INÁCIO|CB|82|cbp|186|s211
+João Neves|주앙 네베스|J. NEVES|CM/CDM|88|cmb|174|s211
+Francisco Trincão|트린캉|TRINCÃO|RW|82|wgp|184|s212
+Rafael Leão|하파엘 레앙|R. LEÃO|LW|85|wg|188|b601
+Pedro Neto|페드루 네투|P. NETO|RW|82|wg|172|s211
+João Cancelo|칸셀루|CANCELO|RB/LB|82|fba|182|s312
+Rúben Neves|후벵 네베스|R. NEVES|CDM/CM|82|dmp|180|s213
+Vitinha|비티냐|VITINHA|CM|91|cmp|172|q212
+Nuno Mendes|누누 멘데스|N. MENDES|LB|90|fba|180|s702
+Francisco Conceição|콘세이상|F. CONCEIÇÃO|RW|81|wg|170|s211
+Abdukodir Khusanov|후사노프|KHUSANOV|CB|81|cbf|186|s210
+Eldor Shomurodov|쇼무로도프|SHOMURODOV|ST|76|stt|190|s211
+Joško Gvardiol|그바르디올|GVARDIOL|CB/LB|85|cbf|185|s121
+Mateo Kovačić|코바치치|KOVAČIĆ|CM|80|cmp|177|s132
+Luka Modrić|모드리치|MODRIĆ|CM|84|cmp|172|l132
+Ivan Perišić|페리시치|PERIŠIĆ|LW/LB|77|wgs|186|s122
+Petar Sučić|수치치|SUČIĆ|CM|79|cm|183|s120
+Ezri Konsa|콘사|KONSA|CB/RB|83|cbf|183|b601
+Nico O'Reilly|오라일리|O'REILLY|LB/CM|83|fbd|193|c500
+Declan Rice|라이스|RICE|CDM/CM|89|cmb|188|s132
+John Stones|스톤스|STONES|CB|81|cbp|188|s132
+Marc Guéhi|게히|GUÉHI|CB|86|cbp|182|b701
+Bukayo Saka|사카|SAKA|RW|87|wgp|178|b600
+Harry Kane|케인|KANE|ST|91|stk|188|s133
+Jude Bellingham|벨링엄|BELLINGHAM|CAM/CM|89|cmb|186|s500
+Marcus Rashford|래시퍼드|RASHFORD|LW|83|wgs|185|b600
+Dan Burn|댄 번|BURN|CB/LB|79|cb|201|s122
+Kobbie Mainoo|마이누|MAINOO|CM|80|cm|175|b600
+Morgan Rogers|로저스|ROGERS|CAM/LW|84|am|187|b500
+Anthony Gordon|고든|GORDON|LW|83|wg|183|q130
+Ollie Watkins|왓킨스|WATKINS|ST|83|stp|180|b601
+Noni Madueke|마두에케|MADUEKE|RW|81|wg|182|b600
+Eberechi Eze|에제|EZE|CAM/LW|84|am|178|l601
+Dean Henderson|헨더슨|HENDERSON|GK|81|gk|188|s121
+James Trafford|트래퍼드|TRAFFORD|GK|79|gk|197|s120
+Reece James|리스 제임스|R. JAMES|RB|84|fba|179|b601
+Djed Spence|스펜스|SPENCE|LB/RB|79|fbd|184|b600
+Jarell Quansah|콴사|QUANSAH|CB|79|cb|190|b600
+Antoine Semenyo|세메뇨|SEMENYO|RW/ST|85|wgs|185|b700
+Iñaki Williams|이냐키 윌리암스|WILLIAMS|ST/RW|80|stp|186|b700
+Bart Verbruggen|페르브뤼헌|VERBRUGGEN|GK|84|gk|193|s120

@@ -341,7 +341,7 @@ function buildApp() {
   el.pop = h('button', { type: 'button', class: 'racer-go pop-go-card', onclick: () => Pop.open() }, h('span', { class: 'rg-ic' }, '💥'),
     h('span', { class: 'rg-t' }, h('b', null, '디톡 팡팡'), h('i', null, '3대3 난투! 상자에서 새 팡이를 뽑아요')), h('span', { class: 'rg-ar' }, '›'));
   el.fc = h('button', { type: 'button', class: 'racer-go fc-go-card', onclick: () => FC.open() }, h('span', { class: 'rg-ic' }, '⚽'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 일레븐'), h('i', null, '조이스틱으로 뛰는 11대11 축구')), h('span', { class: 'rg-ar' }, '›'));
+    h('span', { class: 'rg-t' }, h('b', null, '디톡 일레븐'), h('i', null, '내 구단으로 뛰는 11대11 축구')), h('span', { class: 'rg-ar' }, '›'));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
@@ -400,7 +400,7 @@ function buildApp() {
 
 // 여러 명이 한꺼번에 들어오고 나가면 목록을 매번 새로 그리느라 버벅여서, 0.4초씩 모아 한 번만 그려요
 let presT = 0;
-const presenceSoon = () => { if (!presT) presT = setTimeout(() => { presT = 0; if (!S.me) return; renderSide(); renderChatHeader(); renderPeople(); }, 400); };
+const presenceSoon = () => { if (!presT) presT = setTimeout(() => { presT = 0; if (!S.me) return; renderSide(); renderChatHeader(); renderPeople(); FC.seen(); }, 400); };
 function renderAll() {
   renderRail(); renderSide(); renderChat(); renderPeople(); updateTitle();
 }
@@ -1471,6 +1471,7 @@ function connectWs() {
     let d; try { d = JSON.parse(ev.data); } catch { return; }
     if (d.type === 'sky') return Sky.on(d);
     if (d.type === 'pop') return Pop.on(d);
+    if (d.type === 'fc') return FC.on(d);
     if (d.type === 'notice') return showNotice(d.notice);
     if (d.type === 'notice_removed') { if (noticeBar && noticeBar.nid === d.id) closeNotice(); return; }
     if (d.type === 'presence') {
