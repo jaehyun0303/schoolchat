@@ -108,7 +108,7 @@ const Pop = (() => {
   function buildModel(d, sk) {
     const g = new THREE.Group(), inner = new THREE.Group(), o = SKEL.clone(d.scene), mix = new THREE.AnimationMixer(o); o.scale.setScalar(d.size); inner.add(o); g.add(inner);
     const act = (c) => { const a = mix.clipAction(c); a.play(); return a; }, idle = act(d.idle), run = act(d.run), bone = (n, m) => o.getObjectByName('mixamorig' + n) || o.getObjectByName(m) || (d.names && o.getObjectByName(d.names[n])); run.setEffectiveWeight(0); idle.time = Math.random() * d.idle.duration;
-    const D = { inner, feet: [], hands: [], mix, idle, run, w: 0, sw: 9, o, toss: d.toss, arm: bone('RightArm', 'R_Upperarm'), fore: bone('RightForeArm', 'R_Forearm'), hand: bone('RightHand', 'R_Hand'), spine: bone('Spine1', 'Spine01') }; if (d.skins[sk]) { o.traverse((x) => { if (x.isSkinnedMesh) x.material = d.skins[sk]; }); props(o, { head: bone('Head', 'Head'), body: D.spine }, PROPS[sk] || []); } if (d.bomb) bombHead(D, bone('Head'), d.bomb); g.userData = D; animate(D, 0, 0); return g;
+    const D = { inner, feet: [], hands: [], face: d.face, eye: d.eye, mix, idle, run, w: 0, sw: 9, o, toss: d.toss, arm: bone('RightArm', 'R_Upperarm'), fore: bone('RightForeArm', 'R_Forearm'), hand: bone('RightHand', 'R_Hand'), spine: bone('Spine1', 'Spine01') }; if (d.skins[sk]) { o.traverse((x) => { if (x.isSkinnedMesh) x.material = d.skins[sk]; }); props(o, { head: bone('Head', 'Head'), body: D.spine }, PROPS[sk] || []); } if (d.bomb) bombHead(D, bone('Head'), d.bomb); g.userData = D; animate(D, 0, 0); return g;
   }
   // 변신하면 머리만 폭탄으로 바뀌어요: 머리뼈를 아주 작게 줄여 원래 머리를 숨기고, 같은 자리에 폭탄을 붙여요
   function bombHead(D, head, at) {
@@ -348,7 +348,7 @@ const Pop = (() => {
   // 배너마다 있는 컷씬. 처음 들어가면 한 번 저절로 나오고, "애니메이션 보기"로 다시 봐요
   async function film(k) {
     const r0 = root, load = h('div', { class: 'gi' }, h('p', { class: 'gi-load' }, '불러오는 중…')); root.append(load); unstage();
-    try { const M = await cine(); await M.FONT(); const go = k === 'skin' ? (await import('/pop/beach_cine.js')).beach : k === 'galaxy' ? (await import('/pop/galaxy_cine.js')).galaxy : k === 'sea' ? (await import('/pop/sea_cine.js')).seaStory : k === 'flour' ? (await import('/pop/flour_cine.js')).flourStory : M.intro; if (root !== r0 || G) return false; const p = go(CTX()); setTimeout(() => load.remove(), 2500); await p; } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } finally { load.remove(); } return root === r0 && !G;
+    try { const M = await cine(); await M.FONT(); const go = k === 'skin' ? (await import('/pop/beach_cine.js')).beach : k === 'galaxy' ? (await import('/pop/galaxy_cine.js')).galaxy : k === 'sea' ? (await import('/pop/sea_cine.js')).seaStory : k === 'flour' ? (await import('/pop/flour_cine.js')).flourStory : k === 'star' ? (await import('/pop/byeolha_cine.js')).starStory : M.intro; if (root !== r0 || G) return false; const p = go(CTX()); setTimeout(() => load.remove(), 2500); await p; } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } finally { load.remove(); } return root === r0 && !G;
   }
   const again = (k) => h('button', { type: 'button', class: 'ev-re', onclick: async () => { if (evBusy) return; evBusy = true; try { if (await film(k)) draw(); } finally { evBusy = false; } } }, '🎬 애니메이션 보기');
   const banOf = (k) => (k === 'skin' ? 'sea' : k === 'galaxy' ? k : null); // 탭 → 스킨 배너
