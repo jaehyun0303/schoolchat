@@ -177,7 +177,7 @@ class Match {
   lift(u, a) { // 가까이에 적이 없으면 쓰이지 않아요
     const L = this.foes(u.team).filter((o) => dist(o, u) < a.r + 0.3); if (!L.length) return false; this.ev.push(['lo', u.id, a.r]);
     for (const o of L) this.strike(o, this.dmgOf(u, a), u, { knock: a.knock }, true, o.x - u.x, o.y - u.y);
-    const up = L.filter((o) => !o.dead && !this.boxed2(o) && !o.hex && !o.big && !(o.fx.safe > this.t) && !(o.fx.ward > this.t)), n = a.slam * this.powOf(u); for (const o of up) if (!o.tur) { o.fx.stun = this.t + a.wait + a.s; o.dash = o.q = o.spin = null; }
+    const up = L.filter((o) => !o.dead && !this.boxed2(o) && !o.hex && !o.big && (o.tur || (!(o.fx.safe > this.t) && !(o.fx.ward > this.t)))), n = a.slam * this.powOf(u); for (const o of up) if (!o.tur) { o.fx.stun = this.t + a.wait + a.s; o.dash = o.q = o.spin = null; }
     this.later.push({ at: this.t + a.wait, f: () => { const ids = up.filter((o) => !o.dead && !o.tur).map((o) => o.id); if (ids.length) this.ev.push(['lf', a.s, ids]); } });
     this.later.push({ at: this.t + a.wait + a.s, f: () => { for (const o of up) if (o.tur ? this.turs.has(o.id) : !o.dead) { this.ev.push(['sl', f2(o.x), f2(o.y), u.id, o.tur ? -1 : o.id]); this.strike(o, n, u, {}, true, 0, 0); } } }); return true;
   }
