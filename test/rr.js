@@ -32,7 +32,31 @@ function drive(course, v, opt = {}) {
   return out;
 }
 
+// 차 물리: 버튼(눌렀다/뗐다)만으로 운전해도 세 대 모두 안 돌고 완주하고, 그 기록이 서버 검사를 통과해요
+function physics() {
+  const P = require('../public/rrphys.js'), T = M.track('p12'), dt = 1 / 120, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  for (const car of M.CARS) {
+    const phy = P.make(car), s = T.startI - 3, c = P.fresh(T.X[s], T.Z[s], T.H[s]), ghost = []; let i = s, t = 0, hits = 0, slide = 0, key = 0, wait = 0;
+    while (i < T.finishI && t < 200) {
+      const v = Math.hypot(c.vx, c.vy), j = Math.min(T.N - 1, i + Math.round((5 + v * 0.42) / 2)), err = wrap(Math.atan2(T.X[j] - c.x, T.Z[j] - c.z) - c.h - (v > 4 ? Math.atan2(c.vy, c.vx) : 0)); let vt = 80;
+      for (let k = i; k < Math.min(T.N, i + 90); k++) if (Math.abs(T.K[k]) > 1e-3) vt = Math.min(vt, Math.sqrt(6.2 / Math.abs(T.K[k]) + 2 * 6 * Math.max(0, (k - i) * 2 - 6)));
+      if ((wait -= dt) <= 0) { wait = 0.09; key = Math.abs(err) < 0.045 ? 0 : Math.sign(err); if (key && Math.abs(err) < 0.2 && c.sv * key > Math.abs(err) * 2.6) key = 0; }
+      const inp = { thr: v < vt ? 1 : 0, brk: v > vt + 1.5 ? 1 : 0, steer: P.steer(c, key, dt), hb: false, assist: true };
+      while (ghost.length * 100 <= t * 1000) ghost.push([Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100)]);
+      P.step(phy, c, inp, dt, { grade: Math.atan2(T.Y[Math.min(T.N - 1, i + 1)] - T.Y[i], 2) }); if (P.wall(M, T, c, i, dt) > 1) hits++;
+      i = M.nearest(T, c.x, c.z, i, 12).i; t += dt; slide = Math.max(slide, Math.abs(c.beta)); assert.ok(Number.isFinite(c.x + c.z + c.h + c.vx + c.rpm), car.id + ' 숫자가 깨졌어요');
+    }
+    ghost.push([Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100)]);
+    assert.ok(i >= T.finishI, `${car.id} 완주`); assert.ok(slide < 0.6, `${car.id} 안 돌아요 (${slide.toFixed(2)})`); assert.ok(hits <= 2, `${car.id} 벽에 안 부딪혀요 (${hits})`); assert.equal(M.checkRun('p12', Math.round(t * 1000), ghost), null);
+    // 아주 빠를 때 핸들을 끝까지 꺾어도 안 돌고, 사이드브레이크는 드리프트가 걸렸다가 돌아와요
+    const f = Object.assign(P.fresh(0, 0, 0), { vx: 50 }); let b = 0; for (let k = 0; k < 240; k++) { P.step(phy, f, { thr: 0.4, brk: 0, steer: P.steer(f, 1, dt), assist: true }, dt, {}); b = Math.max(b, Math.abs(f.beta)); } assert.ok(b < 0.35, `${car.id} 빠를 때 (${b.toFixed(2)})`);
+    const d = Object.assign(P.fresh(0, 0, 0), { vx: 24 }); b = 0; for (let k = 0; k < 600; k++) { const hb = k < 48; P.step(phy, d, { thr: hb ? 0.2 : 1, brk: 0, steer: P.steer(d, k < 60 ? 1 : 0, dt), hb, assist: true }, dt, {}); b = Math.max(b, Math.abs(d.beta)); } assert.ok(b > 0.12 && b < 1, `${car.id} 드리프트 (${b.toFixed(2)})`); assert.ok(Math.abs(d.beta) < 0.1, `${car.id} 드리프트에서 돌아와요`);
+    console.log('  물리', car.id, t.toFixed(1) + '초', '벽', hits, '최대 미끄럼', slide.toFixed(2), '드리프트', b.toFixed(2));
+  }
+}
+
 (async () => {
+  physics();
   for (let i = 0; i < 50; i++) { try { await fetch(base + '/'); break; } catch { await sleep(100); } }
   const U = [];
   for (const [n, u] of [['라온', 'raon01'], ['마루', 'maru01']]) {
@@ -92,7 +116,7 @@ function drive(course, v, opt = {}) {
   assert.equal((await call(U[0].cookie, '/api/rr/ranking?course=c99')).json.list[0].nickname, '마루');
 
   // 클라이언트 파일이 내려가요
-  for (const f of ['/rrmap.js', '/racer-r.js']) assert.equal((await fetch(base + f)).status, 200, f);
+  for (const f of ['/rrmap.js', '/rrphys.js', '/racer-r.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js']) assert.equal((await fetch(base + f)).status, 200, f);
 
   console.log('rr ok');
   srv.kill(); process.exit(0);
