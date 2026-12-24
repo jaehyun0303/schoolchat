@@ -4,6 +4,7 @@
 const Chess = require('./public/chess.js');
 const createSpy = require('./spy');
 const createKart = require('./kart');
+const Words = require('./wordlist');
 const KartMap = require('./public/kartmap.js');
 
 const TYPES = {
@@ -14,7 +15,7 @@ const TYPES = {
   spy: { name: '밤의 학교', icon: '🕵️', min: Number(process.env.SPY_MIN) || 4, max: 10 },
   kart: { name: '디톡 레이서', icon: '🏎️', min: 1, max: 8 }
 };
-const MAX_PER_ROOM = 4;
+const MAX_PER_ROOM = 10;
 const OMOK = 15;
 const SURVIVE_MS = 5 * 60000;
 const START_WORDS = ['학교', '사과', '기차', '바다', '나무', '가방', '하늘', '연필', '고양이', '우유', '토끼', '자동차', '도서관', '축구', '노래', '구름', '시계', '바나나'];
@@ -89,6 +90,7 @@ module.exports = function createGames(d) {
       g.st = { s: Chess.initial(), white: g.players[0], black: g.players[1], last: null, check: false };
     } else if (g.type === 'word') {
       shuffle(g.players);
+      Words.load();
       const first = START_WORDS[Math.floor(Math.random() * START_WORDS.length)];
       g.st = { words: [{ uid: 0, w: first }], alive: g.players.slice(), out: [], turn: g.players[0], deadline: 0 };
       wordTimer(g);
@@ -143,6 +145,7 @@ module.exports = function createGames(d) {
     const last = prev[prev.length - 1], alt = dueum(last);
     if (g.st.words.some((x) => x.w === w)) return '이미 나온 단어예요.';
     if (w[0] !== last && w[0] !== alt) return `'${last}'${alt ? ` 또는 '${alt}'` : ''}(으)로 시작해야 해요.`;
+    if (!Words.has(w)) return `'${w}'은(는) 사전에 없는 말이에요. 표준어 명사만 쓸 수 있어요.`;
     return null;
   }
 

@@ -42,14 +42,14 @@ function connect(cookie) {
 
 (async () => {
   for (let i = 0; i < 50; i++) { try { await fetch(base + '/'); break; } catch { await sleep(100); } }
-  const a = await call('', '/api/signup', { nickname: '제현', username: 'jehyun', password: 'password123' });
+  const a = await call('', '/api/signup', { nickname: '하늘', username: 'haneul', password: 'password123' });
   const b = await call('', '/api/signup', { nickname: '민준', username: 'minjun', password: 'password123' });
   assert.equal(a.status, 200); assert.equal(b.status, 200);
-  assert.equal((await call('', '/api/signup', { nickname: 'x', username: 'jehyun', password: 'password123' })).status, 409, '중복 아이디');
+  assert.equal((await call('', '/api/signup', { nickname: 'x', username: 'haneul', password: 'password123' })).status, 409, '중복 아이디');
   assert.equal((await call('', '/api/signup', { nickname: 'x', username: 'abc', password: 'password123' })).status, 400, '짧은 아이디');
-  assert.equal((await call('', '/api/login', { username: 'jehyun', password: 'wrong-pass' })).status, 401, '틀린 비밀번호');
+  assert.equal((await call('', '/api/login', { username: 'haneul', password: 'wrong-pass' })).status, 401, '틀린 비밀번호');
   assert.equal((await call('', '/api/state')).status, 401, '비로그인 차단');
-  const login = await call('', '/api/login', { username: 'jehyun', password: 'password123', remember: true });
+  const login = await call('', '/api/login', { username: 'haneul', password: 'password123', remember: true });
   assert.equal(login.status, 200);
 
   const wsA = await connect(a.cookie);
@@ -346,17 +346,23 @@ function connect(cookie) {
   const wsBy = { [meA]: wsA, [seo]: wsC, [minjun.id]: wsB2 };
   const lastW = wg.words[0].w;
   const t1 = wsBy[wg.turn];
+  // 사전에서 이어지는 단어를 찾아요: 첫 단어 → 'ㄹ/ㄴ'으로 끝나는 말 → 두음법칙으로 바꿔 시작하는 말
+  const Words = require('../wordlist'), DU = { 리: '이', 력: '역', 류: '유', 례: '예', 량: '양', 론: '논', 락: '낙', 루: '누', 로: '노', 률: '율', 란: '난', 림: '임', 료: '요', 련: '연', 령: '영', 렬: '열', 녀: '여', 립: '입', 려: '여', 라: '나' };
+  const dict = Words.load().trim().split('\n'), W1 = dict.find((w) => w[0] === lastW[lastW.length - 1] && w !== lastW && DU[w[w.length - 1]] && Words.has(w)), W2 = dict.find((w) => w[0] === DU[W1[W1.length - 1]] && Words.has(w));
   gsend(t1, { action: 'move', id: wg.id, word: '가나다라' + (lastW.endsWith('가') ? '마' : '') });
   await sleep(80);
   assert.ok(t1.events.some((e) => e.type === 'game_error' && e.text.includes('시작해야')), '앞 단어 끝 글자로 시작해야');
-  gsend(t1, { action: 'move', id: wg.id, word: lastW[lastW.length - 1] + '리' });
+  gsend(t1, { action: 'move', id: wg.id, word: lastW[lastW.length - 1] + '뿡빵' });
+  await sleep(80);
+  assert.ok(t1.events.some((e) => e.type === 'game_error' && e.text.includes('사전에 없는')), '사전에 없는 말 거부');
+  gsend(t1, { action: 'move', id: wg.id, word: W1 });
   await sleep(120);
   wg = lastGame(wsA, 'word');
   assert.equal(wg.words.length, 2, '단어 이어짐');
   gsend(wsBy[wg.turn], { action: 'move', id: wg.id, word: wg.words[1].w });
   await sleep(80);
   assert.ok(wsBy[wg.turn].events.some((e) => e.type === 'game_error' && e.text.includes('이미')), '이미 나온 단어 거부');
-  gsend(wsBy[wg.turn], { action: 'move', id: wg.id, word: '이마' });
+  gsend(wsBy[wg.turn], { action: 'move', id: wg.id, word: W2 });
   await sleep(120);
   wg = lastGame(wsA, 'word');
   assert.equal(wg.words.length, 3, '두음법칙(리→이) 허용');
@@ -472,13 +478,13 @@ function connect(cookie) {
   assert.equal((await call(a.cookie, '/api/me/delete', { password: 'password123' })).status, 200, '탈퇴 성공');
   assert.equal((await call(a.cookie, '/api/state')).status, 401, '탈퇴 후 세션 무효');
   st = await call(b.cookie, '/api/state');
-  assert.ok(!st.json.users.some((u) => u.nickname === '제현'), '탈퇴한 사용자는 목록에서 사라짐');
+  assert.ok(!st.json.users.some((u) => u.nickname === '하늘'), '탈퇴한 사용자는 목록에서 사라짐');
   assert.ok(!st.json.convs.some((c) => c.id === dm.json.id), '탈퇴한 사용자와의 1:1 대화 삭제');
   assert.ok((await call(b.cookie, '/api/convs/' + rid + '/messages')).json.messages.every((m) => m.userId !== meA), '탈퇴한 사용자의 메시지 삭제');
   assert.equal((await fetch(base + '/api/avatars/' + av.user.avatar.split('/').pop(), { headers: { cookie: b.cookie } })).status, 404);
   assert.equal((await fetch(base + mk.sticker.url, { headers: { cookie: b.cookie } })).status, 404, '탈퇴하면 만든 스티커도 삭제');
   assert.ok(!(await call(b.cookie, '/api/stickers')).json.mine.length, '저장해 둔 남의 스티커도 정리');
-  assert.equal((await call('', '/api/login', { username: 'jehyun', password: 'password123' })).status, 401, '탈퇴 후 로그인 불가');
+  assert.equal((await call('', '/api/login', { username: 'haneul', password: 'password123' })).status, 401, '탈퇴 후 로그인 불가');
   assert.equal((await (await fetch(base + '/api/config')).json()).operator, '', '설정 API');
   // 바뀌지 않은 파일은 서버를 새로 올려도 다시 받지 않게: 표식(ETag)은 저장 시각이 아니라 내용으로 만들어요
   const tag = (await fetch(base + '/style.css')).headers.get('etag');

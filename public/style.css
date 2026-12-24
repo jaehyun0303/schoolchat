@@ -1425,3 +1425,11 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .pop .nw-f{display:block;width:100%;margin-top:11px;padding:12px;border-radius:13px;background:#33244f;color:#fff;font-size:16px;font-weight:800}.pop .nw-f.ok{margin-top:0;background:#1f9d57}
 @media (max-width:430px){.pl-top .pop-curs{gap:4px}.pl-top .pop-curs .pop-x{width:33px;height:33px;padding:0;font-size:15px}.pl-top .pop-cur{padding-left:8px;padding-right:8px;font-size:13px}.pl-top .pl-me b,.pl-top .pl-me i{max-width:58px}}
 @media (max-width:345px){.pl-top .pl-me>:first-child{display:none}}
+.pop-atk{justify-content:flex-end}
+
+.dol{display:flex;flex-direction:column;gap:8px;padding:14px;margin:12px 0;border:1px solid #C7D2FE;border-radius:14px;background:#F5F6FF}
+.dol p{margin:0;font-size:14px;line-height:1.55;color:#3A3F52}
+.dol textarea.inp{height:auto;padding:10px 14px;resize:vertical;font:inherit}
+.dol .dol-msg{color:#067647;font-weight:600}.dol .dol-msg:empty{display:none}.dol .dol-msg.no{color:#B42318}
+.dol-t{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.nick-gate{position:fixed;z-index:9999}.nick-gate .dol{border:0;background:none;margin:0}

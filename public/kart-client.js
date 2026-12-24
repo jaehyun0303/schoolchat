@@ -138,6 +138,25 @@ const Kart = (() => {
     return sp;
   }
 
+  // 안 움직이는 조각들을 색을 품은 큰 덩어리로 합쳐요. 하나씩 그리면 느린 노트북에서 버벅여요. cell: 합치는 구역 크기(m)
+  function bake(objs, cell) {
+    const B = new Map(), out = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    for (const o of objs) {
+      o.updateMatrixWorld(true); const c = o.position, key = cell ? Math.floor(c.x / cell) + ',' + Math.floor(c.z / cell) + ',' : '', left = [];
+      o.traverse((m) => {
+        if (!m.isMesh) return; const mt = m.material; if (Array.isArray(mt) || mt.map || mt.transparent) { left.push(m); return; }
+        const k = key + (mt.isMeshBasicMaterial ? 'b' : 'l'), b = B.get(k) || { basic: !!mt.isMeshBasicMaterial, p: [], n: [], c: [], i: [] }; B.set(k, b);
+        const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, at = b.p.length / 3; nm.getNormalMatrix(m.matrixWorld);
+        for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); b.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); b.n.push(v.x, v.y, v.z); b.c.push(mt.color.r, mt.color.g, mt.color.b); }
+        if (g.index) for (const i of g.index.array) b.i.push(at + i); else for (let i = 0; i < P.count; i++) b.i.push(at + i);
+      });
+      if (left.length) out.push(o); // 그림이 붙은 모델은 그대로 둬요
+    }
+    if (out.length) return objs;
+    for (const b of B.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); out.push(new THREE.Mesh(g, b.basic ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true }))); }
+    return out;
+  }
+
   // ---------- 트랙 만들기 ----------
   function ribbon(T, offA, offB, yA, yB, mat, vScale) {
     // 중심선을 따라 띠를 깔아요. off*: 옆으로 얼마나(오른쪽 +), y*: 높이 더하기
@@ -216,6 +235,7 @@ const Kart = (() => {
       cactus: new THREE.MeshLambertMaterial({ color: 0x4f9a4a }), rock: new THREE.MeshLambertMaterial({ color: 0xb8743f }),
       neon: [0xff4fd8, 0x33e1ff, 0xffe14f, 0x7cff6b].map((c) => new THREE.MeshBasicMaterial({ color: c })), dark: new THREE.MeshLambertMaterial({ color: 0x1d2140 })
     };
+    const still = [];
     const far = (x, z, m) => { const n = KM.nearest(T, x, z); return n.d > half + m; };
     for (let i = 0; i < T.N; i += 7) {
       const s = T.S[i];
@@ -223,7 +243,7 @@ const Kart = (() => {
         if (R() < 0.35) continue;
         const off = sd * (half + 4 + R() * 12), x = s.x + s.rx * off, z = s.z + s.rz * off;
         if (!far(x, z, { cloud: 9, cactus: 6, palm: 4.5 }[th.deco] || 4)) continue;
-        scene.add(deco(th.deco, x, z, R, decoMats, s));
+        still.push(deco(th.deco, x, z, R, decoMats, s));
       }
     }
     for (let i = 0; i < 90; i++) {
@@ -232,8 +252,9 @@ const Kart = (() => {
       const bld = th.deco === 'neon' || (th.night && R() < 0.5);
       if (!far(x, z, bld ? 24 : 16)) continue; // 건물 모서리가 길 안으로 들어오지 않게
       const o = bld ? building(x, z, R, decoMats, th.deco === 'neon') : deco(th.deco, x, z, R, decoMats, null, 1.6);
-      scene.add(o);
+      still.push(o);
     }
+    for (const o of bake(still, 160)) scene.add(o);
   }
   // ---------- 맵 장치 (가속 패드 · 점프 패드 · 하이퍼루프) ----------
   // 트랙 위에 휘어진 판을 붙여요. f(앞뒤 0~1, 옆 0~1) → [옆 거리, 높이]
@@ -391,6 +412,7 @@ const Kart = (() => {
       const ch = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), pinkM); ch.position.set(sx * 1.7, -0.1, 0.43); ch.scale.set(1, 0.6, 0.4); drv.add(ch);
       const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 8), dark); horn.position.set(sx * 1.3, 0.52, 0); horn.rotation.z = -sx * 1.2; drv.add(horn);
     }
+    { const keep = [drv.position.clone(), drv.scale.clone()], up = drv.parent; up.remove(drv); drv.position.set(0, 0, 0); drv.scale.setScalar(1); const l = bake([drv]); if (l[0] !== drv) { drv.clear(); drv.add(...l); } drv.position.copy(keep[0]); drv.scale.copy(keep[1]); up.add(drv); }
     // 바닥 그림자
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.5, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.06; sh.scale.set(0.8, 1.15, 1); g.add(sh);
@@ -1282,8 +1304,16 @@ const Kart = (() => {
     camera(dt, t);
     clearView();
     if (!V.heal(performance.now())) V.renderer.render(V.scene, V.camera);
+    pace(t);
     hudTick(t);
     audioTick();
+  }
+  // 초당 40장 아래가 4초 이어지면 그리는 점 수를 줄여요. 줄여도 안 빨라지면(절전 모드 등) 되돌려요
+  function pace(t) {
+    const f = V.fps || (V.fps = { at: t, n: 0, slow: 0 }), d = t - f.at; f.n++; if (document.hidden || d > 4000) { f.at = t; f.n = 0; f.slow = 0; return; } if (d < 2000) return;
+    const v = f.n * 1000 / d, p = V.renderer.getPixelRatio(), set = (q) => { V.renderer.setPixelRatio(q); V.resize(); }; f.at = t; f.n = 0;
+    if (f.was) { const was = f.was; f.was = 0; if (v < was * 1.1) { f.stop = true; set(f.old); return; } }
+    f.slow = v < 40 ? f.slow + 1 : 0; if (f.stop || f.slow < 2 || p <= 0.7) return; f.slow = 0; f.was = v; f.old = p; set(Math.max(0.7, p * 0.75));
   }
   // 다른 카트가 땅에서 얼마나 떠 있는지, 하이퍼루프에서 얼마나 기울었는지
   function ground(T, n, x, y, z) {

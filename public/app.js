@@ -208,7 +208,7 @@ function showLogin() {
 
 function showSignup() {
   const err = h('div', { class: 'err', role: 'alert' });
-  const nick = h('input', { id: 'nick', class: 'inp', type: 'text', placeholder: '예: 제현', maxlength: 12, autocomplete: 'nickname', required: true });
+  const nick = h('input', { id: 'nick', class: 'inp', type: 'text', placeholder: '예: 하늘이', maxlength: 12, autocomplete: 'nickname', required: true });
   const uid = h('input', { id: 'uid', class: 'inp', type: 'text', placeholder: '영문, 숫자 4자 이상', autocomplete: 'username', autocapitalize: 'none', maxlength: 20, required: true });
   const hint = h('div', { class: 'hint', 'aria-live': 'polite' });
   const pw1 = pwField('pw1', '8자 이상', 'new-password');
@@ -395,6 +395,9 @@ function buildApp() {
   root.replaceChildren(el.app);
 }
 
+// 여러 명이 한꺼번에 들어오고 나가면 목록을 매번 새로 그리느라 버벅여서, 0.4초씩 모아 한 번만 그려요
+let presT = 0;
+const presenceSoon = () => { if (!presT) presT = setTimeout(() => { presT = 0; if (!S.me) return; renderSide(); renderChatHeader(); renderPeople(); }, 400); };
 function renderAll() {
   renderRail(); renderSide(); renderChat(); renderPeople(); updateTitle();
 }
@@ -448,6 +451,8 @@ function renderSide() {
       h('button', { class: 'btn-out', onclick: logout }, '로그아웃'),
       pushSection(),
       h('button', { class: 'btn-line btn-notes', onclick: () => showPatchNotes(true) }, '📢 업데이트 소식'),
+      h('button', { class: 'btn-line btn-notes', onclick: openDol }, '⚔️ DOL 캐릭터 아이디어 보내기'),
+      S.me.admin && h('button', { class: 'btn-line btn-notes', onclick: openNickList }, '🛡️ 바뀐 닉네임 보기'),
       installEvt && h('button', { class: 'btn-install', onclick: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderSide(); } }, '앱으로 설치하기'),
       !installEvt && !matchMedia('(display-mode: standalone)').matches && h('p', { class: 'install-hint' }, '앱으로 쓰려면 브라우저 메뉴(⋮)에서 "앱 설치" 또는 "홈 화면에 추가"를 눌러요.'),
       blockedSection(),
@@ -889,14 +894,65 @@ function showPatchNotes(all) {
   // 처음 보는 사람에게는 지난 기록 말고 가장 최근 업데이트 하나만 보여 줘요
   const fresh = seen ? PATCH_NOTES.filter((n) => n.v > seen) : [PATCH_NOTES[0]];
   const list = all ? PATCH_NOTES : fresh;
-  if (!list.length) return;
+  if (!list.length) { if (!all && dolNew()) openDol(); return; }
   try { localStorage.setItem(key, latest); } catch { /* 무시 */ }
+  const dol = !all && dolNew();
   openSheet(all ? '📢 업데이트 소식' : '📢 새 업데이트가 있어요!', () => [
     h('div', { class: 'pn' }, list.map((n, i) => h('section', { class: 'pn-i' + (!all || i === 0 ? ' new' : '') },
       h('div', { class: 'pn-h' }, h('b', null, n.title), h('span', null, n.date.replace(/-/g, '.'))),
       h('ul', null, n.items.map((t) => h('li', null, t)))))),
-    h('button', { class: 'btn-install', onclick: closeSheet }, '확인')
+    dol && dolForm(),
+    h('button', { class: dol ? 'btn-line' : 'btn-install', onclick: closeSheet }, dol ? '닫기' : '확인')
   ], 'sheet-sm');
+}
+
+// ---------- 디톡 오브 레전드(DOL) 캐릭터 아이디어 ----------
+const DOL_KINDS = ['탱커', '전사', '암살자', '마법사', '원거리 딜러', '서포터', '기타'];
+// 처음 한 번만 패치노트와 같이 보여 줘요. 다음부터는 설정에서 열어요
+function dolNew() { try { if (localStorage.getItem('dol-seen')) return false; localStorage.setItem('dol-seen', '1'); } catch { /* 무시 */ } return true; }
+let dolBox = null; // 화면이 다시 그려져도 쓰던 글이 지워지지 않게 하나를 계속 써요
+function dolForm() {
+  if (dolBox) return dolBox;
+  const name = h('input', { class: 'inp', maxlength: 20, placeholder: '캐릭터 이름', 'aria-label': '캐릭터 이름' });
+  const kind = h('select', { class: 'inp', 'aria-label': '역할' }, DOL_KINDS.map((k) => h('option', { value: k }, k)));
+  const text = h('textarea', { class: 'inp', maxlength: 500, rows: 4, placeholder: '생김새, 성격, 쓰고 싶은 스킬을 자유롭게 적어 주세요', 'aria-label': '캐릭터 설명' });
+  const msg = h('p', { class: 'dol-msg', role: 'status' }), send = h('button', { class: 'btn-install' }, '아이디어 보내기');
+  return dolBox = h('form', { class: 'dol', onsubmit: async (e) => {
+    e.preventDefault(); send.disabled = true; msg.className = 'dol-msg';
+    try { await api('/api/dol/ideas', { name: name.value, kind: kind.value, text: text.value }); name.value = text.value = ''; msg.textContent = '고마워요! 아이디어를 잘 받았어요. 또 보내도 돼요 💌'; }
+    catch (ex) { msg.className = 'dol-msg no'; msg.textContent = ex.message; }
+    send.disabled = false;
+  } }, h('b', null, '⚔️ 디톡 오브 레전드(DOL) 준비 중!'), h('p', null, '새 게임에 나올 캐릭터 아이디어를 보내 주세요. 다른 게임이나 만화 캐릭터 말고, 직접 지어낸 캐릭터면 더 좋아요.'), name, kind, text, msg, send);
+}
+const openDol = () => openSheet('⚔️ DOL 캐릭터 아이디어', () => [dolForm(), S.me.admin && h('button', { class: 'btn-line', onclick: openDolList }, '받은 아이디어 보기')], 'sheet-sm');
+async function openDolList() {
+  let r; try { r = await api('/api/dol/ideas'); } catch (ex) { return toast(ex.message); }
+  openSheet(`받은 아이디어 ${r.list.length}개`, () => (r.list.length ? h('div', { class: 'pn' }, r.list.map((x) => h('section', { class: 'pn-i' },
+    h('div', { class: 'pn-h' }, h('b', null, `${x.name} · ${x.kind}`), h('span', null, x.nick)), h('p', { class: 'dol-t' }, x.text)))) : h('p', null, '아직 받은 아이디어가 없어요.')), 'sheet-sm');
+}
+
+// ---------- 닉네임 새로 정하기 ----------
+// 쓸 수 없는 이름이라 임시 이름으로 바뀐 사람은, 새 이름을 정해야 디톡을 쓸 수 있어요
+let nickGate = null;
+function showNickGate() {
+  if (nickGate) return;
+  const inp = h('input', { class: 'inp', maxlength: 12, placeholder: '새 닉네임 (1~12자)', 'aria-label': '새 닉네임' }), err = h('p', { class: 'dol-msg no', role: 'alert' }), ok = h('button', { class: 'btn-install' }, '이 이름으로 할게요');
+  nickGate = h('div', { class: 'overlay nick-gate' }, h('form', { class: 'modal sheet sheet-sm', role: 'dialog', 'aria-modal': 'true', 'aria-label': '닉네임 새로 정하기', onsubmit: async (e) => {
+    e.preventDefault(); ok.disabled = true; err.textContent = '';
+    try { await api('/api/me/nickname', { nickname: inp.value }); closeNickGate(); toast('새 닉네임으로 바꿨어요.'); } catch (ex) { err.textContent = ex.message; ok.disabled = false; }
+  } }, h('div', { class: 'modal-h' }, h('h2', null, '닉네임을 새로 정해 주세요')), h('div', { class: 'sheet-b dol' }, h('p', null, '전에 쓰던 닉네임은 다른 사람이 불편할 수 있어서 쓸 수 없어요. 욕설이나 친구를 놀리는 말은 빼고 지어 주세요.'), inp, err, ok)));
+  document.body.append(nickGate); inp.focus();
+}
+function closeNickGate() { if (nickGate) { nickGate.remove(); nickGate = null; } if (S.me) S.me.nickMust = false; }
+// 관리자: 닉네임 바꾸기
+async function adminNick(uid, name) {
+  const v = prompt(`'${name}' 님의 새 닉네임을 적어 주세요.\n비워 두면 임시 이름이 되고, 들어올 때 본인이 새로 정해야 해요.`, ''); if (v === null) return;
+  try { await api('/api/admin/nickname', { id: uid, nickname: v }); toast('닉네임을 바꿨어요.'); } catch (ex) { toast(ex.message); }
+}
+async function openNickList() {
+  let r; try { r = await api('/api/admin/nicknames'); } catch (ex) { return toast(ex.message); }
+  openSheet('🛡️ 바뀐 닉네임', () => (r.list.length ? h('div', { class: 'pn' }, r.list.map((x) => h('section', { class: 'pn-i' },
+    h('div', { class: 'pn-h' }, h('b', null, `${x.old} → ${x.now}`), h('span', null, x.must ? '새로 정하는 중' : '정했어요')), h('button', { class: 'btn-line', onclick: () => adminNick(x.id, x.now) }, '다시 바꾸기')))) : h('p', null, '바꾼 닉네임이 없어요.')), 'sheet-sm');
 }
 
 function wsSend(obj) {
@@ -1196,11 +1252,12 @@ function openProfile(uid) {
     const blocked = S.blocked.has(uid);
     return h('div', { class: 'profile' },
       avatar('dm', u.id, u.nickname, 96, u.online),
-      h('b', { class: 'pf-name' }, u.nickname), h('span', { class: 'pf-id' }, '@' + u.username),
+      h('b', { class: 'pf-name' }, u.nickname), h('span', { class: 'pf-id' }, u.username && '@' + u.username),
       h('span', { class: 'pf-st' + (u.online ? ' on' : '') }, u.online ? '온라인' : u.lastSeen ? '마지막 접속 ' + ago(u.lastSeen) : '접속 기록 없음'),
       h('div', { class: 'pf-act' },
         !blocked && h('button', { class: 'btn-install', onclick: () => { closeSheet(); openDm(uid); } }, '1:1 대화하기'),
-        h('button', { class: blocked ? 'btn-install' : 'btn-line danger-line', onclick: () => setBlock(uid, !blocked) }, blocked ? '차단 풀기' : '차단하기')));
+        h('button', { class: blocked ? 'btn-install' : 'btn-line danger-line', onclick: () => setBlock(uid, !blocked) }, blocked ? '차단 풀기' : '차단하기'),
+        S.me.admin && h('button', { class: 'btn-line', onclick: () => adminNick(uid, u.nickname) }, '닉네임 바꾸기')));
   }, 'sheet-sm');
 }
 
@@ -1377,7 +1434,9 @@ function connectWs() {
     if (d.type === 'presence') {
       const u = S.users.get(d.userId);
       if (u) { u.online = d.online; u.lastSeen = d.lastSeen; }
-      renderSide(); renderChatHeader(); renderPeople();
+      presenceSoon();
+    } else if (d.type === 'nick') {
+      S.me.nickname = d.nickname; S.me.nickMust = d.must; if (d.must) showNickGate(); else closeNickGate(); renderSide();
     } else if (d.type === 'user') {
       S.users.set(d.user.id, d.user);
       renderRail(); renderSide(); renderChatHeader(); renderPeople(); renderMessages(false); refreshSheet();
@@ -1536,6 +1595,7 @@ async function boot() {
   connectWs();
   restorePush();
   refreshPush();
+  if (S.me.nickMust) showNickGate();
   showPatchNotes(false);
   const wanted = Number(new URLSearchParams(location.search).get('conv'));
   if (wanted && S.convs.has(wanted)) { history.replaceState(null, '', '/'); openConv(wanted); }

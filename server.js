@@ -8,6 +8,7 @@ const { createClient } = require('@libsql/client');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const webpush = require('web-push');
+const BadName = require('./badname');
 const createGames = require('./games');
 const createKartShop = require('./kartshop');
 const createRacerR = require('./racerr');
@@ -118,6 +119,7 @@ CREATE TABLE IF NOT EXISTS msg_stickers (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS msg_stickers_msg ON msg_stickers(message_id);
+CREATE TABLE IF NOT EXISTS dol_ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS votes (
   conv_id INTEGER NOT NULL,
   target_id INTEGER NOT NULL,
@@ -133,7 +135,7 @@ async function initDb() {
   const cols = [['messages', 'edited_at INTEGER'], ['messages', 'deleted INTEGER NOT NULL DEFAULT 0'], ['messages', 'image TEXT'],
     ['messages', 'file TEXT'], ['messages', 'file_name TEXT'], ['messages', 'file_size INTEGER'],
     ['messages', 'reply_to INTEGER'], ['messages', 'sys INTEGER NOT NULL DEFAULT 0'], ['messages', 'sticker TEXT'], ['messages', 'mentions TEXT'],
-    ['users', 'avatar TEXT'], ['members', 'muted_until INTEGER NOT NULL DEFAULT 0']];
+    ['users', 'avatar TEXT'], ['users', 'nick_must INTEGER NOT NULL DEFAULT 0'], ['users', 'nick_old TEXT'], ['members', 'muted_until INTEGER NOT NULL DEFAULT 0']];
   for (const [t, col] of cols) {
     try { await client.execute(`ALTER TABLE ${t} ADD COLUMN ${col}`); } catch { /* 이미 있음 */ }
   }
@@ -142,6 +144,7 @@ async function initDb() {
   await racerR.init();
   await skyIsle.init();
   await pop.init();
+  await fixNicks();
 }
 
 // ---------- 푸시 알림 (Web Push) ----------
@@ -314,7 +317,10 @@ async function markRead(convId, uid, upTo) {
 
 // ---------- 직렬화 ----------
 const USER_COLS = 'id, username, nickname, last_seen, avatar';
-const pubUser = (u) => ({ id: u.id, username: u.username, nickname: u.nickname, online: isOnline(u.id), lastSeen: u.last_seen,
+// 아이디는 로그인할 때 써서 바꿀 수 없으니, 욕이나 놀리는 말이 든 아이디는 다른 사람에게 보이지 않게 해요
+const idSeen = new Map();
+const idOk = (name) => { if (!idSeen.has(name)) idSeen.set(name, name === 'leegen' || !BadName.check(name)); return idSeen.get(name); };
+const pubUser = (u) => ({ id: u.id, username: idOk(u.username) ? u.username : '', nickname: u.nickname, online: isOnline(u.id), lastSeen: u.last_seen,
   avatar: u.avatar ? '/api/avatars/' + u.avatar : null });
 const pubMsg = (m) => ({
   id: m.id, convId: m.conv_id, userId: m.user_id, at: m.created_at,
@@ -510,6 +516,7 @@ const ytMini = createYtMini({ app, auth, bad });
 app.get('/api/username-check', wrap(async (req, res) => {
   const u = String(req.query.u || '').toLowerCase();
   if (!USERNAME_RE.test(u)) return res.json({ ok: false, reason: '영문 소문자, 숫자, _ 로 4~20자여야 해요.' });
+  if (u !== 'leegen' && BadName.check(u)) return res.json({ ok: false, reason: '이 아이디는 쓸 수 없어요. 다른 아이디를 골라 주세요.' });
   if (await get('SELECT 1 AS x FROM users WHERE username = ?', [u])) return res.json({ ok: false, reason: '이미 사용 중인 아이디예요.' });
   res.json({ ok: true });
 }));
@@ -520,6 +527,10 @@ app.post('/api/signup', wrap(async (req, res) => {
   const nickname = String(req.body.nickname || '').trim();
   const password = String(req.body.password || '');
   if (!nickname || [...nickname].length > 12) return bad(res, '닉네임은 1~12자로 입력해 주세요.');
+  if (username !== 'leegen') {
+    const why = BadName.check(nickname, { others: await nicksExcept(0) }) || (BadName.check(username) && '이 아이디는 쓸 수 없어요. 다른 아이디를 골라 주세요.');
+    if (why) return bad(res, why);
+  }
   if (!USERNAME_RE.test(username)) return bad(res, '아이디는 영문 소문자, 숫자, _ 로 4~20자여야 해요.');
   if (password.length < 8 || password.length > 100) return bad(res, '비밀번호는 8자 이상이어야 해요.');
   let id;
@@ -570,6 +581,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT image FROM messages WHERE user_id = ? AND image IS NOT NULL)', args: [id] });
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT file FROM messages WHERE user_id = ? AND file IS NOT NULL)', args: [id] });
     await t.execute({ sql: 'DELETE FROM push_subs WHERE user_id = ?', args: [id] });
+    await t.execute({ sql: 'DELETE FROM dol_ideas WHERE user_id = ?', args: [id] });
     await kartShop.removeUser(t, id);
     await racerR.removeUser(t, id);
     await skyIsle.removeUser(t, id);
@@ -624,15 +636,80 @@ app.post('/api/push/unsubscribe', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- 닉네임 바꾸기 ----------
+const nicksExcept = async (id) => (await all('SELECT nickname FROM users WHERE id <> ? AND nick_must = 0', [id])).map((r) => r.nickname);
+async function setNick(id, nick, must) {
+  const u = await get(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [id]);
+  if (!u) return;
+  await run(`UPDATE users SET nickname = ?, nick_must = ?${must ? ', nick_old = ?' : ''} WHERE id = ?`, must ? [nick, 1, u.nickname, id] : [nick, 0, id]);
+  // "○○ 님이 들어왔어요" 같은 지난 안내 글에 남은 이름도 바꿔요
+  if (u.nickname !== nick) await run('UPDATE messages SET text = REPLACE(text, ?, ?) WHERE sys = 1 AND instr(text, ?) > 0', [u.nickname + ' 님', nick + ' 님', u.nickname + ' 님']);
+  nickMemo.drop(id);
+  for (const [k, v] of sessCache) if (v.uid === id) sessCache.delete(k);
+  broadcast({ type: 'user', user: pubUser({ ...u, nickname: nick }) });
+  sendTo(id, { type: 'nick', nickname: nick, must: !!must });
+}
+// 서버가 켜질 때 지금 있는 닉네임을 모두 검사해서, 걸리면 임시 이름으로 바꾸고 들어올 때 새로 정하게 해요
+async function fixNicks() {
+  const us = await all('SELECT id, username, nickname, nick_must FROM users');
+  let n = 0;
+  for (const u of us) {
+    if (u.nick_must || await kartShop.isAdmin(u.id)) continue;
+    if (!BadName.check(u.nickname, { others: us.filter((o) => o.id !== u.id).map((o) => o.nickname) })) continue;
+    await setNick(u.id, '친구' + u.id, true); n++;
+  }
+  if (n) console.log(`닉네임 ${n}개를 임시 이름으로 바꿨어요.`);
+}
+const nickForm = (req) => String(req.body.nickname || '').trim();
+app.post('/api/me/nickname', auth, wrap(async (req, res) => {
+  const u = await get('SELECT nick_must FROM users WHERE id = ?', [req.user.id]), nick = nickForm(req);
+  if (!u || !u.nick_must) return bad(res, '지금은 닉네임을 바꿀 수 없어요.', 403);
+  if (!nick || [...nick].length > 12) return bad(res, '닉네임은 1~12자로 입력해 주세요.');
+  const why = BadName.check(nick, { others: await nicksExcept(req.user.id) });
+  if (why) return bad(res, why);
+  await setNick(req.user.id, nick, false);
+  res.json({ ok: true });
+}));
+const adminOnly = wrap(async (req, res, next) => ((await kartShop.isAdmin(req.user.id)) ? next() : bad(res, '관리자만 할 수 있어요.', 403)));
+// 관리자: 이름을 비우면 임시 이름으로 바꾸고 본인이 새로 정하게 해요
+app.post('/api/admin/nickname', auth, adminOnly, wrap(async (req, res) => {
+  const id = Number(req.body.id), nick = nickForm(req);
+  if (!(await get('SELECT 1 AS x FROM users WHERE id = ?', [id]))) return bad(res, '없는 친구예요.');
+  if ([...nick].length > 12) return bad(res, '닉네임은 12자까지예요.');
+  if (!nick && await kartShop.isAdmin(id)) return bad(res, '관리자 이름은 직접 적어서 바꿔 주세요.');
+  await setNick(id, nick || '친구' + id, !nick);
+  res.json({ ok: true });
+}));
+app.get('/api/admin/nicknames', auth, adminOnly, wrap(async (req, res) => {
+  res.json({ list: (await all('SELECT id, nickname, nick_old, nick_must FROM users WHERE nick_old IS NOT NULL ORDER BY nick_must DESC, id')).map((r) => ({ id: r.id, now: r.nickname, old: r.nick_old, must: !!r.nick_must })) });
+}));
+
+// ---------- 디톡 오브 레전드(DOL) 캐릭터 아이디어 ----------
+const DOL_KINDS = ['탱커', '전사', '암살자', '마법사', '원거리 딜러', '서포터', '기타'], DOL_DAY = 5;
+app.post('/api/dol/ideas', auth, wrap(async (req, res) => {
+  const one = (v, n) => [...String(v || '').trim()].slice(0, n).join(''), name = one(req.body.name, 20), text = one(req.body.text, 500), kind = DOL_KINDS.includes(req.body.kind) ? req.body.kind : '기타';
+  if (!name) return bad(res, '캐릭터 이름을 적어 주세요.');
+  if ([...text].length < 5) return bad(res, '어떤 캐릭터인지 조금 더 적어 주세요. (5글자 이상)');
+  if (BadName.hardWord(name) || BadName.hardWord(text)) return bad(res, '욕설은 빼고 적어 주세요.');
+  if ((await get('SELECT COUNT(*) AS n FROM dol_ideas WHERE user_id = ? AND created_at > ?', [req.user.id, Date.now() - 86400000])).n >= DOL_DAY) return bad(res, `아이디어는 하루에 ${DOL_DAY}개까지 보낼 수 있어요. 내일 또 보내 주세요!`, 429);
+  await run('INSERT INTO dol_ideas (user_id, name, kind, text, created_at) VALUES (?,?,?,?,?)', [req.user.id, name, kind, text, Date.now()]);
+  res.json({ ok: true });
+}));
+app.get('/api/dol/ideas', auth, adminOnly, wrap(async (req, res) => {
+  res.json({ list: (await all('SELECT i.id, i.user_id, i.name, i.kind, i.text, i.created_at, u.nickname FROM dol_ideas i JOIN users u ON u.id = i.user_id ORDER BY i.id DESC LIMIT 500')).map((r) => ({ id: r.id, uid: r.user_id, nick: r.nickname, name: r.name, kind: r.kind, text: r.text, at: r.created_at })) });
+}));
+
 app.get('/api/state', auth, wrap(async (req, res) => {
   const me = req.user.id;
-  const [users, convs, blk] = await Promise.all([
+  const [users, convs, blk, mine, admin] = await Promise.all([
     all(`SELECT ${USER_COLS} FROM users ORDER BY nickname`),
     loadConvs(me),
-    blocksAll(0)
+    blocksAll(0),
+    get('SELECT nick_must FROM users WHERE id = ?', [me]),
+    kartShop.isAdmin(me)
   ]);
   const blocked = blk.filter((r) => r.user_id === me).map((r) => r.target_id);
-  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username }, users: users.map(pubUser), convs, blocked, yt: ytMini.on() });
+  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username, nickMust: !!(mine && mine.nick_must), admin: admin || undefined }, users: users.map(pubUser), convs, blocked, yt: ytMini.on() });
 }));
 
 app.get('/api/convs/:id/messages', auth, wrap(async (req, res) => {
