@@ -245,10 +245,11 @@ const Kart = (() => {
     return new THREE.Mesh(g, mat);
   }
   function buildGimmicks(scene, T) {
-    const arrows = (bg, fg) => canvasTex(128, 128, (c, w, hh) => { c.fillStyle = bg; c.fillRect(0, 0, w, hh); c.strokeStyle = fg; c.lineWidth = 20; c.lineJoin = 'round'; for (const y of [18, 82]) { c.beginPath(); c.moveTo(20, y + 34); c.lineTo(64, y); c.lineTo(108, y + 34); c.stroke(); } }, true);
+    const arrows = (bg, fg, lw = 20, edge) => canvasTex(128, 128, (c, w, hh) => { c.fillStyle = bg; c.fillRect(0, 0, w, hh); if (edge) { c.fillStyle = edge; c.fillRect(0, 0, 5, hh); c.fillRect(w - 5, 0, 5, hh); } c.strokeStyle = fg; c.lineWidth = lw; c.lineJoin = 'round'; for (const y of [18, 82]) { c.beginPath(); c.moveTo(20, y + 34); c.lineTo(64, y); c.lineTo(108, y + 34); c.stroke(); } }, true);
     const anim = V.gim = { tex: [], rings: [] };
-    const bt = arrows('#0b7bd6', '#d9fbff'), jt = arrows('#ff8a00', '#fff3b0'); anim.tex.push(bt, jt);
-    const bm = new THREE.MeshBasicMaterial({ map: bt, side: THREE.DoubleSide }), jm = new THREE.MeshBasicMaterial({ map: jt, side: THREE.DoubleSide }), sideM = new THREE.MeshLambertMaterial({ color: 0x8a4a12, side: THREE.DoubleSide });
+    const bt = arrows('#0b7bd6', '#d9fbff'), jt = arrows('#2b2f45', '#ff9a1f', 11, '#ff9a1f'); // 점프 패드 바닥은 어둡게: 휴대폰 세로 화면에서 위를 지나면 화면 반이 바닥색이 돼요
+    anim.tex.push(bt, jt);
+    const bm = new THREE.MeshBasicMaterial({ map: bt, side: THREE.DoubleSide }), jm = new THREE.MeshBasicMaterial({ map: jt, side: THREE.DoubleSide }), sideM = new THREE.MeshLambertMaterial({ color: 0x3a3f5c, side: THREE.DoubleSide });
     for (const q of T.pads) {
       const x = (u) => q.lat - q.w / 2 + u * q.w;
       if (q.t === 'boost') { scene.add(patch(T, q.i, q.n, 1, (a, u) => [x(u), 0.1], bm)); continue; }
@@ -1313,7 +1314,7 @@ const Kart = (() => {
   // 카메라 코앞에 온 것은 화면을 통째로 가려요(아이템 상자의 주황색 면 등). 가까워지면 작아지다가 숨어요
   function clearView() {
     const c = V.camera.position, s = (p, up) => clamp((Math.hypot(p.x - c.x, p.y + up - c.y, p.z - c.z) - 2.8) / 1.8, 0, 1);
-    for (const m of V.boxMeshes) { if (!m.visible) continue; const k = s(m.position, 0); m.visible = k > 0; if (k > 0) m.scale.setScalar(k); }
+    for (const m of V.boxMeshes) { if (!m.visible) continue; const k = clamp((m.position.distanceTo(c) - 4) / 3, 0, 1); m.visible = k > 0; if (k > 0) m.scale.setScalar(k); }
     for (const [, hz] of V.hz) hz.m.visible = s(hz.m.position, 0.9) > 0;
     for (const f of V.fx) f.m.visible = s(f.m.position, 0) > 0;
     for (const [, o] of V.others) if (o.km.g.visible && s(o.km.g.position, 0.9) <= 0) o.km.g.visible = false;
