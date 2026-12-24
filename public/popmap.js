@@ -38,6 +38,7 @@
 // 사일런트 솔트 쿠키: 숫자는 최고 레벨 기준 ÷ 1.4. 이펙트(pop/geum_vfx3d.js)의 크기와 시간도 모두 여기 값을 써요
 //   sup.dark 달이 다 검어지는 때(초) · mark 표식(지속, 추가 피해) · red 하이퍼차지 붉은 달(cut 갈라지는 때, ammo 남기는 탄약 비율)
   f('silent', '사일런트 솔트 쿠키', 5, '암살', '말없이 다가가 베고 지나가요. 벤 자리에는 차원의 균열이 벌어져요', 6300 / 1.4, 3.6, 1.35, { k: 'slash', dmg: 1500 / 1.4, sp: 17, range: 2.6, r: 1.1, box: 1 }, 7400, { k: 'moon', name: '검은 달', r: 5, dark: 1.5, life: 3, mark: { t: 5, dmg: 2500 / 1.4 }, red: { r: 6, cut: 1.1, life: 2.6, dmg: 3000 / 1.4, ammo: 0.5 } }, { t: '달의 무게: 달 표식이 있는 상대는 25% 느려지고, 공격이 30% 천천히 다시 차요', moon: { slow: 0.25, lag: 0.3 } });
+  f('namu', '천년나무 쿠키', 5, '탱커', '천 년을 산 숲의 수호자. 땅에서 신성한 뿌리를 뻗고, 뿌리는 벽에 튕겨요', 11200 / 1.4, 2.2, 2.5, { k: 'roots', n: 4, dmg: 560 / 1.4, sp: 6.2, range: 7.5, w: 0.85, gap: 0.95, fan: 0.22, bounce: 3, life: 4.8, near: 0.8, heal: 300 / 1.4 }, 7600, { k: 'vein', name: '천 겹의 맥', r: 6, dmg: 800 / 1.4, waves: 3, wait: 0.55, gap: 0.5, life: 3.4, knock: 0.35 }, { t: '깊은 뿌리: 뿌리가 4개에서 6개로 늘고, 맞은 상대가 1.5초 동안 30% 느려져요', roots: 2, rslow: 0.3 });
   // 관리자만 쓰는 팡이. F에 없어서 상자·뽑기·로봇·도감에는 나오지 않아요
   f('scarlet', '스칼렛 위치', 5, '마법사', '붉은 염력 구체를 던져요. 맞으면 염력이 남아 계속 아파요', 3000, 2.95, 1.6, { k: 'shot', dmg: 1700 / 1.4, sp: 10.5, range: 7.6, r: 0.4, burn: 340 / 1.4 }, 5600, { k: 'hex', name: '카오스 매직', dmg: 1, r: 1.7, t: 5, back: { k: 'shot', sp: 13, range: 15, r: 0.34, home: 99, thru: 1 } }, { t: '염력 보호막: 10초마다 보호막 500을 얻어요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 10 });
   f('doom', '닥터둠', 5, '마법사', '주위의 땅에서 초록 에너지가 솟구쳐요. 벽 너머까지 닿아요', 6000 / 1.4, 2.5, 1.9, { k: 'erupt', dmg: 1400 / 1.4, r: 3.8, range: 3.8, t: 0.05 }, 7500, { k: 'incursion', name: '인커전', dmg: 2200 / 1.4, r: 8, t: 1.7 }, { t: '마녀 소환: 1분마다 마녀 한 명을 불러요. 마녀는 상대를 따라가며 마법을 쏴요 (체력 2000, 공격 350, 셋까지)', witch: { hp: 2000 / 1.4, dmg: 350 / 1.4, rate: 1.3, range: 5.5, spd: 2.5, every: 60, max: 3 } });
@@ -87,6 +88,7 @@
     bang: [{ t: '고리 던지기: 맞은 상대를 1.5초 동안 묶어요. 묶이면 움직이거나 대쉬할 수 없어요 (최고 레벨에서 피해 250)', k: 'bind', aim: 1, dmg: 250 / 1.4, range: 7, sp: 13, r: 0.5, root: 1.5 }, { t: '태풍 부르기: 5초 동안 도는 태풍을 불러요. 안에 든 상대는 빨려 들고, 느려지고, 계속 아파요', k: 'typhoon', aim: 1, range: 5, r: 2.4, s: 5, dps: 170, slow: 0.2, pull: 1 }, { t: '큰 폭탄: 필살기가 터지는 범위가 15% 넓어지고, 변신이 3초 길어져요', supR: 1.15, supT: 3 }, '연쇄 폭발'],
     curls: [{ t: '불화살: 활을 당겨 불화살을 쏴요(400). 어디든 닿으면 크게 터져서 2.6칸 안의 적이 모두 아파요(1400) (최고 레벨 기준)', k: 'arrow', aim: 1, wait: 0.25, dmg: 400 / 1.4, sp: 15, range: 8.5, r: 0.35, mk: 8, blast: { dmg: 1400 / 1.4, r: 2.6, knock: 0.8 } }, { t: '붉은 한 모금: 피를 마시고 5초 동안 35% 빨라지고 공격이 35% 세져요', k: 'blood', wait: 0.6, s: 5, m: 1.35, spd: 1.35 }, { t: '큰 참격: 세 번째 공격의 참격이 60% 커져요', cut: 1.6 }, '끝없는 참격'],
     silent: [{ t: '침묵의 심판: 검을 땅에 꽂아 2.7칸의 침묵의 공간을 만들어요. 꽂는 순간 안에 있던 적은 1.2초 동안 멈추고, 2초 동안 0.5초마다 아파요(250) (최고 레벨 기준)', k: 'hush', r: 2.7, plant: 0.22, s: 2, dps: 500 / 1.4, stun: 1.2 }, { t: '카타콤의 분노: 2.5칸 안에 검은 기운이 하늘에서 세 번 쏟아져요(450씩). 맞은 적은 3초 동안 35% 느려지고, 공격이 40% 천천히 다시 차요 (최고 레벨 기준)', k: 'inkfall', aim: 1, range: 6.5, r: 2.5, s: 1.9, at: 0.5, gap: 0.4, n: 3, dmg: 450 / 1.4, ink: { t: 3, slow: 0.35, lag: 0.4 } }, { t: '갈라진 하늘: 검은 달이 다 물들면 공간까지 베어져요. 차원의 균열이 벌어지며 안에 있는 적에게 1000 피해를 줘요 (최고 레벨 기준)', rift: { dmg: 1000 / 1.4 } }, '붉은 달 (필살기가 붉은 달로 바뀌어요. 달과 함께 6칸 안의 적이 갈라져서 3000 피해를 입고, 남은 공격도 절반이 돼요)'],
+    namu: [{ t: '천년의 숨결: 꿈, 바다, 불, 바람, 얼음의 힘이 섞인 자연의 레이저를 쏴요. 8.5칸 안의 적을 뚫고 벽도 지나가요. 다섯 힘이 차례로 맞아서 모두 2600 피해를 주고, 마지막 얼음에 맞으면 느려져요 (최고 레벨 기준)', k: 'breath', aim: 1, range: 8.5, w: 1.2, n: 5, dmg: 520 / 1.4, fire: 0.42, gap: 0.15, life: 1.55, slow: 0.35 }, { t: '천년의 고목: 9초 동안 체력 4200짜리 고목을 세워요. 상대 총알을 막아 주고, 2.8칸 안의 우리 편은 1초마다 400씩 회복해요. 우리 편이 맞는 피해의 40%도 대신 받아요. 체력이 다하면 부서져요 (최고 레벨 기준)', k: 'tree', r: 2.8, range: 2.8, hp: 4200 / 1.4, s: 9, rate: 0.5, healr: 200 / 1.4, take: 0.4 }, { t: '고목의 축복: 필살기를 쓰면 6칸 안의 우리 편에게 4초 동안 고목의 생명력 방어막을 줘요. 피해를 1800까지 막아요 (최고 레벨 기준)', sap: { n: 1800 / 1.4, s: 4 } }, '세계수의 부름 (필살기가 더 넓어지고 에너지파가 한 번 더 와요)'],
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
   };
   for (const x of F) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
@@ -230,5 +232,20 @@
   }
   // 축구공: [처음 빠르기, 0.05초마다 남는 빠르기, 굴러가는 칸]. 보통 슛은 짧게, 필살기 슛은 멀리
   const KICK = { n: [16, 0.885, 6.8], s: [20, 0.955, 21] }, BALLR = 0.46;
-  return { KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
+  // 천년나무 쿠키: 뿌리 하나가 지나갈 길. 벽에 닿으면 튕겨서 이어져요. P = 꺾이는 점들, at = 점마다 지나온 길이, bump = 부딪힌 자리 [길이, x, y]
+  function trace(wall, x, y, an, L, max) {
+    let dx = Math.cos(an), dy = Math.sin(an), s = 0, b = 0; const G = 0.3, P = [[x, y]], bump = [], put = (nx, ny) => { const q = P[P.length - 1]; if (Math.hypot(nx - q[0], ny - q[1]) > 0.05) P.push([nx, ny]); };
+    while (s < L) {
+      const nx = x + dx * 0.1, ny = y + dy * 0.1, ex = nx + Math.sign(dx) * G, ey = ny + Math.sign(dy) * G; let hx = wall(ex, y), hy = wall(x, ey); if (!hx && !hy && wall(ex, ey)) { if (Math.abs(dx) > Math.abs(dy)) hx = true; else hy = true; }
+      if (hx || hy) { bump.push([s, hx ? ex : x, hy ? ey : y]); put(x, y); if (++b > max) break; if (hx) dx = -dx; if (hy) dy = -dy; s += 0.02; continue; }
+      x = nx; y = ny; s += 0.1;
+    }
+    put(x, y); if (P.length < 2) P.push([x + dx * 0.3, y + dy * 0.3]); const at = [0]; for (let i = 1; i < P.length; i++) at.push(at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, at, T: at[at.length - 1], bump };
+  }
+  function rootLines(wall, x, y, an, a, n, L) { // 옆으로 벌어져서 시작해요. 옆이 벽이면 벽 앞까지만
+    const c = -Math.sin(an), d = Math.cos(an), out = [];
+    for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
+    return out;
+  }
+  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, solid, free, move, HALF, mulberry };
 });
