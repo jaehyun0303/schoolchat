@@ -275,7 +275,7 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   }
   await connect(a); await connect(b);
   // 같이하기 방
-  send(a, { a: 'mk', mode: 'gem', f: 'comet' }); const r = await wait(a, (e) => e.a === 'room', '방'); assert.equal(r.ps[0].f, 'pencil', '없는 팡이는 못 써요');
+  const had = (await call(a.cookie, '/api/pop/me')).json.f; send(a, { a: 'mk', mode: 'gem', f: P.F.find((f) => !had[f.id]).id }); // 뽑기에서 뭐가 나왔든 아직 없는 팡이 const r = await wait(a, (e) => e.a === 'room', '방'); assert.equal(r.ps[0].f, 'pencil', '없는 팡이는 못 써요');
   send(b, { a: 'jn', code: 'ZZZZZ' }); await wait(b, (e) => e.a === 'no', '없는 방'); send(b, { a: 'jn', code: r.code.toLowerCase(), f: 'pencil' }); await wait(a, (e) => e.a === 'room' && e.ps.length === 2, '친구');
   send(b, { a: 'go' }); await sleep(200); assert.ok(!b.ev.some((e) => e.a === 'start'), '방장만 시작'); send(a, { a: 'go' });
   const sa = await wait(a, (e) => e.a === 'start', '시작'), sb = await wait(b, (e) => e.a === 'start', '시작'); assert.equal(sa.team, sb.team); assert.equal(sa.ps.filter((p) => p.bot).length, 4);
