@@ -18,11 +18,12 @@ function mat(THREE, name, base, body, o = {}) {
   };
   if (o.uv) m.defines = { USE_UV: '' }; return m;
 }
-const HAIR = `float fl=smoothstep(.86,.39,bP.y);vec3 q=vec3(bP.x*5.,bP.y*3.4+uB*.10,bP.z*5.);float a=bf(q+bf(q*1.4+uB*.05)*1.5),b=bf(q*1.7+vec3(4.,-uB*.07,2.));
-vec3 dp=mix(vec3(.008,.008,.050),vec3(.030,.018,.13),a);col=mix(dp,vec3(.20,.035,.36),smoothstep(.46,.72,a)*.9);col=mix(col,vec3(.012,.14,.36),smoothstep(.48,.74,b)*.85);col+=vec3(.70,.18,.42)*pow(smoothstep(.54,.80,a*.6+b*.5),2.)*.6;float up=normalize(vNormal).y;col*=.55+.6*smoothstep(-.5,.8,up);
-float arm=pow(1.-abs(bf(q*.9+vec3(uB*.04))*2.-1.),9.);em+=vec3(.50,.60,1.)*arm*.26+col*.55;
-vec3 g=bP*40.;g.y+=uB*.35;float s=bs(g,.66,uB)*1.3+bs(g*2.1+5.,.70,uB*1.3)*.9;em+=mix(vec3(1.,.93,.75),vec3(.7,.92,1.),step(.5,bh(floor(g))))*s*1.7;
-float tip=smoothstep(.44,.36,bP.y)+smoothstep(.215,.285,length(bP.xz+vec2(0.,.01)));em+=mix(vec3(.10,.55,.95),vec3(1.,.72,.30),smoothstep(.45,.62,b))*clamp(tip,0.,1.)*.55;em+=vec3(.30,.45,1.)*fr*.62;`;
+const HAIR = `float tp=bU.x,mid=smoothstep(.12,.62,tp);vec3 q=vec3(bP.x*4.2,bP.y*3.+uB*.045,bP.z*4.2);float a=bf(q+bf(q*1.3+uB*.03)*1.2),b=bf(q*1.6+vec3(4.,-uB*.04,2.));
+col=mix(vec3(.007,.012,.070),vec3(.014,.020,.115),a);col=mix(col,vec3(.110,.022,.270),smoothstep(.34,.62,a)*(.35+.65*mid));col=mix(col,vec3(.270,.040,.420),smoothstep(.50,.74,b)*(.25+.75*mid)*.8);
+float ln=abs(bf(q*vec3(1.1,.8,1.1)+vec3(7.,1.,3.))*2.-1.),bolt=exp(-ln*26.),halo=exp(-ln*9.)*smoothstep(.42,.62,a)*(.25+.75*mid);col=mix(col,vec3(.06,.18,.62),halo*.5);em+=vec3(.45,.75,1.)*bolt*smoothstep(.42,.60,a)*(.3+.7*mid)*.75+vec3(.55,.25,.95)*halo*.08;
+float cy=smoothstep(.66,.97,tp);col=mix(col,vec3(.02,.42,.72),cy*.9);col=mix(col,vec3(.12,.95,1.),smoothstep(.80,1.,tp)*.85);em+=vec3(.05,.62,.85)*cy*cy*.75;
+vec3 g=bP*38.;g.y+=uB*.12;float s=bs(g,.72,uB)*1.2+bs(g*2.1+5.,.66,uB*1.3)*.9;em+=vec3(.92,.95,1.)*s*(1.-cy*.6)*1.5;
+vec3 N=normalize(vNormal),Vv=normalize(vViewPosition);float hl=pow(max(dot(N,normalize(Vv+vec3(-.25,.85,.25))),0.),26.);em+=vec3(.26,.32,.85)*hl*.20+vec3(.16,.26,.95)*fr*.36+col*.26;`;
 const CLOTH = (c, tex) => `float n=bf(bP*9.+vec3(0.,uB*.03,0.));vec3 d0=${c};col=mix(d0,d0*vec3(1.9,1.5,1.7),smoothstep(.35,.75,n));col=mix(col,vec3(.20,.10,.42),smoothstep(.56,.8,n)*.55);${tex ? `vec4 t=texture2D(uTex,${tex});float tw=.75+.25*sin(uB*1.7+bP.x*40.+bP.y*23.);col=mix(col,vec3(1.,.80,.42),t.r*.92);em+=vec3(1.,.72,.32)*t.r*.42*tw+vec3(.75,.88,1.)*t.g*1.25*(.6+.4*sin(uB*2.3+bP.x*60.+bP.y*41.));` : ''}em+=vec3(.16,.26,.75)*fr*.55+col*.10;`;
 // 별자리 그림: 빨강 = 금빛 선과 별, 초록 = 작은 별
 const CONS = [[[0, 0], [0.9, 0.35], [1.7, 0.1], [2.5, 0.75], [2.2, 1.7], [3.4, 1.9], [3.6, 0.95], [2.5, 0.75]], [[0, 0.4], [0.8, 0], [1.6, 0.5], [2.3, 0], [3.1, 0.5]], [[0, 0], [0.5, 0.9], [0.3, 1.8], [1.3, 1.5], [0.5, 0.9]], [[0, 1.2], [0.8, 0.7], [1.7, 0.9], [2.1, 0], [1.7, 0.9], [2.4, 1.7]], [[0.8, 0], [0, 0.8], [0.8, 1.7], [1.6, 0.8], [0.8, 0], [0.8, 1.7]]];
@@ -40,44 +41,47 @@ function stars(THREE, w, h, k, seed, moons) {
 const FN = 1024;
 function face(mode, glow) {
   const c = document.createElement('canvas'); c.width = c.height = FN; const x = c.getContext('2d'), P = (u, v) => [(u + 0.2) / 0.4 * FN, (0.9 - v) / 0.4 * FN], K = FN / 0.4;
-  x.fillStyle = glow ? '#000' : '#ffe0c9'; x.fillRect(0, 0, FN, FN);
-  if (!glow) for (const s of [-1, 1]) { const [X, Y] = P(s * 0.088, 0.622), g = x.createRadialGradient(X, Y, 0, X, Y, 0.036 * K); g.addColorStop(0, 'rgba(255,122,130,.42)'); g.addColorStop(1, 'rgba(255,122,130,0)'); x.fillStyle = g; x.fillRect(X - 200, Y - 200, 400, 400); }
-  const open = { base: 0.90, smirk: 0.80, awe: 1.1, hurt: 0.7, shut: 0 }[mode];
+  x.fillStyle = glow ? '#000' : '#ffdcc2'; x.fillRect(0, 0, FN, FN); x.lineCap = x.lineJoin = 'round';
+  if (!glow) for (const s of [-1, 1]) { const [X, Y] = P(s * 0.092, 0.606), g = x.createRadialGradient(X, Y, 0, X, Y, 0.032 * K); g.addColorStop(0, 'rgba(255,120,110,.26)'); g.addColorStop(1, 'rgba(255,120,110,0)'); x.fillStyle = g; x.fillRect(X - 200, Y - 200, 400, 400); }
+  const open = { base: 0.94, smirk: 0.80, awe: 1.12, hurt: 0.66, shut: 0 }[mode], EY = 0.648;
   for (const s of [-1, 1]) {
-    const [X, Y] = P(s * 0.066, 0.668), W = 0.036 * K, H = 0.041 * K * open; x.save(); x.translate(X, Y); x.scale(s, 1); // 여기서 +x = 얼굴 바깥쪽
-    const lid = () => { x.beginPath(); x.moveTo(-W * 0.92, H * 0.10); x.bezierCurveTo(-W * 0.72, -H * 0.92, W * 0.30, -H * 1.22, W * 1.02, -H * 0.28); };
+    const [X, Y] = P(s * 0.071, EY), W = 0.0385 * K, H0 = 0.0365 * K, H = H0 * open; x.save(); x.translate(X, Y); x.scale(s, 1); // +x = 얼굴 바깥쪽
+    const top = () => { x.moveTo(-W * 1.0, H * 0.34); x.bezierCurveTo(-W * 0.86, -H * 0.62, -W * 0.18, -H * 1.12, W * 0.38, -H * 0.98); x.bezierCurveTo(W * 0.74, -H * 0.88, W * 0.96, -H * 0.52, W * 1.04, -H * 0.10); };
     if (open) {
-      x.save(); lid(); x.bezierCurveTo(W * 1.0, H * 0.62, W * 0.42, H * 1.06, -W * 0.08, H * 1.02); x.bezierCurveTo(-W * 0.56, H * 0.98, -W * 0.86, H * 0.62, -W * 0.92, H * 0.10); x.closePath();
-      if (!glow) { const g = x.createLinearGradient(0, -H, 0, H); g.addColorStop(0, '#c9c6e8'); g.addColorStop(0.4, '#fbfaff'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fill(); } x.clip();
-      // 은하 눈: 남보라 → 보라 → 하늘색, 나선 팔과 별
-      const r = W * 0.80, ry = 0.041 * K * 0.98, cx = W * 0.02, cy = H * 0.02; x.save(); x.translate(cx, cy); x.scale(1, ry / r); x.beginPath(); x.arc(0, 0, r, 0, 7); x.clip(); let g = x.createLinearGradient(0, -r, 0, r); g.addColorStop(0, '#0b0730'); g.addColorStop(0.42, '#3b1c96'); g.addColorStop(0.72, '#2f7df0'); g.addColorStop(1, '#8ff6ff'); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2);
-      x.globalCompositeOperation = 'lighter'; for (let a = 0; a < 2; a++) for (let i = 0; i < 90; i++) { const q = i / 90, an = a * Math.PI + q * 5.2, d = r * (0.12 + q * 0.80), X1 = Math.cos(an) * d, Y1 = Math.sin(an) * d * 0.86, w = r * (0.24 - q * 0.10); g = x.createRadialGradient(X1, Y1, 0, X1, Y1, w); g.addColorStop(0, ['rgba(255,150,232,.17)', 'rgba(120,226,255,.17)'][a]); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X1 - w, Y1 - w, w * 2, w * 2); }
-      g = x.createRadialGradient(0, 0, 0, 0, 0, r * 0.40); g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(0.35, 'rgba(255,205,150,.75)'); g.addColorStop(1, 'rgba(255,120,220,0)'); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2);
-      for (let i = 0; i < 46; i++) { const a = R(i + 2) * 6.28, d = Math.sqrt(R(i + 60)) * r * 0.94; x.fillStyle = `rgba(255,255,255,${0.4 + R(i) * 0.6})`; x.beginPath(); x.arc(Math.cos(a) * d, Math.sin(a) * d, 0.9 + R(i + 30) ** 3 * 3.2, 0, 7); x.fill(); } x.globalCompositeOperation = 'source-over';
-      x.strokeStyle = glow ? '#4a34c8' : '#0a0628'; x.lineWidth = r * 0.13; x.beginPath(); x.arc(0, 0, r * 0.95, 0, 7); x.stroke(); x.restore();
-      if (!glow) { g = x.createLinearGradient(0, -H, 0, -H * 0.2); g.addColorStop(0, 'rgba(20,10,60,.55)'); g.addColorStop(1, 'rgba(20,10,60,0)'); x.fillStyle = g; x.fillRect(-W * 2, -H * 1.3, W * 4, H * 1.2); }
-      x.fillStyle = '#fff'; const sp = (X1, Y1, d) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? d * 0.34 : d; x[i ? 'lineTo' : 'moveTo'](X1 + Math.sin(a) * q, Y1 - Math.cos(a) * q); } x.fill(); }; sp(-s * r * 0.34, -ry * 0.44, r * 0.34); x.beginPath(); x.arc(s * r * 0.36, ry * 0.42, r * 0.11, 0, 7); x.fill(); x.restore();
+      x.save(); x.beginPath(); top(); x.bezierCurveTo(W * 0.98, H * 0.52, W * 0.62, H * 0.96, W * 0.08, H * 1.0); x.bezierCurveTo(-W * 0.44, H * 1.0, -W * 0.84, H * 0.78, -W * 1.0, H * 0.34); x.closePath();
+      if (!glow) { const g = x.createLinearGradient(0, -H, 0, H); g.addColorStop(0, '#b9b4dc'); g.addColorStop(0.38, '#f6f3ff'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fill(); } x.clip();
+      // 은하 눈: 짙은 남색 테두리, 보라와 파랑, 가운데서 휘도는 은하
+      const r = H0 * 0.86, cx = -W * 0.02, cy = -H * 0.02; x.save(); x.translate(cx, cy); x.beginPath(); x.arc(0, 0, r, 0, 7); x.clip(); let g = x.createLinearGradient(0, -r, 0, r); g.addColorStop(0, '#150c46'); g.addColorStop(0.45, '#3a2590'); g.addColorStop(0.78, '#3f6fdc'); g.addColorStop(1, '#7fd2ff'); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2);
+      x.globalCompositeOperation = 'lighter'; for (let a = 0; a < 2; a++) for (let i = 0; i < 90; i++) { const q = i / 90, an = a * Math.PI + q * 5.4 - 0.6, d = r * (0.08 + q * 0.62), X1 = s * Math.cos(an) * d, Y1 = Math.sin(an) * d * 0.88, w = r * (0.17 - q * 0.07); g = x.createRadialGradient(X1, Y1, 0, X1, Y1, w); g.addColorStop(0, ['rgba(255,190,205,.24)', 'rgba(190,175,255,.22)'][a]); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X1 - w, Y1 - w, w * 2, w * 2); }
+      g = x.createRadialGradient(0, 0, 0, 0, 0, r * 0.30); g.addColorStop(0, 'rgba(255,248,226,1)'); g.addColorStop(0.4, 'rgba(255,205,170,.7)'); g.addColorStop(1, 'rgba(255,130,200,0)'); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2);
+      for (let i = 0; i < 34; i++) { const a = R(i + 2) * 6.28, d = Math.sqrt(R(i + 60)) * r * 0.92; x.fillStyle = `rgba(255,255,255,${0.35 + R(i) * 0.6})`; x.beginPath(); x.arc(Math.cos(a) * d, Math.sin(a) * d, 0.8 + R(i + 30) ** 3 * 2.6, 0, 7); x.fill(); } x.globalCompositeOperation = 'source-over';
+      x.strokeStyle = glow ? '#20146a' : '#120a38'; x.lineWidth = r * 0.17; x.beginPath(); x.arc(0, 0, r * 0.94, 0, 7); x.stroke(); x.restore();
+      if (!glow) { g = x.createLinearGradient(0, -H * 1.05, 0, -H * 0.25); g.addColorStop(0, 'rgba(14,8,46,.72)'); g.addColorStop(1, 'rgba(14,8,46,0)'); x.fillStyle = g; x.fillRect(-W * 2, -H * 1.3, W * 4, H * 1.2); }
+      x.fillStyle = '#fff'; x.beginPath(); x.ellipse(-s * r * 0.34, -r * 0.42, r * 0.17, r * 0.20, 0, 0, 7); x.fill(); x.beginPath(); x.arc(s * r * 0.42, r * 0.44, r * 0.085, 0, 7); x.fill(); x.restore();
     }
-    if (!glow) { // 속눈썹, 눈썹
-      x.lineCap = 'round'; x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = '#1c1238';
-      if (open) { x.beginPath(); x.moveTo(-W * 0.98, H * 0.16); x.bezierCurveTo(-W * 0.78, -H * 0.98, W * 0.28, -H * 1.36, W * 1.10, -H * 0.34); x.lineTo(W * 1.42, -H * 0.58); x.bezierCurveTo(W * 1.26, -H * 0.16, W * 1.10, -H * 0.02, W * 0.98, H * 0.06); x.bezierCurveTo(W * 0.78, -H * 0.62, W * 0.10, -H * 0.98, -W * 0.50, -H * 0.58); x.bezierCurveTo(-W * 0.78, -H * 0.36, -W * 0.90, -H * 0.02, -W * 0.98, H * 0.16); x.fill(); x.lineWidth = K * 0.0012; x.strokeStyle = 'rgba(90,40,70,.75)'; x.beginPath(); x.moveTo(-W * 0.35, H * 1.03); x.quadraticCurveTo(W * 0.35, H * 1.14, W * 0.86, H * 0.52); x.stroke(); x.strokeStyle = 'rgba(150,80,90,.6)'; x.beginPath(); x.moveTo(-W * 0.6, -H * 1.12); x.quadraticCurveTo(W * 0.2, -H * 1.55, W * 1.0, -H * 0.86); x.stroke(); }
-      else { x.lineWidth = K * 0.0042; x.beginPath(); x.moveTo(-W * 0.9, W * 0.05); x.quadraticCurveTo(W * 0.1, W * 0.6, W * 1.15, -W * 0.05); x.stroke(); }
-      const up = { base: 0.001, smirk: s > 0 ? -0.010 : 0.003, awe: -0.010, hurt: 0.004, shut: -0.002 }[mode] * K, inn = { base: 0.0065, smirk: 0.009, awe: -0.004, hurt: 0.010, shut: 0 }[mode] * K, B = -0.041 * K * 1.62 + up; x.fillStyle = '#2b1f5e'; x.beginPath(); x.moveTo(-W * 0.82, B + inn + K * 0.004); x.quadraticCurveTo(W * 0.1, B - K * 0.0105, W * 1.22, B + K * 0.004); x.quadraticCurveTo(W * 0.15, B - K * 0.0025, -W * 0.80, B + inn + K * 0.0105); x.fill();
+    if (!glow) {
+      if (open) { x.fillStyle = '#170f30'; x.beginPath(); x.moveTo(-W * 1.05, H * 0.40); x.bezierCurveTo(-W * 0.94, -H * 0.72, -W * 0.20, -H * 1.34, W * 0.42, -H * 1.20); x.bezierCurveTo(W * 0.82, -H * 1.10, W * 1.08, -H * 0.74, W * 1.34, -H * 0.50); x.bezierCurveTo(W * 1.22, -H * 0.34, W * 1.14, -H * 0.16, W * 1.07, H * 0.06); x.bezierCurveTo(W * 0.96, -H * 0.40, W * 0.72, -H * 0.78, W * 0.36, -H * 0.88); x.bezierCurveTo(-W * 0.20, -H * 1.0, -W * 0.78, -H * 0.52, -W * 1.05, H * 0.40); x.fill();
+        x.strokeStyle = 'rgba(96,52,62,.8)'; x.lineWidth = K * 0.0013; x.beginPath(); x.moveTo(-W * 0.36, H * 1.02); x.quadraticCurveTo(W * 0.40, H * 1.16, W * 0.92, H * 0.44); x.stroke(); x.strokeStyle = 'rgba(176,106,92,.75)'; x.lineWidth = K * 0.0014; x.beginPath(); x.moveTo(-W * 0.78, -H * 0.86); x.quadraticCurveTo(-W * 0.06, -H * 1.62, W * 0.98, -H * 1.08); x.stroke(); }
+      else { x.strokeStyle = '#170f30'; x.lineWidth = K * 0.0046; x.beginPath(); x.moveTo(-W * 0.92, 0); x.quadraticCurveTo(W * 0.1, W * 0.55, W * 1.12, -W * 0.08); x.stroke(); }
+      // 굵고 곧은 눈썹: 안쪽이 낮아요
+      const up = { base: 0, smirk: s > 0 ? 0.010 : -0.002, awe: 0.011, hurt: -0.002, shut: 0.001 }[mode] * K, inn = { base: 0, smirk: -0.003, awe: 0.004, hurt: -0.005, shut: 0 }[mode] * K, B = -0.0465 * K - up; x.fillStyle = '#1b1440'; x.beginPath(); x.moveTo(-W * 0.90, B - inn - K * 0.0005); x.bezierCurveTo(-W * 0.40, B - K * 0.0135, W * 0.40, B - K * 0.0205, W * 1.22, B - K * 0.0065); x.bezierCurveTo(W * 0.60, B - K * 0.0095, W * 0.02, B - K * 0.0030, -W * 0.72, B - inn + K * 0.0100); x.quadraticCurveTo(-W * 1.0, B - inn + K * 0.0085, -W * 0.90, B - inn - K * 0.0005); x.fill();
+      for (const [u, v, d] of [[0.55, 1.50, 3.2], [0.98, 1.30, 2.3], [0.16, 1.62, 2]]) { x.fillStyle = 'rgba(255,255,255,.92)'; x.beginPath(); x.arc(W * u, H0 * v, d, 0, 7); x.fill(); } // 볼의 작은 별빛
     } x.restore();
   }
-  if (!glow) { x.strokeStyle = '#8a3b4a'; x.fillStyle = '#7c2b3d'; x.lineWidth = K * 0.0024; x.lineCap = 'round'; const m = (a, b, c1, d) => { x.beginPath(); x.moveTo(...P(a, b)); x.quadraticCurveTo(...P(c1, d), ...P(-a, b)); };
-    if (mode === 'smirk') { x.beginPath(); x.moveTo(...P(-0.020, 0.588)); x.bezierCurveTo(...P(-0.004, 0.578), ...P(0.018, 0.580), ...P(0.034, 0.600)); x.bezierCurveTo(...P(0.026, 0.574), ...P(0.004, 0.566), ...P(-0.020, 0.588)); x.fillStyle = '#fffdfa'; x.fill(); x.stroke(); }
-    else if (mode === 'awe') { x.beginPath(); x.ellipse(...P(0, 0.584), K * 0.009, K * 0.011, 0, 0, 7); x.fill(); } else if (mode === 'hurt') { x.beginPath(); x.moveTo(...P(-0.018, 0.584)); x.quadraticCurveTo(...P(0, 0.598), ...P(0.018, 0.584)); x.lineTo(...P(0.014, 0.579)); x.quadraticCurveTo(...P(0, 0.588), ...P(-0.014, 0.579)); x.closePath(); x.fillStyle = '#fff6f0'; x.fill(); x.stroke(); } else { m(-0.017, 0.590, 0, 0.580); x.stroke(); }
-    const [X, Y] = P(0.002, 0.632); x.strokeStyle = 'rgba(214,120,100,.7)'; x.lineWidth = K * 0.0014; x.beginPath(); x.moveTo(X - 6, Y); x.quadraticCurveTo(X, Y + 7, X + 7, Y); x.stroke(); }
+  if (!glow) { x.strokeStyle = '#7d3a3c'; x.lineWidth = K * 0.0026;
+    if (mode === 'smirk') { x.beginPath(); x.moveTo(...P(-0.026, 0.574)); x.bezierCurveTo(...P(-0.006, 0.566), ...P(0.020, 0.568), ...P(0.040, 0.590)); x.bezierCurveTo(...P(0.030, 0.559), ...P(0.004, 0.551), ...P(-0.026, 0.574)); x.fillStyle = '#fffdfa'; x.fill(); x.stroke(); }
+    else if (mode === 'awe') { x.fillStyle = '#7c2b3d'; x.beginPath(); x.ellipse(...P(0, 0.570), K * 0.010, K * 0.011, 0, 0, 7); x.fill(); } else if (mode === 'hurt') { x.beginPath(); x.moveTo(...P(-0.022, 0.570)); x.quadraticCurveTo(...P(0, 0.585), ...P(0.022, 0.570)); x.lineTo(...P(0.017, 0.563)); x.quadraticCurveTo(...P(0, 0.573), ...P(-0.017, 0.563)); x.closePath(); x.fillStyle = '#fff6f0'; x.fill(); x.stroke(); }
+    else { x.beginPath(); x.moveTo(...P(-0.033, 0.576)); x.bezierCurveTo(...P(-0.014, 0.569), ...P(0.014, 0.568), ...P(0.034, 0.579)); x.stroke(); x.strokeStyle = 'rgba(190,100,90,.45)'; x.lineWidth = K * 0.0016; x.beginPath(); x.moveTo(...P(-0.009, 0.560)); x.quadraticCurveTo(...P(0, 0.557), ...P(0.009, 0.560)); x.stroke(); }
+    const [X, Y] = P(0.001, 0.624); x.strokeStyle = 'rgba(206,120,96,.75)'; x.lineWidth = K * 0.0014; x.beginPath(); x.moveTo(X - 7, Y); x.quadraticCurveTo(X, Y + 7, X + 8, Y); x.stroke(); }
   return c;
 }
 export function prep(THREE, g) {
   const S = g.scene, tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, robe = { uTex: { value: stars(THREE, 1024, 512, 34, 3, 12) } }, small = { uTex: { value: stars(THREE, 1024, 256, 30, 41, 0) } }, D2 = 'uniform sampler2D uTex;', two = THREE.DoubleSide;
-  const NAVY = 'vec3(.018,.026,.115)', faces = {}, eye = { value: 0.55 };
+  const NAVY = 'vec3(.018,.026,.115)', faces = {}, eye = { value: 0.30 };
   const faceM = (mode) => faces[mode] || (faces[mode] = mat(THREE, 'face', 0xffffff, 'vec4 gl=texture2D(uGlow,bU);em+=gl.rgb*uEye+col*vec3(.24,.17,.17);col*=vec3(1.,.985,.97);', { map: tex(face(mode)), uv: 1, decl: 'uniform sampler2D uGlow;uniform float uEye;', u: { uGlow: { value: tex(face(mode, true)) }, uEye: eye } }));
   const M = {
     face: faceM('base'), skin: mat(THREE, 'skin', 0xffe0c9, 'em+=col*vec3(.24,.17,.17);'), tunic: mat(THREE, 'tunic', 0xf3ecdf, 'col*=.93+.07*sin(bP.y*160.);'), pants: mat(THREE, 'pants', 0x1a1c44, ''), boot: mat(THREE, 'boot', 0x2a2258, 'em+=vec3(.2,.3,.9)*fr*.35;'),
-    hair: mat(THREE, 'hair', 0xffffff, HAIR, { move: 'float hk=smoothstep(.59,.38,position.y);transformed+=normal*hk*sin(uB*2.2+position.x*14.+position.y*20.)*.0035;' }),
+    hair: mat(THREE, 'hair', 0xffffff, HAIR, { uv: 1, move: 'float hk=smoothstep(.59,.38,position.y);transformed+=normal*hk*sin(uB*1.8+position.x*12.+position.y*14.)*.003;' }),
     robe: mat(THREE, 'robe', 0xffffff, CLOTH(NAVY, 'vec2(bU.x*2.,1.-bU.y)'), { uv: 1, side: two, u: robe, decl: D2 }), robe2: mat(THREE, 'robe2', 0xffffff, CLOTH(NAVY), { side: two }), cape: mat(THREE, 'cape', 0xffffff, CLOTH('vec3(.045,.030,.20)', 'vec2(bU.x*1.,1.-bU.y)'), { uv: 1, side: two, u: small, decl: D2 }), sleeve: mat(THREE, 'sleeve', 0xffffff, CLOTH(NAVY, 'vec2(bU.x*.5,1.-bU.y)'), { uv: 1, side: two, u: small, decl: D2 }),
     lining: mat(THREE, 'lining', 0xffffff, 'float n=bf(bP*8.+vec3(uB*.05));col=mix(vec3(.05,.20,.42),vec3(.30,.10,.52),smoothstep(.35,.7,n));em+=col*.45+vec3(1.,.95,.8)*bs(bP*60.,.86,uB);', { side: two }),
     gold: mat(THREE, 'gold', 0xffc95c, 'col=mix(vec3(.80,.42,.09),vec3(1.,.80,.36),.5+.5*normalize(vNormal).y);em+=vec3(1.,.72,.3)*(fr*.55+.10);'), star: mat(THREE, 'star', 0xfff0b8, 'em+=vec3(1.,.80,.36)*(.42+.2*sin(uB*2.4));', { side: two }),
@@ -89,12 +93,12 @@ export function prep(THREE, g) {
   // 머리카락을 감싸는 별빛 기운: 바깥으로 조금 부풀린 겉껍질 두 겹
   const aura = new THREE.ShaderMaterial({ uniforms: { uB: T }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, toneMapped: false, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
-varying vec3 vN,vV,bP;uniform float uB;void main(){bP=position;vec3 objectNormal=normal;
+varying vec3 vN,vV,bP;varying float tp;uniform float uB;void main(){bP=position;tp=uv.x;vec3 objectNormal=normal;
 #include <skinbase_vertex>
 #include <skinnormal_vertex>
-vec3 transformed=position+normal*(.012+.008*sin(uB*2.+position.y*26.+position.x*17.));
+vec3 transformed=position+normal*(.003+.007*smoothstep(.60,.95,uv.x)+.003*sin(uB*2.+position.y*26.));
 #include <skinning_vertex>
-vN=normalMatrix*objectNormal;vec4 m=modelViewMatrix*vec4(transformed,1.);vV=-m.xyz;gl_Position=projectionMatrix*m;}`, fragmentShader: `varying vec3 vN,vV,bP;uniform float uB;${NOISE}void main(){float f=abs(dot(normalize(vN),normalize(vV))),n=bf(bP*vec3(9.,6.,9.)+vec3(0.,uB*.35,0.));vec3 c=mix(vec3(.16,.30,1.),vec3(.75,.25,.95),smoothstep(.35,.65,n));gl_FragColor=vec4(c*smoothstep(.0,.9,f)*(.05+n*.6)*.55,1.);}` });
+vN=normalMatrix*objectNormal;vec4 m=modelViewMatrix*vec4(transformed,1.);vV=-m.xyz;gl_Position=projectionMatrix*m;}`, fragmentShader: `varying vec3 vN,vV,bP;varying float tp;uniform float uB;${NOISE}void main(){float f=abs(dot(normalize(vN),normalize(vV))),n=bf(bP*vec3(9.,6.,9.)+vec3(0.,uB*.35,0.));vec3 c=mix(vec3(.16,.30,1.),vec3(.75,.25,.95),smoothstep(.35,.65,n));float k=smoothstep(.62,.95,tp);gl_FragColor=vec4((mix(c*.25*n,vec3(.05,.72,1.)*(.75+.3*n),k))*pow(f,1.3)*(.25+.75*k),1.);}` });
   aura.onBeforeRender = tick; if (hair) { const a = new THREE.SkinnedMesh(hair.geometry, aura); a.name = 'by_aura'; a.bind(hair.skeleton, hair.bindMatrix); a.frustumCulled = false; a.renderOrder = 1; hair.parent.add(a);
     // 머리에서 피어올라 뒤로 흐르는 별가루 (머리뼈에 붙여요)
     const n = 90, pg = new THREE.BufferGeometry(), a4 = new Float32Array(n * 4), hp = hair.geometry.attributes.position, ps = new Float32Array(n * 3); for (let i = 0; i < n; i++) { let j = Math.floor(R(i + 3) * hp.count); for (let k = 0; k < 9 && hp.getY(j) < 0.54; k++) j = Math.floor(R(i * 3 + k * 7) * hp.count); ps.set([hp.getX(j), hp.getY(j), hp.getZ(j)], i * 3); a4.set([R(i), R(i + 100), R(i + 200), R(i + 300)], i * 4); }
