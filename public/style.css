@@ -1433,6 +1433,10 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .dol textarea.inp{height:auto;padding:10px 14px;resize:vertical;font:inherit}
 .dol .dol-msg{color:#067647;font-weight:600}.dol .dol-msg:empty{display:none}.dol .dol-msg.no{color:#B42318}
 .dol-t{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.notice{position:fixed;z-index:9990;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 20px));box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:#2B2F77;color:#fff;box-shadow:0 10px 30px rgba(20,22,60,.35);animation:noticein .3s ease-out}
+@keyframes noticein{from{opacity:0;translate:0 -24px}}@media (prefers-reduced-motion:reduce){.notice{animation:none}}
+.notice-i{font-size:24px;flex:none}.notice-b{flex:1;min-width:0}.notice-b b{font-size:13px;color:#C9CEFF}.notice-b p{margin:2px 0 0;max-height:32vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
+.notice button{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:12px;background:#fff;color:#2B2F77;font-weight:700;font-size:14px;cursor:pointer}
 .nick-gate{position:fixed;z-index:9999}.nick-gate .dol{border:0;background:none;margin:0}
 
 .ai-pick{width:100%;max-width:460px;margin:4px auto 14px;padding:14px;display:flex;flex-direction:column;gap:10px;border:1px solid #C7D2FE;border-radius:16px;background:#F5F6FF;text-align:center}

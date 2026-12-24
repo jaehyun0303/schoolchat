@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS msg_stickers (
 );
 CREATE INDEX IF NOT EXISTS msg_stickers_msg ON msg_stickers(message_id);
 CREATE TABLE IF NOT EXISTS dol_ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS notices (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS votes (
   conv_id INTEGER NOT NULL,
   target_id INTEGER NOT NULL,
@@ -438,10 +439,13 @@ async function notifyPush(convId, msg) {
   const normal = JSON.stringify({ title, body: msg.sys ? msg.text : conv.kind === 'dm' ? preview : sender + ': ' + preview, convId });
   const mentioned = JSON.stringify({ title, body: `${sender}님이 회원님을 언급했어요: ${preview}`, convId, mention: true });
   const ment = new Set(msg.mentions || []);
+  await pushAll(subs, (sub) => (ment.has(sub.user_id) ? mentioned : normal));
+}
+async function pushAll(subs, bodyOf) {
   await Promise.all(subs.map(async (sub) => {
     try {
       // urgency 'high': 휴대폰이 잠자기(절전) 중이어도 바로 깨워서 알림을 띄워요. 'normal'이면 앱을 열 때까지 미뤄질 수 있어요.
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, ment.has(sub.user_id) ? mentioned : normal,
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, bodyOf(sub),
         { TTL: 12 * 3600, urgency: 'high', timeout: 8000 });
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) await run('DELETE FROM push_subs WHERE endpoint = ?', [sub.endpoint]).catch(() => {});
@@ -684,6 +688,32 @@ app.get('/api/admin/nicknames', auth, adminOnly, wrap(async (req, res) => {
   res.json({ list: (await all('SELECT id, nickname, nick_old, nick_must FROM users WHERE nick_old IS NOT NULL ORDER BY nick_must DESC, id')).map((r) => ({ id: r.id, now: r.nickname, old: r.nick_old, must: !!r.nick_must })) });
 }));
 
+// ---------- 전체 공지 ----------
+// 접속한 사람에게는 바로 화면 위에 띄우고, 지금 안 보고 있는 사람에게는 휴대폰 알림을 보내요. 나중에 들어온 사람도 일주일 안의 최근 공지는 볼 수 있어요
+const NOTICE_DAYS = 7;
+let topNotice; // 가장 최근 공지 (undefined: 아직 안 읽음, null: 없음)
+const pubNotice = (r) => (r ? { id: r.id, text: r.text, at: r.created_at } : null);
+const latestNotice = async () => { if (topNotice === undefined) topNotice = pubNotice(await get('SELECT * FROM notices ORDER BY id DESC LIMIT 1')); return topNotice && topNotice.at > Date.now() - NOTICE_DAYS * 86400000 ? topNotice : null; };
+app.get('/api/notices', auth, wrap(async (req, res) => { res.json({ list: (await all('SELECT * FROM notices ORDER BY id DESC LIMIT 30')).map(pubNotice) }); }));
+app.post('/api/admin/notice', auth, adminOnly, wrap(async (req, res) => {
+  const text = String(req.body.text || '').trim();
+  if (!text) return bad(res, '공지 내용을 적어 주세요.');
+  if ([...text].length > 500) return bad(res, '공지는 500자까지 적을 수 있어요.');
+  const [row] = await all('INSERT INTO notices (text, created_at) VALUES (?,?) RETURNING *', [text, Date.now()]);
+  topNotice = pubNotice(row);
+  broadcast({ type: 'notice', notice: topNotice });
+  const subs = (await all('SELECT * FROM push_subs')).filter((s) => s.user_id !== req.user.id && !isActive(s.user_id)), body = JSON.stringify({ title: '📣 디톡 전체 공지', body: text.replace(/\s+/g, ' ').slice(0, 160), notice: row.id });
+  pushAll(subs, () => body).catch((e) => console.error('공지 알림 오류:', e.message));
+  res.json({ ok: true, notice: topNotice, online: sockets.size });
+}));
+app.post('/api/admin/notice/delete', auth, adminOnly, wrap(async (req, res) => {
+  const id = Number(req.body.id) || 0;
+  await run('DELETE FROM notices WHERE id = ?', [id]);
+  topNotice = undefined;
+  broadcast({ type: 'notice_removed', id });
+  res.json({ ok: true });
+}));
+
 // ---------- 디톡 오브 레전드(DOL) 캐릭터 아이디어 ----------
 const DOL_KINDS = ['탱커', '전사', '암살자', '마법사', '원거리 딜러', '서포터', '기타'], DOL_DAY = 5;
 app.post('/api/dol/ideas', auth, wrap(async (req, res) => {
@@ -701,15 +731,16 @@ app.get('/api/dol/ideas', auth, adminOnly, wrap(async (req, res) => {
 
 app.get('/api/state', auth, wrap(async (req, res) => {
   const me = req.user.id;
-  const [users, convs, blk, mine, admin] = await Promise.all([
+  const [users, convs, blk, mine, admin, notice] = await Promise.all([
     all(`SELECT ${USER_COLS} FROM users ORDER BY nickname`),
     loadConvs(me),
     blocksAll(0),
     get('SELECT nick_must FROM users WHERE id = ?', [me]),
-    kartShop.isAdmin(me)
+    kartShop.isAdmin(me),
+    latestNotice()
   ]);
   const blocked = blk.filter((r) => r.user_id === me).map((r) => r.target_id);
-  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username, nickMust: !!(mine && mine.nick_must), admin: admin || undefined }, users: users.map(pubUser), convs, blocked, yt: ytMini.on() });
+  res.json({ me: { id: me, nickname: req.user.nickname, username: req.user.username, nickMust: !!(mine && mine.nick_must), admin: admin || undefined }, users: users.map(pubUser), convs, blocked, yt: ytMini.on(), notice });
 }));
 
 app.get('/api/convs/:id/messages', auth, wrap(async (req, res) => {

@@ -36,6 +36,12 @@ const join = (nickname, username) => call('', '/api/signup', { nickname, usernam
   assert.ok(ev.some((e) => e.type === 'nick' && e.must), '접속 중이면 바로 알려요'); assert.equal((await call(d.cookie, '/api/state')).json.me.nickMust, true);
   assert.equal((await call(adm.cookie, '/api/admin/nickname', { id: 5, nickname: '꼬마돼지' })).status, 200); assert.equal((await call(d.cookie, '/api/state')).json.me.nickname, '꼬마돼지');
   assert.equal((await call(adm.cookie, '/api/admin/nicknames')).json.list.length, 3);
+  // 전체 공지
+  assert.equal((await call(a.cookie, '/api/admin/notice', { text: '안녕' })).status, 403); assert.equal((await call('', '/api/notices')).status, 401); assert.equal((await call(a.cookie, '/api/admin/notice/delete', { id: 1 })).status, 403);
+  assert.equal((await call(adm.cookie, '/api/admin/notice', { text: '  ' })).status, 400); assert.equal((await call(adm.cookie, '/api/admin/notice', { text: '가'.repeat(501) })).status, 400); assert.equal((await call(a.cookie, '/api/state')).json.notice, null);
+  assert.equal((await call(adm.cookie, '/api/admin/notice', { text: '첫 공지' })).status, 200); assert.equal((await call(adm.cookie, '/api/admin/notice', { text: ' 내일은 <b>점검</b>\n이에요 ' })).status, 200); await sleep(80);
+  const nt = ev.filter((e) => e.type === 'notice'); assert.equal(nt.length, 2); assert.equal(nt[1].notice.text, '내일은 <b>점검</b>\n이에요'); assert.equal((await call(a.cookie, '/api/state')).json.notice.id, 2, '나중에 들어와도 보여요');
+  assert.equal((await call(adm.cookie, '/api/admin/notice/delete', { id: 2 })).status, 200); await sleep(80); assert.ok(ev.some((e) => e.type === 'notice_removed' && e.id === 2)); assert.equal((await call(a.cookie, '/api/state')).json.notice.id, 1); assert.equal((await call(a.cookie, '/api/notices')).json.list.length, 1);
   // DOL 아이디어
   assert.equal((await call('', '/api/dol/ideas', { name: 'x', text: '아주 멋진 캐릭터' })).status, 401);
   assert.equal((await call(a.cookie, '/api/dol/ideas', { name: '', text: '아주 멋진 캐릭터' })).status, 400); assert.equal((await call(a.cookie, '/api/dol/ideas', { name: '번개', text: '짧' })).status, 400); assert.equal((await call(a.cookie, '/api/dol/ideas', { name: '번개', text: '이 병신 같은 캐릭터' })).status, 400);

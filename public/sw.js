@@ -1,6 +1,6 @@
 // 설치 가능한 앱(PWA)용 서비스 워커. 채팅/로그인 데이터(API)는 절대 저장하지 않고,
 // 화면 파일만 "인터넷 우선, 안 되면 저장본" 방식으로 써서 새 버전이 항상 바로 반영돼요.
-const CACHE = 'dtalk-shell-v55';
+const CACHE = 'dtalk-shell-v56';
 const SHELL = ['/', '/style.css', '/app.js', '/youtube.js', '/youtube.css', '/chess.js', '/chess-ai.js', '/games.js', '/extras.js', '/patchnotes.js', '/popnotes.js', '/spymap.js', '/spy-client.js', '/kartmap.js', '/kart-client.js', '/rrmap.js', '/racer-r.js', '/skymap.js', '/sky-client.js', '/popmap.js', '/popevent.js', '/popskin.js', '/popworld.js', '/pop-client.js', '/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -23,7 +23,7 @@ self.addEventListener('push', (e) => {
   try { d = e.data.json(); } catch { /* 무시 */ }
   e.waitUntil(self.registration.showNotification(d.title || '디톡', {
     body: d.body || '새 메시지가 왔어요', icon: '/icon-192.png', badge: '/icon-192.png',
-    tag: (d.mention ? 'mention-' : 'conv-') + d.convId, renotify: true, data: { convId: d.convId },
+    tag: d.notice ? 'notice-' + d.notice : (d.mention ? 'mention-' : 'conv-') + d.convId, renotify: true, data: { convId: d.convId },
     vibrate: [120, 60, 120]
   }));
 });
@@ -35,6 +35,6 @@ self.addEventListener('notificationclick', (e) => {
     for (const w of wins) {
       if ('focus' in w) { await w.focus(); w.postMessage({ type: 'open-conv', convId }); return; }
     }
-    await self.clients.openWindow('/?conv=' + convId);
+    await self.clients.openWindow(convId ? '/?conv=' + convId : '/');
   })());
 });

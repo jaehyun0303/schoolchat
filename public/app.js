@@ -451,6 +451,7 @@ function renderSide() {
       h('button', { class: 'btn-out', onclick: logout }, '로그아웃'),
       pushSection(),
       h('button', { class: 'btn-line btn-notes', onclick: () => showPatchNotes(true) }, '📢 업데이트 소식'),
+      h('button', { class: 'btn-line btn-notes', onclick: openNotices }, S.me.admin ? '📣 전체 공지 쓰기·보기' : '📣 전체 공지 보기'),
       h('button', { class: 'btn-line btn-notes', onclick: openDol }, '⚔️ DOL 캐릭터 아이디어 보내기'),
       S.me.admin && h('button', { class: 'btn-line btn-notes', onclick: openNickList }, '🛡️ 바뀐 닉네임 보기'),
       installEvt && h('button', { class: 'btn-install', onclick: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderSide(); } }, '앱으로 설치하기'),
@@ -906,6 +907,39 @@ function showPatchNotes(all) {
   ], 'sheet-sm');
 }
 
+// ---------- 전체 공지 ----------
+// 화면 맨 위에 띠로 떠요. 게임하는 중에도 가리지 않고, 키보드도 뺏지 않아요. '확인'을 누르면 다시 안 나와요
+let noticeBar = null;
+const closeNotice = () => { if (noticeBar) { noticeBar.remove(); noticeBar = null; } };
+const noticeAt = (at) => new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function showNotice(n) {
+  if (!n || (noticeBar && noticeBar.nid === n.id)) return;
+  try { if (Number(localStorage.getItem('notice-seen')) >= n.id) return; } catch { /* 무시 */ }
+  closeNotice();
+  noticeBar = h('div', { class: 'notice', role: 'alert' }, h('span', { class: 'notice-i', 'aria-hidden': 'true' }, '📣'),
+    h('div', { class: 'notice-b' }, h('b', null, '전체 공지'), h('p', null, n.text)),
+    h('button', { type: 'button', onclick: () => { try { localStorage.setItem('notice-seen', n.id); } catch { /* 무시 */ } closeNotice(); } }, '확인'));
+  noticeBar.nid = n.id; (document.fullscreenElement || document.body).append(noticeBar);
+}
+document.addEventListener('fullscreenchange', () => { if (noticeBar) (document.fullscreenElement || document.body).append(noticeBar); });
+let noticeBox = null; // 쓰던 공지가 지워지지 않게 하나를 계속 써요
+function noticeForm() {
+  if (noticeBox) return noticeBox;
+  const text = h('textarea', { class: 'inp', maxlength: 500, rows: 4, placeholder: '모두에게 알릴 내용을 적어 주세요', 'aria-label': '공지 내용' }), msg = h('p', { class: 'dol-msg', role: 'status' }), send = h('button', { class: 'btn-install' }, '모두에게 보내기');
+  return noticeBox = h('form', { class: 'dol', onsubmit: async (e) => {
+    e.preventDefault(); if (!text.value.trim() || !confirm('모든 사람에게 이 공지를 보낼까요?\n\n' + text.value.trim())) return;
+    send.disabled = true; msg.className = 'dol-msg'; msg.textContent = '';
+    try { await api('/api/admin/notice', { text: text.value }); text.value = ''; send.disabled = false; msg.textContent = '공지를 보냈어요!'; openNotices(); }
+    catch (ex) { msg.className = 'dol-msg no'; msg.textContent = ex.message; send.disabled = false; }
+  } }, h('b', null, '📣 새 공지 쓰기'), h('p', null, '접속한 사람에게는 바로 뜨고, 나머지 사람에게는 휴대폰 알림이 가요.'), text, msg, send);
+}
+async function openNotices() {
+  let r; try { r = await api('/api/notices'); } catch (ex) { return toast(ex.message); }
+  const del = async (n) => { if (!confirm('이 공지를 지울까요? 모두의 화면에서 사라져요.')) return; try { await api('/api/admin/notice/delete', { id: n.id }); openNotices(); } catch (ex) { toast(ex.message); } };
+  openSheet('📣 전체 공지', () => [S.me.admin && noticeForm(), r.list.length ? h('div', { class: 'pn' }, r.list.map((n) => h('section', { class: 'pn-i' },
+    h('div', { class: 'pn-h' }, h('span', null, noticeAt(n.at))), h('p', { class: 'dol-t' }, n.text), S.me.admin && h('button', { class: 'btn-line', onclick: () => del(n) }, '지우기')))) : h('p', null, '아직 공지가 없어요.')], 'sheet-sm');
+}
+
 // ---------- 디톡 오브 레전드(DOL) 캐릭터 아이디어 ----------
 const DOL_KINDS = ['탱커', '전사', '암살자', '마법사', '원거리 딜러', '서포터', '기타'];
 // 처음 한 번만 패치노트와 같이 보여 줘요. 다음부터는 설정에서 열어요
@@ -1013,7 +1047,7 @@ async function refreshState() {
   S.yt = !!st.yt; // 서버에 유튜브 키가 있을 때만 유튜브 버튼이 보여요
   if (window.DtalkYouTube) DtalkYouTube.rail();
   if (S.active && !S.convs.has(S.active)) S.active = null;
-  if (el.app) renderAll();
+  if (el.app) { renderAll(); showNotice(st.notice); }
 }
 
 // ---------- 새 채팅방 모달 ----------
@@ -1431,6 +1465,8 @@ function connectWs() {
     let d; try { d = JSON.parse(ev.data); } catch { return; }
     if (d.type === 'sky') return Sky.on(d);
     if (d.type === 'pop') return Pop.on(d);
+    if (d.type === 'notice') return showNotice(d.notice);
+    if (d.type === 'notice_removed') { if (noticeBar && noticeBar.nid === d.id) closeNotice(); return; }
     if (d.type === 'presence') {
       const u = S.users.get(d.userId);
       if (u) { u.online = d.online; u.lastSeen = d.lastSeen; }
