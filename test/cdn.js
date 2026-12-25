@@ -4,7 +4,8 @@ const { spawn, execFileSync } = require('node:child_process'), http = require('n
 const root = path.join(__dirname, '..'), PORT = 3499, B = `http://127.0.0.1:${PORT}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdn-')), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const { scan } = require('../cdn'), files = scan(path.join(root, 'public')), G = '/pop/reze.glb';
 execFileSync(process.execPath, [path.join(root, 'tools', 'cdn-build.js')]);
-const fake = http.createServer((q, s) => { const f = path.join(root, 'cdn-dist', path.basename(q.url)); if (!fs.existsSync(f) || q.url.endsWith(files.get('/pop/curls.glb').name)) { s.statusCode = 404; return s.end(); } s.setHeader('Access-Control-Allow-Origin', '*'); s.end(q.method === 'HEAD' ? '' : fs.readFileSync(f)); }).listen(PORT + 1);
+const fake = http.createServer((q, s) => { const f = path.join(root, 'cdn-dist', path.basename(q.url)); if (!fs.existsSync(f) || q.url.endsWith(files.get('/pop/curls.glb').name)) { s.setHeader('content-type', 'text/html; charset=utf-8'); return s.end(q.method === 'HEAD' ? '' : '안내 글'); } // 진짜 Vercel처럼 없는 주소에도 200으로 답해요
+  s.setHeader('Access-Control-Allow-Origin', '*'); s.end(q.method === 'HEAD' ? '' : fs.readFileSync(f)); }).listen(PORT + 1);
 let p;
 (async () => {
   p = spawn(process.execPath, [path.join(root, 'server.js')], { env: { ...process.env, TURSO_DATABASE_URL: '', PORT, ASSET_BASE: `http://127.0.0.1:${PORT + 1}`, DB_PATH: path.join(dir, 'a.db') } });

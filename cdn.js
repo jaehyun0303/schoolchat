@@ -29,7 +29,7 @@ function cdn({ base, pub, fetch: get = fetch }) {
   const files = scan(pub), seen = new Map();
   const check = (name) => {
     const s = seen.get(name) || { ok: false }; seen.set(name, s); s.at = Date.now();
-    get(`${origin}/${name}`, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).then((r) => { s.ok = r.ok; }, () => { s.ok = false; });
+    get(`${origin}/${name}`, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).then((r) => { s.ok = r.ok && !/text\/html/i.test(r.headers.get('content-type') || ''); }, () => { s.ok = false; }); // 없는 주소에도 안내 글(html)로 답할 때가 있어서 종류까지 봐요
     return s;
   };
   return {
