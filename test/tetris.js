@@ -1,0 +1,42 @@
+'use strict';
+// 🧱 테트리스 온라인 대전 서버 테스트
+const { spawn } = require('node:child_process'), path = require('node:path'), os = require('node:os'), fs = require('node:fs'), assert = require('node:assert/strict'), WebSocket = require('ws');
+const PORT = 3497, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tetris-')), ORIGIN = 'https://gongak-tetris.vercel.app';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let p;
+const boot = () => new Promise((ok, no) => { p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, TETRIS_HOSTS: '', TURSO_DATABASE_URL: '', PORT, DB_PATH: path.join(dir, 'a.db') } }); p.stdout.on('data', (d) => String(d).includes('실행 중') && ok()); p.stderr.on('data', (d) => process.stderr.write(d)); p.on('exit', () => no(new Error('서버가 꺼졌어요'))); });
+const stop = () => new Promise((r) => { p.removeAllListeners('exit'); p.once('exit', r); p.kill('SIGTERM'); });
+const join = (origin = ORIGIN) => new Promise((ok, no) => {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/tetris`, origin ? { origin } : {}), box = [];
+  ws.on('message', (d) => box.push(JSON.parse(d))); ws.on('error', no);
+  ws.say = (o) => ws.send(JSON.stringify(o));
+  ws.need = async (t, f = () => true) => { for (let i = 0; i < 150; i++) { const k = box.findIndex((m) => m.t === t && f(m)); if (k >= 0) return box.splice(0, k + 1).pop(); await wait(20); } throw new Error(t + ' 소식이 안 왔어요'); };
+  ws.has = (t) => box.some((m) => m.t === t);
+  ws.on('open', () => ok(ws));
+});
+(async () => {
+  await boot();
+  for (const o of ['https://evil.example', '']) await assert.rejects(join(o), /403/, '다른 사이트는 못 들어와요');
+  const a = await join(), b = await join(), c = await join();
+  assert.deepEqual((await a.need('scores')).list, []);
+  a.say({ t: 'hello', name: '하나' }); b.say({ t: 'hello', name: '<b>둘' }); c.say({ t: 'hello', name: '씨발' });
+  a.say({ t: 'create', mode: '1v1', name: '우리 방' });
+  const room = (await b.need('rooms', (m) => m.list.length)).list[0]; assert.equal(room.host, '하나');
+  b.say({ t: 'join', id: room.id }); await b.need('room', (m) => m.room);
+  c.say({ t: 'join', id: room.id }); await c.need('err');
+  a.say({ t: 'ready', v: true }); b.say({ t: 'ready', v: true });
+  const s = await a.need('start'), s2 = await b.need('start'); assert.equal(s.seed, s2.seed); assert.deepEqual(s.names, ['하나', 'b둘']); assert.equal(s2.you, 1);
+  a.say({ t: 'state', s: { g: '1' } }); assert.equal((await b.need('state')).s.g, '1');
+  b.say({ t: 'attack', n: 99 }); assert.equal((await a.need('attack')).n, 12);
+  b.say({ t: 'dead' }); assert.equal((await a.need('over')).won, true); assert.equal((await b.need('over')).won, false);
+  a.say({ t: 'state', s: {} }); await wait(80); assert.ok(!b.has('state'), '끝난 뒤에는 안 전해요');
+  a.say({ t: 'leave' }); b.say({ t: 'leave' }); await b.need('room', (m) => !m.room);
+  a.say({ t: 'quick', mode: '2v2' }); await a.need('room', (m) => m.room); b.say({ t: 'quick', mode: '2v2' }); await b.need('start');
+  b.close(); assert.equal((await a.need('over')).reason, 'opp_left');
+  c.say({ t: 'score', name: '씨발', score: 500, lines: 3 }); const r = await c.need('scores', (m) => m.rank === 0); assert.equal(r.list[0].name, '손님', '욕설 이름은 바꿔요');
+  c.say({ t: 'score', name: '또', score: 900, lines: 3 }); c.say({ t: 'score', name: '또', score: 9e9, lines: 3 }); c.send('이상한 글'); c.say(null); await wait(100);
+  assert.equal((await (await fetch(`http://127.0.0.1:${PORT}/healthz`)).text()), 'ok');
+  await stop(); await boot();
+  const d = await join(); assert.deepEqual((await d.need('scores')).list.map((x) => x.score), [500], '순위는 서버를 다시 켜도 남아요');
+  d.close(); await stop(); console.log('테트리스 대전 테스트 통과');
+})().catch((e) => { console.error(e); process.exitCode = 1; p.kill(); });

@@ -16,6 +16,7 @@ const createSkyIsle = require('./skyisle');
 const createPop = require('./popgame');
 const createFc = require('./fcgame');
 const createYtMini = require('./ytmini');
+const createTetris = require('./tetris');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -1317,9 +1318,11 @@ app.use('/api', (req, res) => bad(res, '없는 요청이에요.', 404));
 // ---------- WebSocket ----------
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 });
+const tetris = createTetris({ get, run });
 
 server.on('upgrade', async (req, socket, head) => {
   try {
+    if (req.url === '/tetris') return tetris.upgrade(req, socket, head);
     const user = req.url === '/ws' ? await userFromReq(req) : null;
     const origin = req.headers.origin; // 같은 사이트에서 연결한 경우만 허용 (CSWSH 방지)
     const sameOrigin = !origin || (() => { try { return new URL(origin).host === req.headers.host; } catch { return false; } })();
@@ -1476,6 +1479,6 @@ if (require.main === module) {
     server.listen(PORT, () => console.log(`디톡 서버 실행 중: http://localhost:${PORT} (사용자 ${n}명, 저장소: ${REMOTE ? 'Turso' : '로컬 파일'})`));
   }).catch((e) => { console.error('DB 연결 실패:', e.message); process.exit(1); });
   // 서버를 새로 올릴 때(배포) 하늘섬 세계를 저장하고 꺼요
-  process.once('SIGTERM', () => { Promise.race([Promise.all([skyIsle.saveAll(), flushReads()]), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)); });
+  process.once('SIGTERM', () => { Promise.race([Promise.all([skyIsle.saveAll(), flushReads(), tetris.flush()]), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)); });
 }
 module.exports = { server, ready };
