@@ -405,6 +405,7 @@ function connect(cookie) {
   assert.equal((await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: Buffer.from('<svg/>') })).status, 400, '사진 아니면 거부');
   const av = await (await fetch(base + '/api/me/avatar', { method: 'POST', headers: { cookie: a.cookie }, body: png })).json();
   assert.match(av.user.avatar, /^\/api\/avatars\//, '프로필 사진 등록');
+  await sleep(120); // 실시간 신호는 압축해서 보내느라 답보다 조금 늦게 올 수 있어요
   assert.ok(wsB2.events.some((e) => e.type === 'user' && e.user.avatar === av.user.avatar), '프로필 사진 실시간 반영');
   assert.equal((await fetch(base + av.user.avatar, { headers: { cookie: c3.cookie } })).status, 200, '다른 사람도 프로필 사진 보기');
   assert.equal((await fetch(base + av.user.avatar)).status, 401, '비로그인은 불가');
@@ -488,7 +489,7 @@ function connect(cookie) {
   assert.equal((await (await fetch(base + '/api/config')).json()).operator, '', '설정 API');
   // 바뀌지 않은 파일은 서버를 새로 올려도 다시 받지 않게: 표식(ETag)은 저장 시각이 아니라 내용으로 만들어요
   const tag = (await fetch(base + '/style.css')).headers.get('etag');
-  assert.equal(tag, '"' + crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'))).digest('base64url') + '"', '내용으로 만든 파일 표식');
+  assert.equal(tag.replace(/-(gzip|br)"$/, '"'), '"' + crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'))).digest('base64url') + '"', '내용으로 만든 파일 표식');
   assert.equal((await fetch(base + '/style.css', { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })).status, 304, '그대로면 다시 안 받음');
   for (const pg of ['/terms.html', '/privacy.html']) assert.equal((await fetch(base + pg)).status, 200, pg);
 

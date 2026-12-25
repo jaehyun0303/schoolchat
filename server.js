@@ -18,6 +18,7 @@ const createFc = require('./fcgame');
 const createYtMini = require('./ytmini');
 const createTetris = require('./tetris');
 const { cdn } = require('./cdn');
+const squeeze = require('./squeeze');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -500,7 +501,8 @@ app.get(/^\/vendor\/three\/(build|jsm)\/([\w\/.-]+\.js)$/, (req, res) => {
     threeCache.set(key, body);
   }
   if (body === null) return res.status(404).end();
-  res.set({ 'Cache-Control': 'public, max-age=604800', ETag: body.tag }).type('application/javascript').send(body);
+  res.set('Cache-Control', 'public, max-age=604800').type('application/javascript');
+  squeeze.send(req, res, 'three/' + key, body.tag, body).catch(() => res.destroy());
 });
 // 파일 표식(ETag)은 내용으로 만들어요. 기본 표식은 저장된 시각이라, 서버를 새로 올릴 때마다
 // 바뀌지 않은 그림까지 모두 다시 내려받게 돼요.
@@ -518,6 +520,8 @@ app.use((req, res, next) => {
   userFromReq(req).then((u) => { if (!u) return res.status(401).end(); res.set('Cache-Control', 'private, no-cache'); next(); }, next);
 });
 app.use(assets.use);
+app.use(squeeze.files(path.join(__dirname, 'public'), contentTag));
+app.use('/api', squeeze.api);
 app.use(express.static(path.join(__dirname, 'public'), { lastModified: false, setHeaders: (res, file, stat) => res.setHeader('ETag', contentTag(file, stat)) }));
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => {
@@ -1320,7 +1324,7 @@ app.use('/api', (req, res) => bad(res, '없는 요청이에요.', 404));
 
 // ---------- WebSocket ----------
 const server = http.createServer(app);
-const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024, perMessageDeflate: squeeze.WS });
 const tetris = createTetris({ get, run });
 
 server.on('upgrade', async (req, socket, head) => {

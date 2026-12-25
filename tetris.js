@@ -4,13 +4,14 @@
 const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 const BadName = require('./badname');
+const { WS } = require('./squeeze');
 
 const HOSTS = (process.env.TETRIS_HOSTS || 'tetris-arcade-w55w.vercel.app').split(',').map((s) => s.trim()).filter(Boolean);
 const MAX = 60, PER_IP = 40, RATE = 60; // 모두 몇 명, 같은 곳(학교 와이파이)에서 몇 명, 1초에 몇 마디
 const MODES = ['1v1', '2v2'], KEY = 'tetris_scores';
 
 module.exports = function createTetris({ get, run }) {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024, perMessageDeflate: WS });
   const clients = new Set(), rooms = new Map(), ips = new Map();
   let nextId = 1, scores = [], loaded = null, timer = null;
 
