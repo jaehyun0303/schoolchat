@@ -27,12 +27,31 @@ const join = (origin = ORIGIN) => new Promise((ok, no) => {
   a.say({ t: 'ready', v: true }); b.say({ t: 'ready', v: true });
   const s = await a.need('start'), s2 = await b.need('start'); assert.equal(s.seed, s2.seed); assert.deepEqual(s.names, ['하나', 'b둘']); assert.equal(s2.you, 1);
   a.say({ t: 'state', s: { g: '1' } }); assert.equal((await b.need('state')).s.g, '1');
-  b.say({ t: 'attack', n: 99 }); assert.equal((await a.need('attack')).n, 12);
+  b.say({ t: 'attack', n: 99 }); assert.equal((await a.need('attack')).n, 20);
   b.say({ t: 'dead' }); assert.equal((await a.need('over')).won, true); assert.equal((await b.need('over')).won, false);
   a.say({ t: 'state', s: {} }); await wait(80); assert.ok(!b.has('state'), '끝난 뒤에는 안 전해요');
   a.say({ t: 'leave' }); b.say({ t: 'leave' }); await b.need('room', (m) => !m.room);
   a.say({ t: 'quick', mode: '2v2' }); await a.need('room', (m) => m.room); b.say({ t: 'quick', mode: '2v2' }); await b.need('start');
   b.close(); assert.equal((await a.need('over')).reason, 'opp_left');
+  a.say({ t: 'leave' }); await a.need('room', (m) => !m.room);
+  // 배틀로얄: 세 명이 싸우면 먼저 탈락한 사람이 3등
+  const e = await join(), f = await join(), P = [a, c, e]; await e.need('scores'); await f.need('scores');
+  a.say({ t: 'create', mode: 'ffa', name: '모두의 방' }); const big = (await c.need('rooms', (m) => m.list.some((r) => r.mode === 'ffa'))).list.find((r) => r.mode === 'ffa'); assert.equal(big.max, 8);
+  for (const x of [c, e]) { x.say({ t: 'join', id: big.id }); await x.need('room', (m) => m.room && m.room.members.length >= 2); }
+  for (const x of P) x.say({ t: 'ready', v: true }); const st = []; for (const x of P) st.push(await x.need('start')); assert.deepEqual(st.map((x) => x.you), [0, 1, 2]); assert.deepEqual(st[0].teams, [0, 1, 2]);
+  f.say({ t: 'join', id: big.id }); await f.need('err');
+  c.say({ t: 'state', s: { g: '7' } }); assert.equal((await a.need('state')).i, 1); assert.equal((await e.need('state')).i, 1);
+  c.say({ t: 'dead' }); assert.equal((await e.need('out')).i, 1); c.say({ t: 'attack', n: 3 }); await wait(60); assert.ok(!a.has('attack') && !e.has('attack'), '탈락하면 공격 못 해요');
+  a.say({ t: 'attack', n: 5 }); assert.deepEqual([(await e.need('attack')).n, (await c.need('hit')).to], [5, 2], '살아 있는 사람에게만 가요');
+  e.say({ t: 'dead' }); const ov = []; for (const x of P) ov.push(await x.need('over')); assert.deepEqual(ov.map((x) => x.rank), [1, 3, 2]); assert.deepEqual(ov.map((x) => x.won), [true, false, false]); assert.equal(ov[0].res[0].ko, 1);
+  for (const x of P) x.say({ t: 'leave' });
+  // 온라인 팀전: 2명 대 2명이 되어야 시작하고, 우리 팀은 공격하지 않아요
+  const T = [a, c, e, f]; a.say({ t: 'create', mode: 'team', name: '팀전 방' }); const tm = (await f.need('rooms', (m) => m.list.some((r) => r.mode === 'team'))).list.find((r) => r.mode === 'team');
+  for (const x of [c, e, f]) { x.say({ t: 'join', id: tm.id }); await x.need('room', (m) => m.room && m.room.mode === 'team'); }
+  f.say({ t: 'team' }); await a.need('room', (m) => m.room && m.room.members.filter((x) => x.team === 0).length === 3); for (const x of T) x.say({ t: 'ready', v: true }); await wait(120); assert.ok(!a.has('start'), '3 대 1이면 시작 안 해요');
+  f.say({ t: 'team' }); f.say({ t: 'ready', v: true }); const s4 = await a.need('start'); assert.deepEqual(s4.teams, [0, 1, 0, 1]); for (const x of [c, e, f]) await x.need('start');
+  for (let k = 0; k < 12; k++) a.say({ t: 'attack', n: 1 }); await c.need('hit'); assert.ok(!e.has('attack'), '같은 팀은 안 맞아요');
+  c.say({ t: 'dead' }); await a.need('out'); assert.ok(!a.has('over')); f.close(); assert.equal((await a.need('over')).won, true); assert.equal((await e.need('over')).won, true); assert.equal((await c.need('over')).won, false); e.close();
   c.say({ t: 'score', name: '씨발', score: 500, lines: 3 }); const r = await c.need('scores', (m) => m.rank === 0); assert.equal(r.list[0].name, '손님', '욕설 이름은 바꿔요');
   c.say({ t: 'score', name: '또', score: 900, lines: 3 }); c.say({ t: 'score', name: '또', score: 9e9, lines: 3 }); c.send('이상한 글'); c.say(null); await wait(100);
   assert.equal((await (await fetch(`http://127.0.0.1:${PORT}/healthz`)).text()), 'ok');
