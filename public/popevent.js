@@ -2,12 +2,12 @@
 /* 🦊💣 디톡 팡팡 이벤트 "악마와 신" — 서버와 화면이 같이 쓰는 규칙: 기간, 뽑기 확률, 퀘스트
    여우폭탄 구슬은 퀘스트와 보스 레이드로만 얻어요. 돈으로는 살 수 없어요. */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(require('./popmap.js')); else root.PopEvent = make(root.PopMap); })(this, (P) => {
-  const DAY = 864e5, ID = 'gods1', NAME = '악마와 신', DAYS = 14, START = Date.parse('2026-12-23T00:00:00+09:00');
+  const DAY = 864e5, ID = 'gods1', NAME = '악마와 신', DAYS = 21, START = Date.parse('2026-12-23T00:00:00+09:00');
   const ART = '/pop/gods_banner.webp'; // 배너 사진 주소 (예: '/pop/gods_banner.webp'). 비어 있으면 레제와 시부키 모습으로 그려요
   const COST = 100, GOAL = 150, PICKS = ['bang', 'shibuki'];
   const RAID = { b: 200, n: 3 }; // 보스 레이드에 성공하면 하루 n번까지 구슬 b개
   // 뽑기 한 번에 나올 확률(%). 전설은 레제와 시부키만 나와요. 더하면 꼭 100
-  const RATE = [50, 28, 13.55, 6, 2, 0.45], LEG = { bang: 0.15, shibuki: 0.3 };
+  const RATE = [49.55, 28, 13.55, 6, 2, 0.9], LEG = { bang: 0.3, shibuki: 0.6 };
   const DUP = [8, 12, 18, 28, 60, 200]; // 이미 있는 팡이가 나오면 받는 파워 포인트. 넘치는 만큼은 코인(2배)으로
 
   // ----- 퀘스트: k = 세는 것, n = 목표, b = 구슬 -----
