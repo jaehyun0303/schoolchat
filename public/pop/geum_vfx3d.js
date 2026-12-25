@@ -297,16 +297,21 @@ export const EFFECTS = {
   },
   /* 표식이 있는 상대를 벤 순간. 상대는 죽지 않는다: 몸이 어긋났다가 다시 붙는다.
      아래 splitBody를 같은 시각에 같이 쓴다. red: true면 하이퍼차지 색, angle = 베는 각도 */
+  // 다시 붙는 순간: 고리가 조여 들고 반짝
+  sever_join: (THREE, opt) => {
+    const red = opt?.red, K = KT(THREE, opt, { r: 1.5, y: 1, angle: 0.5, life: 0.55, seed: 19 }, red ? CR : JD, IK), { r, y, angle: G, life: L } = K.o, X = [], R = K.rnd;
+    K.add(grid(THREE, K.n(56, 34), 1), K.mat(`varying vec2 q;void main(){q=position.xy;float a=q.x*6.28318,k=clamp(uP/.6,0.,1.),R=mix(${f3(r * 0.95)},.46,k*k);vec3 p=vec3(cos(a)*R,sin(a)*R*${f3(Math.tan(G))}*0.+cos(a)*R*${f3(Math.tan(G) * 0.8)}+${f3(y)}+(q.y-.5)*.12,sin(a)*R);p.y=max(p.y,.05);gl_Position=k<=0.||k>=1.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`, `varying vec2 q;void main(){float k=clamp(uP/.6,0.,1.),y=abs(q.y-.5)*2.,n=texture2D(tN,vec2(q.x*4.-uT,.4)).a;put(c1*1.2+c2*exp(-y*y*9.),(1.-y*y)*k*(.4+n),.4);}`), null, 13);
+    X.push({ k: 'star', p: [0, y, 0], s: [0.4, 1.2], t: L * 0.55, l: L * 0.45 });
+    for (let i = 0; i < K.n(18, 9); i++) X.push({ k: 'glow', p: pol(R() * 6.283, 0.4, 0.4 + 1.2 * R()), d: [0, 0.5, 0], s: [0.1, 0.03], t: L * (0.5 + 0.1 * R()), l: L * 0.38 });
+    bills(K, X, { g: 2, push: 0.9 }); return K.end(false);
+  },
   sever: (THREE, opt) => {
     const red = opt?.red, K = KT(THREE, opt, { r: 1.5, y: 1, angle: 0.5, life: 1.05, seed: 17 }, red ? CR : JD, IK), { r, y, angle: G, life: L } = K.o, X = [], R = K.rnd, cx = Math.cos(G), sx = Math.sin(G);
     // 화면을 가르는 칼금: 먹색 두꺼운 획 위에 하얀 선
     K.add(grid(THREE, K.n(40, 24), 2, 2), K.mat(`varying vec2 q;varying float vS;void main(){float u=position.x;q=vec2(u,position.y*2.-1.);vS=position.z;float g=ez(uP*9.),e=pw(sin(3.14159*u),.6);float x=(u-.5)*2.*${f3(r * 1.0)}*(vS<.5?1.:1.0)*g;vec4 m=modelViewMatrix*vec4(${f3(cx)}*x,${f3(y)}+${f3(sx)}*x,0.,1.),b=modelViewMatrix*vec4(${f3(cx)}*(x+.05),${f3(y)}+${f3(sx)}*(x+.05),0.,1.);vec2 d=normalize(b.xy-m.xy);float w=vS<.5?.30*(.6+.6*texture2D(tN,vec2(u*1.7,.3)).a)*(1.-smoothstep(.16,.55,uP)):.085*(1.-smoothstep(.12,.7,uP));m.xy+=vec2(-d.y,d.x)*q.y*w*e;m.z+=.6;gl_Position=projectionMatrix*m;}`, `varying vec2 q;varying float vS;void main(){float y=abs(q.y),n=texture2D(tN,vec2(q.x*2.4,q.y*.4+vS)).a;if(vS<.5){float b=1.-smoothstep(.55+n*.4,.7+n*.4,y);put(vec3(.002,.002,.003)+c1*smoothstep(.45,.9,y)*.7,b*.92,1.);return;}put(c1*.6+c2*1.5,1.-smoothstep(.6,1.,y),.9);}`), null, 15);
-    // 붙는 순간 조여 드는 고리
-    K.add(grid(THREE, K.n(56, 34), 1), K.mat(`varying vec2 q;void main(){q=position.xy;float a=q.x*6.28318,k=clamp((uP-.55)/.27,0.,1.),R=mix(${f3(r * 0.95)},.46,k*k);vec3 p=vec3(cos(a)*R,sin(a)*R*${f3(Math.tan(G))}*0.+cos(a)*R*${f3(Math.tan(G) * 0.8)}+${f3(y)}+(q.y-.5)*.12,sin(a)*R);p.y=max(p.y,.05);gl_Position=k<=0.||k>=1.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`, `varying vec2 q;void main(){float k=clamp((uP-.55)/.27,0.,1.),y=abs(q.y-.5)*2.,n=texture2D(tN,vec2(q.x*4.-uT,.4)).a;put(c1*1.2+c2*exp(-y*y*9.),(1.-y*y)*k*(.4+n),.4);}`), null, 13);
     floor(K, r, r, `float s=q.x*${f3(cx)}*0.+q.y*.0;float n=texture2D(tN,q*.7).a,k=smoothstep(0.,.06,uP)*(1.-smoothstep(.6,1.,uP));float w=.035+.05*n;float ln=smoothstep(w,w*.3,abs(q.y+(n-.5)*.08))*smoothstep(1.,.75,abs(q.x));float hf=exp(-pw(abs(r-ez(uP*2.4)*.95)*14.,2.))*(1.-smoothstep(.2,.55,uP));col=vec3(.002,.002,.003)+c1*(ln*1.2+hf)+c2*ln*.7;al=(1.-smoothstep(.2,.9,r))*.6*k+ln*k+hf*.9;oc=.9;`);
-    X.push({ k: 'star', p: [0, y, 0], s: [0.7, 1.7], t: 0, l: L * 0.24 }, { k: 'star', p: [0, y, 0], s: [0.4, 1.1], t: L * 0.8, l: L * 0.2 });
+    X.push({ k: 'star', p: [0, y, 0], s: [0.7, 1.7], t: 0, l: L * 0.24 });
     for (let i = 0; i < K.n(50, 22); i++) { const v = (R() - 0.5) * 1.6 * r * 0.6, sg = R() < 0.5 ? 1 : -1, q = 0.25 + 0.5 * R(); X.push({ k: 'spark', p: [cx * v, y + sx * v, 0], d: [cx * v * 0.5 - sx * sg * q, sx * v * 0.5 + cx * sg * q, 0.6 * (R() - 0.5)], s: 0.03, t: L * 0.04, l: L * (0.25 + 0.3 * R()) }); }
-    for (let i = 0; i < K.n(18, 9); i++) X.push({ k: 'glow', p: pol(R() * 6.283, 0.4, 0.4 + 1.2 * R()), d: [0, 0.5, 0], s: [0.1, 0.03], t: L * (0.78 + 0.05 * R()), l: L * 0.16 });
     bills(K, X, { g: 2, push: 0.9 }); return K.end(false);
   },
   // ═════ 가젯 1: 고요의 말뚝. 검을 꽂으면 소리가 멈춘 공간이 생긴다 ═════
@@ -403,7 +408,7 @@ float S=show*(1.-off);vec3 q=position;vec3 l=(d*q.x*.135+u*q.y*.090+v*q.z*.10)*S
 /* 상대 모델이 진짜로 갈라졌다 붙는 연출. 모델 파일은 건드리지 않고, 끝나면 원래대로 돌아온다 (뼈대가 있는 모델도 가능)
    const cut = splitBody(THREE, 상대모델, { red }); 매 프레임 if (!cut.update(t)) cut.dispose();
    y = 잘리는 높이, angle = 각도(sever와 같게), gap = 벌어지는 거리, stay = 다시 붙지 않아요(이야기 애니메이션) */
-export function splitBody(THREE, model, { life = 1.05, y = 1, angle = 0.5, gap = 0.3, red = false, stay = false } = {}) {
+export function splitBody(THREE, model, { life = 1.05, y = 1, angle = 0.5, gap = 0.3, red = false, stay = false, hold = 0 } = {}) {
   const u = { sC: { value: new THREE.Vector3() }, sN: { value: new THREE.Vector3() }, sD: { value: new THREE.Vector3() }, sG: { value: 0 }, sE: { value: 1 }, sK: { value: red ? new THREE.Vector3(1, 0.26, 0.16) : new THREE.Vector3(0.72, 0.74, 0.8) } };
   const src = [], made = [], mats = []; let dead = false; model.updateWorldMatrix(true, true); model.traverse((m) => { if (m.isMesh && m.visible && !m.isInstancedMesh) src.push(m); });
   for (const m of src) for (const sg of [1, -1]) {
@@ -421,9 +426,9 @@ export function splitBody(THREE, model, { life = 1.05, y = 1, angle = 0.5, gap =
   return {
     parts: made.map((q) => q[0]), free, // 미리 준비만 하고 버릴 때 (원래 모델은 건드리지 않아요)
     update(t) {
-      const k = stay ? Math.min(0.5, t / 1.2) : t / life; if (dead || k >= 1) return false; show(false);
+      const on = hold > life && t > life * 0.55 && t < hold - life * 0.45, k = stay ? Math.min(0.5, t / 1.2) : hold > life ? (on ? 0.55 : t < life ? t / life : 1 - (hold - t) / life) : t / life; if (dead || k >= 1) return false; show(false);
       model.getWorldPosition(P); u.sC.value.set(P.x, P.y + y, P.z); const c = Math.cos(angle), s = Math.sin(angle); u.sN.value.set(-s, c, 0); u.sD.value.set(c, s, 0);
-      u.sG.value = gap * (1 - Math.pow(1 - Math.min(1, Math.max(0, (k - 0.08) / 0.3)), 3)) * (1 - Math.pow(sm((k - 0.58) / 0.22), 2)); u.sE.value = k < 0.8 ? 1 : 1 - sm((k - 0.8) / 0.2);
+      u.sG.value = gap * (1 - Math.pow(1 - Math.min(1, Math.max(0, (k - 0.08) / 0.3)), 3)) * (1 - Math.pow(sm((k - 0.58) / 0.22), 2)) * (on ? 1 + 0.12 * Math.sin((t - life * 0.55) * 3) : 1); u.sE.value = on ? 0.8 + 0.2 * Math.cos((t - life * 0.55) * 4) : k < 0.8 ? 1 : 1 - sm((k - 0.8) / 0.2); // hold = 갈라진 채로 있는 시간
       for (const [q, m] of made) q.matrix.copy(m.matrix); return true;
     },
     dispose() { if (dead) return; dead = true; show(true); free(); },
