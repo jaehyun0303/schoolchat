@@ -1,14 +1,12 @@
-// 사일런트 솔트 쿠키 모델: 모양, 뼈대, 동작을 모두 코드로 빚어요 (받은 모델 파일이 없어요)
-// 키 약 1.15, 앞 = +z, 왼쪽 = +x. 처음 자세에서 뼈가 돌아가 있지 않아서 동작은 각도(라디안)만 적으면 돼요
-const BONES = { // 이름: [부모, x, y, z]
-  Hip: [null, 0, 0.36, 0], Spine01: ['Hip', 0, 0.42, 0], Spine02: ['Spine01', 0, 0.51, 0], Head: ['Spine02', 0, 0.655, 0.005],
-  R_Upperarm: ['Spine02', -0.135, 0.605, 0], R_Forearm: ['R_Upperarm', -0.172, 0.5, 0], R_Hand: ['R_Forearm', -0.19, 0.395, 0.01],
-  L_Upperarm: ['Spine02', 0.135, 0.605, 0], L_Forearm: ['L_Upperarm', 0.172, 0.5, 0], L_Hand: ['L_Forearm', 0.19, 0.395, 0.01],
-  R_Thigh: ['Hip', -0.066, 0.335, 0], R_Calf: ['R_Thigh', -0.072, 0.19, 0.005], R_Foot: ['R_Calf', -0.075, 0.05, 0],
-  L_Thigh: ['Hip', 0.066, 0.335, 0], L_Calf: ['L_Thigh', 0.072, 0.19, 0.005], L_Foot: ['L_Calf', 0.075, 0.05, 0],
-  Cape1: ['Spine02', 0, 0.6, -0.1], Cape2: ['Cape1', 0, 0.45, -0.13], Cape3: ['Cape2', 0, 0.3, -0.155], Cape4: ['Cape3', 0, 0.16, -0.175],
-  Hair1: ['Head', 0, 0.93, -0.15], Hair2: ['Hair1', 0, 0.77, -0.2], Hair3: ['Hair2', 0, 0.61, -0.215], Hair4: ['Hair3', 0, 0.45, -0.21],
-  Skirt: ['Hip', 0, 0.39, 0],
+// 사일런트 솔트 쿠키 모델 준비: 투구·갑옷·검·연기 그림은 silent.glb에 있고, 뼈대·팔·연기·눈빛·동작은 여기서 만들어요
+// 앞 = +z, 왼쪽 = +x. 처음 자세에서 뼈가 돌아가 있지 않아서 동작은 각도(라디안)만 적으면 돼요. 다리는 없고 연기 위에 떠 있어요
+const BONES = { // 이름: [부모, x, y, z]. 순서는 silent.glb의 뼈 번호와 같아야 해요
+  Hip: [null, 0, 0.42, 0], Spine01: ['Hip', 0, 0.48, 0], Spine02: ['Spine01', 0, 0.57, 0], Head: ['Spine02', 0, 0.68, 0.005],
+  R_Upperarm: ['Spine02', -0.185, 0.61, 0.01], R_Forearm: ['R_Upperarm', -0.255, 0.495, 0.01], R_Hand: ['R_Forearm', -0.285, 0.39, 0.02],
+  L_Upperarm: ['Spine02', 0.185, 0.61, 0.01], L_Forearm: ['L_Upperarm', 0.255, 0.495, 0.01], L_Hand: ['L_Forearm', 0.285, 0.39, 0.02],
+  Cape1: ['Spine02', 0, 0.66, -0.03], Cape2: ['Cape1', 0, 0.51, -0.14], Cape3: ['Cape2', 0, 0.37, -0.235], Cape4: ['Cape3', 0, 0.24, -0.32],
+  Hair1: ['Head', 0, 1.06, -0.08], Hair2: ['Hair1', -0.09, 1.075, -0.19], Hair3: ['Hair2', -0.18, 1.09, -0.3], Hair4: ['Hair3', -0.27, 1.1, -0.41],
+  Skirt: ['Hip', 0, 0.5, 0],
 };
 const NAMES = Object.keys(BONES), at = (n) => BONES[n].slice(1), mix = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, bump = (x, w) => Math.exp(-(x / w) * (x / w)), hex = (c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255].map((v) => v ** 2.2), blend = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
 const STEEL = hex(0x1c1e2b), DEEP = hex(0x0c0d14), EDGE = hex(0x8b91a8), CLOTH = hex(0x17182a), INNER = hex(0x4b3f78), SALT = hex(0xb3abdc), HAIR = hex(0xc9cbdc), BLADE = hex(0x9ca3b8), GLOW = hex(0x5b2ee0);
@@ -51,73 +49,17 @@ function sculptor(THREE) {
   return { add, surf, turn, slab, lock, place, build };
 }
 
+// 팔: 어두운 쇠 팔목 갑옷과 손. 받은 갑옷에 없던 부분이라 같은 빛깔로 빚어요
 function sculpt(THREE) {
-  const S = sculptor(THREE), { add, surf, turn, slab, lock, place } = S, low = (c, y0, y1) => (x, y) => blend(DEEP, c, ss(y0, y1, y));
-  // ----- 투구: 어두운 속, 이마 판, 얼굴 가리개, 그 사이 가느다란 눈구멍 -----
-  const HY = 0.835, HR = 0.178, H = [0, HY, 0.005];
-  const shell = (v0, v1, r, nu, nv, f, a0 = -Math.PI, a1 = Math.PI) => surf(nu, nv, (u, v) => { const a = mix(a0, a1, u), t = mix(v0, v1, v), e = f ? f(a, t) : 0, q = r + (typeof e === 'number' ? e : e[0]), y = Math.cos(t) * q * 1.04 + (e[1] || 0); return [H[0] + Math.sin(a) * Math.sin(t) * q, H[1] + y, H[2] + Math.cos(a) * Math.sin(t) * q * 1.03]; }, a1 - a0 > 6.28);
-  add(shell(0.02, 2.75, HR * 0.93, 26, 16), hex(0x05050a), 'Head', { shine: 0 });
-  // 이마 판: 가운데 날이 서고, 앞은 눈구멍 위에서 뾰족하게 내려와요
-  const brow = (a) => 1.50 + 0.17 * bump(a, 0.2) - 0.05 * bump(Math.abs(a) - 0.55, 0.3) + 0.62 * ss(1.0, 1.55, Math.abs(a));
-  add(surf(48, 18, (u, v) => { const a = mix(-Math.PI, Math.PI, u), t = mix(0.02, brow(a), v), r = HR * 1.02 + 0.016 * bump(a, 0.13) * ss(0.1, 0.6, t) + 0.010 * ss(0.86, 1, v) + 0.004 * bump(Math.abs(a) - 0.62, 0.09); return [Math.sin(a) * Math.sin(t) * r, HY + Math.cos(t) * r * 1.07, 0.005 + Math.cos(a) * Math.sin(t) * r * 1.05]; }, true), (x, y, z) => { const a = Math.atan2(x, z), t = Math.acos(clamp((y - HY) / (HR * 1.1), -1, 1)); return blend(blend(DEEP, STEEL, ss(0.72, 1.0, y)), EDGE, clamp(0.85 * ss(0.10, 0.03, brow(a) - t) + 0.5 * bump(a, 0.05) * ss(0.2, 0.6, t))); }, 'Head', { shine: 1.15 });
-  // 얼굴 가리개: 턱이 뾰족한 부리 모양. 숨구멍 줄무늬가 있어요
-  const lip = (a) => 1.72 + 0.10 * bump(a, 0.24) - 0.05 * ss(0.5, 1.25, Math.abs(a));
-  add(surf(34, 14, (u, v) => { const a = mix(-1.5, 1.5, u), t = mix(lip(a), 2.62 - 0.12 * Math.abs(a), v), b = bump(a, 0.34), r = HR * 1.05 + 0.040 * b * ss(0, 0.4, v) * (1 - 0.35 * v) + 0.007 * ss(0.12, 0, v); return [Math.sin(a) * Math.sin(t) * r * (1 - 0.10 * v), HY + Math.cos(t) * r * 1.10 - 0.012 * b * v, 0.005 + Math.cos(a) * Math.sin(t) * r * 1.05]; }), (x, y, z) => { const a = Math.atan2(x, z), t = Math.acos(clamp((y - HY) / (HR * 1.13), -1, 1)), gill = Math.abs(a) > 0.28 && Math.abs(a) < 0.82 && t > 1.86 && t < 2.24 ? ss(0.35, 0.8, Math.sin((a - Math.sign(a) * (t - 2) * 0.5) * 58)) : 0; return blend(blend(blend(STEEL, DEEP, ss(1.9, 2.6, t) * 0.7), EDGE, clamp(0.8 * ss(0.10, 0.02, t - lip(a)) + 0.6 * bump(a, 0.035))), [0.002, 0.002, 0.004], gill * 0.92); }, 'Head', { shine: 1.1 });
-  // 눈: 눈구멍 속에서 비스듬히 빛나요
-  for (const s of [-1, 1]) add(surf(10, 4, (u, v) => { const a = s * mix(0.17, 0.66, u), w = 0.052 * Math.sin(Math.PI * (0.12 + 0.86 * u)) ** 0.7, t = 1.655 - 0.055 * (u - 0.3) + (v - 0.5) * w * 1.5, r = HR * 0.985; return [Math.sin(a) * Math.sin(t) * r, HY + Math.cos(t) * r * 1.05, 0.005 + Math.cos(a) * Math.sin(t) * r * 1.05]; }), (x, y, z, i) => blend(GLOW, [0.5, 0.36, 0.75], [0, 0.35, 1, 0.35, 0][Math.floor(i / 11)]), 'Head', { shine: 0, glow: 0.55 });
-  // 관자놀이 원판과 위로 뻗은 날개 뿔
-  for (const s of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.037, 0.044, 0.022, 20), EDGE, 'Head', { m: place(s * 0.186, 0.835, 0.02, 0, 0, s * -Math.PI / 2), shine: 1.5 }); add(new THREE.SphereGeometry(0.019, 12, 8), SALT, 'Head', { m: place(s * 0.2, 0.835, 0.02), shine: 1.7, glow: 0.25 });
-    add(slab([[0, -0.02], [0.045, 0.01], [0.075, 0.09], [0.062, 0.2], [0.03, 0.13], [0.008, 0.075], [-0.026, 0.03]], 0.008, 0.005), (x, y) => blend(STEEL, EDGE, ss(0.9, 1.03, y)), 'Head', { m: place(s * 0.192, 0.86, 0.0, -0.42, s > 0 ? 0.62 : Math.PI - 0.62, 0), shine: 1.5 });
-  }
-  // 이마의 그믐달
-  { const p = [], n = 22; for (let i = 0; i <= n; i++) { const a = mix(-2.25, 2.25, i / n) - Math.PI / 2; p.push([Math.cos(a) * 0.068, Math.sin(a) * 0.068]); } for (let i = n; i >= 0; i--) { const a = mix(-2.0, 2.0, i / n) - Math.PI / 2; p.push([Math.cos(a) * 0.053, Math.sin(a) * 0.053 + 0.021]); } add(slab(p, 0.008, 0.004), hex(0xb9bdd2), 'Head', { m: place(0, 1.012, 0.128, -0.5), shine: 2, glow: 0.22 }); }
-  // ----- 머리카락: 투구 뒤로 흘러내리는 소금빛 긴 머리 -----
-  const hairBone = (x, y) => { const L = [['Hair1', 0.93], ['Hair2', 0.77], ['Hair3', 0.61], ['Hair4', 0.45]]; if (y >= 0.93) return ['Head', 'Hair1', clamp((1 - y) / 0.07)]; for (let i = 0; i < 3; i++) if (y >= L[i + 1][1]) return [L[i][0], L[i + 1][0], ss(0.25, 1, (L[i][1] - y) / 0.16)]; return ['Hair4', 'Hair4', 0]; };
-  for (const [x, d, l, w, k] of [[0, 0, 0.66, 0.052, 0], [-0.055, 0.004, 0.60, 0.046, -0.3], [0.055, 0.004, 0.62, 0.046, 0.3], [-0.105, 0.028, 0.50, 0.040, -0.7], [0.105, 0.028, 0.47, 0.040, 0.7], [-0.03, -0.03, 0.55, 0.036, -0.15], [0.032, -0.03, 0.51, 0.036, 0.2], [-0.142, 0.07, 0.36, 0.028, -1], [0.142, 0.07, 0.33, 0.028, 1]])
-    add(lock([[x * 0.8, 0.945 - Math.abs(x) * 0.35, -0.12 + d], [x * 1.05, 0.865, -0.185 + d], [x * 1.2 + k * 0.012, 0.93 - l * 0.5, -0.215 + d * 0.7], [x * 1.25 + k * 0.03, 0.93 - l * 0.8, -0.215 + d * 0.5], [x * 1.15 + k * 0.055, 0.93 - l, -0.25 + d * 0.4]], w, w * 0.42, 18, 8, k * 0.5), (px, y, z, i) => blend(blend(HAIR, hex(0x8f8bc0), ss(0.62, 0.3, y)), hex(0xaab0cc), (i % 9) % 3 === 1 ? 0.35 : 0), hairBone, { shine: SHINE.hair });
-  add(new THREE.TorusGeometry(0.115, 0.014, 8, 24, Math.PI), EDGE, 'Head', { m: place(0, 0.885, -0.085, 1.2, 0, Math.PI, 1, 0.62, 1), shine: 1.5 });
-  // ----- 몸통: 가슴 갑옷, 목 가리개, 허리 -----
-  const chest = (x, y) => ['Spine01', 'Spine02', ss(0.44, 0.54, y)];
-  add(turn([[0.082, 0.395], [0.080, 0.43], [0.094, 0.475], [0.118, 0.53], [0.121, 0.575], [0.100, 0.615], [0.066, 0.64]], 40, { sz: 0.8, f: (a, v) => 0.016 * bump(a, 0.16) * ss(0.12, 0.5, v) * (1 - ss(0.8, 1, v)) + 0.007 * bump(Math.abs(a) - 0.62, 0.32) * bump(v - 0.62, 0.22) }), (x, y, z) => { const a = Math.atan2(x, z), v = Math.abs(a) < 1.35 ? bump(y - 0.45 - Math.abs(a) * 0.055, 0.007) : 0; return blend(blend(DEEP, STEEL, ss(0.42, 0.56, y)), EDGE, clamp(0.75 * bump(a, 0.03) * ss(0.43, 0.46, y) + 0.8 * v)); }, chest);
-  add(turn([[0.070, 0.625], [0.098, 0.634], [0.108, 0.664], [0.100, 0.692], [0.094, 0.69]], 30, { sz: 0.92, f: (a) => 0.012 * bump(a, 0.4) }), (x, y) => blend(STEEL, EDGE, ss(0.672, 0.69, y)), 'Spine02');
-  add(new THREE.OctahedronGeometry(0.026, 0), SALT, 'Spine02', { m: place(0, 0.572, 0.122, 0, 0, 0, 0.8, 1.3, 0.5), shine: 1.7, glow: 0.5 });
-  add(turn([[0.086, 0.372], [0.097, 0.38], [0.097, 0.404], [0.086, 0.412]], 28, { sz: 0.86 }), EDGE, 'Hip', { shine: 1.5 }); add(slab([[0, 0.03], [0.026, 0], [0, -0.036], [-0.026, 0]], 0.012, 0.004), SALT, 'Hip', { m: place(0, 0.391, 0.09), shine: 1.7, glow: 0.3 });
-  // 허리 갑옷 조각 여섯과 앞뒤로 늘어진 천
-  for (const [a, w, l] of [[0.62, 0.066, 0.155], [-0.62, 0.066, 0.155], [1.42, 0.078, 0.185], [-1.42, 0.078, 0.185], [2.35, 0.07, 0.155], [-2.35, 0.07, 0.155]])
-    add(surf(8, 8, (u, v) => { const t = (u - 0.5) * 2, W2 = w * (1 + 0.22 * v) * (1 - ss(0.62, 1, v) * Math.abs(t) ** 1.2 * 0.35), y = 0.392 - l * v * (1 - 0.18 * t * t * ss(0.5, 1, v)), r = 0.096 + 0.062 * v ** 0.8 - t * t * 0.012, x = t * W2; return [Math.sin(a) * r + Math.cos(a) * x, y, (Math.cos(a) * r - Math.sin(a) * x) * 0.94]; }), (x, y) => blend(blend(STEEL, DEEP, 0.25), EDGE, clamp(ss(0.05, 0.0, Math.abs(y - (0.392 - l * 0.93)) - 0.002) * 0.7 + 0.0)), 'Skirt', { shine: 1 });
-  for (const s of [1, -1]) add(surf(6, 14, (u, v) => { const t = (u - 0.5) * 2, tip = ss(0.72, 1, v); return [t * (0.044 + 0.014 * v) * (1 - tip * Math.abs(t) * 0.75), 0.385 - 0.27 * v * (1 - tip * Math.abs(t) * 0.16), s * (0.092 + 0.05 * v + 0.006 * Math.cos(t * 5))]; }), (x, y) => blend(blend(CLOTH, INNER, ss(0.28, 0.12, y) * 0.8), EDGE, ss(0.034, 0.043, Math.abs(x)) * 0.55 * ss(0.14, 0.2, y)), (x, y) => ['Skirt', s > 0 ? 'Skirt' : 'Cape3', s > 0 ? 0 : ss(0.35, 0.15, y) * 0.4], { shine: SHINE.cloth });
+  const S = sculptor(THREE), { add, surf, turn, slab, lock, place } = S;
   // ----- 팔: 어깨 갑옷, 팔, 팔꿈치, 큰 팔목 갑옷, 손 -----
   for (const s of [-1, 1]) {
     const k = s < 0 ? 'R' : 'L', U = `${k}_Upperarm`, F = `${k}_Forearm`, Hn = `${k}_Hand`, big = s > 0 ? 1.16 : 1; const [ux, uy] = at(U), [fx, fy] = at(F), [hx, hy, hz] = at(Hn);
-    for (let i = 0; i < 3; i++) add(surf(22, 7, (u, v) => { const a = mix(-Math.PI, Math.PI, u), t = mix(0.03, 1.38 - i * 0.05, v), r = (0.074 - i * 0.008) * big, pt = 0.02 * bump(a - Math.PI / 2, 0.7) * ss(0.4, 1, v); return [ux + s * (0.018 + i * 0.013 + Math.sin(a) * Math.sin(t) * (r + pt) * 1.05), uy + 0.022 - i * 0.036 + Math.cos(t) * r * 0.86 - 0.012 * ss(0.6, 1, v), Math.cos(a) * Math.sin(t) * r]; }, true), (x, y) => blend(STEEL, EDGE, ss(0.018, 0.004, Math.abs(y - (uy + 0.022 - i * 0.036 + Math.cos(1.38 - i * 0.05) * 0.055 * big))) * 0.8), i < 2 ? U : (x, y) => [U, F, 0.15], { shine: 1.1 });
     const limb = (a, b, r0, r1, bone, col, f) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), g = turn([[r0 * 0.6, 0], [r0, L * 0.1], [mix(r0, r1, 0.5), L * 0.5], [r1, L * 0.9], [r1 * 0.6, L]], 18, { f }); add(g, col, bone, { m: new THREE.Matrix4().compose(A, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), new THREE.Vector3(1, 1, 1)) }); };
-    limb([fx, fy - 0.01, 0], [ux, uy, 0], 0.031, 0.036, U, DEEP); add(new THREE.SphereGeometry(0.036, 16, 10), STEEL, F, { m: place(fx, fy, 0) }); add(new THREE.ConeGeometry(0.02, 0.055, 10), EDGE, F, { m: place(fx + s * 0.01, fy + 0.006, -0.045, -1.75), shine: 1.5 });
-    limb([hx, hy + 0.012, hz], [fx, fy, 0], 0.036, 0.050, F, (x, y) => blend(blend(STEEL, DEEP, 0.2), EDGE, clamp(ss(fy - 0.026, fy - 0.012, y) * 0.9 + ss(hy + 0.032, hy + 0.02, y) * 0.8))); add(slab([[-0.017, -0.045], [0.017, -0.045], [0.023, 0.03], [0, 0.072], [-0.023, 0.03]], 0.008, 0.005), EDGE, F, { m: place(mix(hx, fx, 0.55) + s * 0.044, mix(hy, fy, 0.55), 0, 0, s * Math.PI / 2, s * 0.17), shine: 1.5 });
+    limb([fx, fy - 0.01, 0], [ux * 0.86, uy + 0.05, 0], 0.037, 0.05, U, DEEP); add(new THREE.SphereGeometry(0.043, 16, 10), STEEL, F, { m: place(fx, fy, 0) }); add(new THREE.ConeGeometry(0.02, 0.055, 10), EDGE, F, { m: place(fx + s * 0.01, fy + 0.006, -0.045, -1.75), shine: 1.5 });
+    limb([hx, hy + 0.012, hz], [fx, fy, 0], 0.043, 0.062, F, (x, y) => blend(blend(STEEL, DEEP, 0.2), EDGE, clamp(ss(fy - 0.026, fy - 0.012, y) * 0.9 + ss(hy + 0.032, hy + 0.02, y) * 0.8))); add(slab([[-0.017, -0.045], [0.017, -0.045], [0.023, 0.03], [0, 0.072], [-0.023, 0.03]], 0.008, 0.005), blend(STEEL, EDGE, 0.45), F, { m: place(mix(hx, fx, 0.55) + s * 0.054, mix(hy, fy, 0.55), 0, 0, s * Math.PI / 2, s * 0.17), shine: 1.5 });
     add(new THREE.SphereGeometry(0.036, 14, 10), DEEP, Hn, { m: place(hx, hy - 0.022, hz + 0.004, 0, 0, 0, 0.92, 1.02, 1.08) }); for (let i = 0; i < 4; i++) add(new THREE.CapsuleGeometry(0.0095, 0.022, 3, 8), blend(STEEL, EDGE, 0.25), Hn, { m: place(hx + s * 0.021 - s * 0.003, hy - 0.022 + (i - 1.5) * 0.0145, hz + 0.022, 1.57, 0, s * 0.35), shine: 1.2 }); add(new THREE.CapsuleGeometry(0.011, 0.02, 3, 8), STEEL, Hn, { m: place(hx - s * 0.018, hy - 0.012, hz + 0.03, 1.2, 0, s * -0.5) });
   }
-  // 왼쪽 어깨에서 자란 소금 결정
-  for (const [x, y, z, rx, rz, l, r] of [[0.182, 0.70, 0, 0, -0.45, 0.15, 0.026], [0.212, 0.675, 0.03, 0.4, -0.85, 0.11, 0.021], [0.15, 0.70, -0.03, -0.45, -0.12, 0.10, 0.019], [0.208, 0.67, -0.04, -0.6, -0.95, 0.09, 0.018], [0.166, 0.695, 0.04, 0.55, -0.25, 0.075, 0.016], [0.232, 0.65, 0, 0, -1.25, 0.075, 0.016]]) { const g = new THREE.LatheGeometry([[0, -l * 0.35], [r, -l * 0.2], [r * 0.92, l * 0.55], [0.0002, l]].map((q) => new THREE.Vector2(...q)), 6).toNonIndexed(); g.computeVertexNormals(); add(g, (px, py, pz, i) => blend(SALT, hex(0x8f86cf), i % 5 === 0 ? 0.5 : 0.15), 'L_Upperarm', { m: place(x, y, z, rx, 0, rz), shine: 1.7, glow: 0.16 }); }
-  // ----- 다리: 허벅지, 무릎, 정강이, 뾰족한 발 -----
-  for (const s of [-1, 1]) {
-    const k = s < 0 ? 'R' : 'L', T = `${k}_Thigh`, K = `${k}_Calf`, Ft = `${k}_Foot`, [tx, ty] = at(T), [cx, cy, cz] = at(K), [ox, oy, oz] = at(Ft), leg = (prof, x, f) => { const g = turn(prof, 20, { f }); g.translate(x, 0, 0); return g; };
-    add(leg([[0.045, cy - 0.01], [0.050, cy + 0.04], [0.058, cy + 0.1], [0.054, ty + 0.02]], (tx + cx) / 2), DEEP, (x, y) => [T, K, ss(cy + 0.03, cy - 0.01, y) * 0.6], { shine: 0.7 });
-    add(leg([[0.040, 0.045], [0.044, 0.08], [0.052, 0.13], [0.055, 0.172], [0.046, 0.196]], (cx + ox) / 2, (a, v) => 0.016 * bump(a, 0.22) + 0.004 * ss(0.8, 1, v)), (x, y, z) => blend(blend(DEEP, STEEL, ss(0.04, 0.16, y)), EDGE, clamp(0.7 * ss(0.05, 0.06, z) * (Math.abs(x - (cx + ox) / 2) < 0.009 ? 1 : 0) + 0.8 * ss(0.176, 0.19, y))), K);
-    add(slab([[-0.034, -0.014], [0, -0.052], [0.034, -0.014], [0.027, 0.026], [0, 0.058], [-0.027, 0.026]], 0.014, 0.007), blend(STEEL, EDGE, 0.45), K, { m: place(cx, cy + 0.012, cz + 0.055, -0.12), shine: 1.4 });
-    add(surf(18, 12, (u, v) => { const a = u * Math.PI * 2, z = mix(-0.048, 0.135, v), w = v < 0.17 ? Math.sqrt(1 - (1 - v / 0.17) ** 2) : 1 - ss(0.4, 1, v) * 0.93, hgt = mix(0.058, 0.012, ss(0.15, 1, v)) * (v < 0.17 ? Math.sqrt(1 - (1 - v / 0.17) ** 2) : 1); return [ox + Math.sin(a) * 0.046 * w, Math.max(0.004, 0.018 + Math.cos(a) * hgt + 0.014 * ss(0.8, 1, v)), oz + z]; }, true), (x, y, z) => blend(blend(DEEP, STEEL, ss(0.01, 0.05, y)), EDGE, 0.6 * ss(0.4, 0.9, Math.sin(z * 105)) * ss(0.02, 0.05, y)), Ft);
-  }
-  // ----- 망토: 찢어진 밑단, 안쪽은 보랏빛 -----
-  const rag = (u) => 0.035 * Math.abs(Math.sin(u * 17.3)) + 0.05 * Math.abs(Math.sin(u * 7.1 + 1)) ** 3 + 0.03 * Math.abs(Math.sin(u * 41));
-  const cape = (o, inside) => surf(40, 22, (u, v) => { const t = (u - 0.5) * 2, w = mix(0.128, 0.235, v ** 0.8), len = 0.565 - rag(u), y = 0.63 - len * v, fold = 0.013 * Math.sin(t * 13) * ss(0.1, 0.9, v), z = -0.085 - 0.115 * v ** 0.75 - fold - o + (0.075 * (1 - v) + 0.05) * t * t; return [Math.sin(t * 1.25) * w * 1.03, y + 0.012 * (1 - t * t) * (1 - v), z]; }, false, inside);
-  const capeBone = (x, y) => { const L = [['Cape1', 0.6], ['Cape2', 0.45], ['Cape3', 0.3], ['Cape4', 0.16]]; if (y >= 0.6) return ['Spine02', 'Cape1', 0.4]; for (let i = 0; i < 3; i++) if (y >= L[i + 1][1]) return [L[i][0], L[i + 1][0], ss(0.2, 1, (L[i][1] - y) / (L[i][1] - L[i + 1][1]))]; return ['Cape4', 'Cape4', 0]; };
-  add(cape(0), (x, y) => blend(blend(CLOTH, hex(0x0c0c14), ss(0.4, 0.62, y)), hex(0x39305c), ss(0.26, 0.06, y) * 0.85), capeBone, { shine: SHINE.cloth });
-  add(cape(-0.004, true), (x, y) => blend(INNER, hex(0x241d40), ss(0.2, 0.6, y)), capeBone, { shine: SHINE.cloth });
-  for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.021, 12, 8), EDGE, 'Spine02', { m: place(s * 0.098, 0.622, 0.052, 0, 0, 0, 1, 1, 0.6), shine: 1.5 });
-  // ----- 검: 길고 가느다란 외날, 고리 모양 코등이. 오른손에서 앞(+z)으로 뻗어요 -----
-  const [sx, sy0, sz] = at('R_Hand'), sw = (g, col, o = {}) => add(g, col, 'R_Hand', { ...o, m: new THREE.Matrix4().makeTranslation(sx, sy0 - 0.022, sz + 0.012).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).multiply(o.m || new THREE.Matrix4()) });
-  { const L = 0.8, E = [[-0.020, 0.012], [0, 0.0135], [0.024, 0.0], [0, -0.0135], [-0.020, -0.012]], n = 26, g = surf(5, n, (u, v) => { const i = Math.round(u * 5) % 5, t = v, tip = 1 - ss(0.84, 1, t) * 0.985, c = 0.055 * t * t, e = E[i]; return [e[1] * tip, 0.075 + L * t, -(e[0] * tip + c - (1 - tip) * 0.018)]; }).toNonIndexed(); g.computeVertexNormals(); sw(g, (x, y, z) => blend(BLADE, hex(0x565b70), x * x < 1e-6 ? 0.1 : 0.35), { shine: SHINE.blade, glow: 0.07 }); }
-  sw(new THREE.TorusGeometry(0.047, 0.0085, 10, 28, 5.3), EDGE, { m: place(0, 0.062, 0, 0, Math.PI / 2, 0.5), shine: 1.8 }); sw(new THREE.CylinderGeometry(0.016, 0.018, 0.022, 12), SALT, { m: place(0, 0.066, 0), shine: 1.7, glow: 0.3 });
-  sw(turn([[0.0125, -0.115], [0.0145, -0.06], [0.0125, 0], [0.0145, 0.055]], 12, { f: (a, v) => 0.0018 * Math.sin(v * 70 + a) }), hex(0x2a2442), { shine: 0.4 }); sw(new THREE.OctahedronGeometry(0.022, 0), SALT, { m: place(0, -0.132, 0, 0, 0, 0, 0.8, 1.2, 0.8), shine: 1.7, glow: 0.3 });
   return S.build();
 }
 
@@ -130,6 +72,59 @@ function skin(THREE) {
 {vec3 n=normalize(vNormal),v=normalize(vViewPosition);if(dot(n,v)<0.)n=-n;vec3 r=reflect(-v,n);float f=pow(1.-max(dot(n,v),0.),2.6),h=r.y*.5+.5,hz=exp(-pow((r.y-.18)*5.,2.)),sp=pow(max(dot(r,normalize(vec3(-.35,.8,.5))),0.),26.),sh=vSh.x;
 vec3 env=mix(vec3(.030,.030,.055),vec3(.30,.34,.50),smoothstep(.35,1.,h))+vec3(.34,.36,.50)*hz*.55;totalEmissiveRadiance+=(env*(.10+diffuseColor.rgb*1.5)+vec3(.95,.97,1.)*sp*(.16+diffuseColor.rgb*.9))*sh+vec3(.40,.38,.72)*f*(.16+.34*min(sh,1.))+diffuseColor.rgb*(.16+vSh.y*1.4);}`);
   }; return m;
+}
+
+// ----- 재질: 받은 갑옷, 연기 망토와 깃털, 피어오르는 연기, 눈빛 -----
+const VS = '#include <common>\n#include <skinning_pars_vertex>\n', SKV = '\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\n', OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+const NZ = 'float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fb2(vec2 p){return n2(p)*.55+n2(p*2.03+7.1)*.29+n2(p*4.1+3.7)*.16;}';
+// 받은 그림을 그대로 쓰고, 하늘빛 테두리와 쇠의 반짝임만 더해요
+function plate(THREE, map) {
+  map.anisotropy = 4; const m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'salt2';
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{vec3 n=normalize(vNormal),v=normalize(vViewPosition);if(dot(n,v)<0.)n=-n;vec3 r=reflect(-v,n);float f=pow(1.-max(dot(n,v),0.),2.4),l=max(diffuseColor.g,diffuseColor.b),hz=exp(-pow((r.y-.22)*4.5,2.)),sp=pow(max(dot(r,normalize(vec3(-.35,.8,.5))),0.),22.);
+diffuseColor.rgb=pow(diffuseColor.rgb,vec3(1.))*1.15;totalEmissiveRadiance+=diffuseColor.rgb*(.30+.5*smoothstep(.2,.6,l))+vec3(.46,.54,.86)*f*.62+vec3(.42,.46,.64)*hz*(.035+l*.5)+vec3(.85,.9,1.)*sp*(.05+l*.8);}`); }; return m;
+}
+// 연기 두 장: 그림의 윤곽선(알파 = 윤곽까지의 거리)을 흐르는 무늬로 일그러뜨려서 끝자락이 계속 피어올라요. k.x = 뿌리 0 → 끝 1, k.y = 0·1 망토, 2 깃털
+function fume(THREE, map) {
+  map.anisotropy = 4; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
+  return new THREE.ShaderMaterial({ uniforms: { map: { value: map }, T: { value: 0 }, uE: { value: 0 }, uL: { value: 1 } }, side: THREE.DoubleSide, transparent: true, vertexShader: `attribute vec2 uv1;varying vec2 vU,vK;varying float vF;uniform float T;\n${VS}void main(){vU=uv;vK=uv1;${SKV}
+float a=uv1.x,q=step(1.5,uv1.y);vec3 w=vec3(sin(T*2.1+a*7.+uv.x*9.),sin(T*2.6-a*6.+uv.x*13.),sin(T*1.7+a*8.+uv.y*11.));transformed+=w*a*a*mix(vec3(.012,.012,.022),vec3(.02,.034,.02),q);vec4 mv=modelViewMatrix*vec4(transformed,1.);vF=transformed.y;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader: `uniform sampler2D map;uniform float T,uE,uL;varying vec2 vU,vK;varying float vF;${NZ}void main(){float a=vK.x,q=step(1.5,vK.y),L=vK.y-q*2.;vec2 d=mix(vec2(.03,.95),vec2(-.85,-.55),q),p=vU*mix(8.,9.,q)-d*T*mix(.5,.7,q)+L*3.7*(1.-q);
+float n=fb2(p),m=fb2(p*1.7+vec2(5.,-T*.35)+n*1.6);vec2 u=vU+(vec2(n,m)-.5)*(.012+.055*a);vec2 lo=mix(vec2(.003,.003),vec2(.003,.503),q),hi=mix(vec2(.809,.497),vec2(.497,.966),q);u=clamp(u,lo,hi);vec4 t=texture2D(map,u);
+float s=t.a+(m-.5)*(.04+.40*a*a)-(1.-q)*(L<.5?0.:.05),e=max(fwidth(s),.012),o=smoothstep(.5-e*1.5,.5+e*1.5,s);if(o<.5)discard;o=1.;
+vec3 c=pow(t.rgb,vec3(.92))*1.35;float w=smoothstep(.36,.72,n)*(.35+a),rim=smoothstep(.74,.5,s)*a*a;c+=vec3(.085,.09,.155)*w*(.3+a);c*=1.-.45*smoothstep(.45,.75,m)*(1.-a*.4);c+=vec3(.20,.23,.42)*rim+vec3(.30,.22,.75)*uE*rim*.8;c*=(1.-q)*(L<.5?0.:1.)>.5?.55:1.;
+gl_FragColor=vec4(c*uL,o*mix(1.,.80,smoothstep(.45,1.,a)));${OUT}` });
+}
+// 피어오르는 연기 알갱이: 뼈에 붙어 태어나서 위와 뒤로 흩어져요. aS = [씨앗, 크기, 종류, 빠르기]. 종류 0 깃털, 1 망토 끝, 2 발밑
+const PUFF = 64;
+function puffs(THREE) {
+  const g = new THREE.BufferGeometry(), P = [], C = [], A = [], I = [], W = [], X = [], n = (b) => NAMES.indexOf(b); let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < PUFF; i++) {
+    let p, b, k; if (i < 20) { const t = R(), h = Math.min(3, Math.floor(t * 4)); k = 0; b = i < 6 ? 'Head' : `Hair${h + 1}`; const q = i < 6 ? [0, 1.03, -0.06] : at(b); p = [q[0] + (R() - 0.5) * 0.16, q[1] + (R() - 0.35) * 0.16, q[2] + (R() - 0.5) * 0.12]; }
+    else if (i < 40) { const x = (R() - 0.5) * 1.05, h = R(); k = 1; b = h < 0.3 ? 'Cape3' : 'Cape4'; const q = at(b); p = [x, q[1] - 0.05 - R() * 0.08, q[2] + x * x * 0.45 - 0.03]; }
+    else { const a = (i / 24) * 6.283 * 2.7, r = 0.03 + R() * 0.12; k = 2; b = 'Hip'; p = [Math.sin(a) * r, 0.3 - R() * 0.14, Math.cos(a) * r * 0.8]; }
+    const z = [0.115, 0.12, 0.165][k] * (0.75 + R() * 0.6), s = [i / PUFF * 7.3 % 1, z, k, 0.75 + R() * 0.5]; for (const c of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(...p); C.push(...c); A.push(...s); I.push(n(b), 0, 0, 0); W.push(1, 0, 0, 0); } X.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(A, 4)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); g.setIndex(X);
+  return [g, new THREE.ShaderMaterial({ uniforms: { T: { value: 0 }, uV: { value: new THREE.Vector3() }, uE: { value: 0 }, uL: { value: 1 } }, transparent: true, depthWrite: false, vertexShader: `attribute vec2 aC;attribute vec4 aS;varying vec2 vC;varying vec4 vA;uniform float T;uniform vec3 uV;\n${VS}void main(){${SKV}
+float k=aS.z,g=T*aS.w*(k<.5?.62:k<1.5?.55:.5)+aS.x*9.,q=fract(g),id=floor(g)+aS.x*57.;vec4 w=modelMatrix*vec4(transformed,1.);float S=length(modelMatrix[1].xyz);
+vec3 r=vec3(sin(id*12.9+aS.x*40.),0.,cos(id*7.3+aS.x*31.));vec3 dr=k<1.5?vec3(0.,.34*q,0.)+r*.10*q:vec3(0.,-.30*q+.12*q*q,0.)+r*(.05+.20*q);w.xyz+=(dr+vec3(sin(q*5.+id),0.,cos(q*4.+id*2.))*.025*q)*S-uV*q*(k<1.5?.34:.16);w.y=max(w.y,modelMatrix[3].y+.02*S);
+float sz=aS.y*S*(.55+1.0*q)*smoothstep(0.,.12,q),a=id*2.4+q*(mod(floor(id),2.)<.5?1.3:-1.3);vec4 m=viewMatrix*w;m.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*aC*sz;vC=aC;vA=vec4(q,k,id,smoothstep(0.,.25,q));gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `varying vec2 vC;varying vec4 vA;uniform float uE,uL;${NZ}void main(){float q=vA.x,d=length(vC);if(d>1.)discard;float n=fb2(vC*2.7+vA.z*3.1+vec2(0.,-q*1.2)),s=(1.-d)*1.2+(n-.5)*1.25-q*.5-.08,a=smoothstep(.0,.42,s);if(a<.01)discard;float r=smoothstep(.6,.1,s);
+vec3 c=mix(vec3(.010,.010,.020),mix(vec3(.075,.08,.148),vec3(.040,.042,.082),step(1.5,vA.y)),clamp(q*1.1+n*.9-.4,0.,1.));c+=vec3(.075,.085,.16)*r*(.35+q)+vec3(.20,.12,.6)*uE*r*.22;gl_FragColor=vec4(c*uL,a*vA.w*(vA.y>1.5?.86:.78)*(1.-smoothstep(.55,1.,q)));${OUT}` })];
+}
+// 눈빛: 투구 앞면에 겹쳐 그려서 눈구멍 모양 그대로 빛나요. 화가 날수록(uE) 하얗게 타올라요
+function eyes(THREE, src) {
+  const p = src.attributes.position, J = src.attributes.skinIndex, x = src.index, H = NAMES.indexOf('Head'), ix = [], g = new THREE.BufferGeometry(), P = [], hl = [];
+  for (let i = 0; i < x.count; i += 3) { const t = [x.getX(i), x.getX(i + 1), x.getX(i + 2)]; if (t.every((v) => J.getX(v) === H && p.getZ(v) > 0.02)) for (const v of t) { ix.push(P.length / 3); P.push(p.getX(v), p.getY(v), p.getZ(v)); hl.push(0); } }
+  const o = P.length / 3; for (const [a, b] of [[-0.34, 0.56], [0.34, 0.56], [0.34, 1.1], [-0.34, 1.1]]) { P.push(a, b, 0.235); hl.push(1); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  const n = P.length / 3, I = new Uint16Array(n * 4), W = new Float32Array(n * 4); for (let i = 0; i < n; i++) { I[i * 4] = H; W[i * 4] = 1; } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(hl, 1)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.setIndex(ix);
+  return [g, new THREE.ShaderMaterial({ uniforms: { uE: { value: 0 }, T: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: `attribute float aH;varying vec3 vP;varying float vH;\n${VS}void main(){vP=position;vH=aH;${SKV}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
+    fragmentShader: `varying vec3 vP;varying float vH;uniform float uE,T;
+float eye(vec2 p){vec2 v[7];v[0]=vec2(.103,.196);v[1]=vec2(.0362,.1233);v[2]=vec2(.0335,.0095);v[3]=vec2(.0421,.0095);v[4]=vec2(.0495,.096);v[5]=vec2(.0895,.14);v[6]=vec2(.0878,.168);float d=1e3,s=1.;vec2 b=v[6];for(int i=0;i<7;i++){vec2 a=v[i],e=b-a,w=p-a,q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);d=min(d,dot(q,q));bvec3 c=bvec3(p.y>=a.y,p.y<b.y,e.x*w.y>e.y*w.x);if(all(c)||all(not(c)))s=-s;b=a;}return s*sqrt(d);}
+void main(){vec2 p=vec2(abs(vP.x/1.25-.0028),(vP.y-.6925)/1.25);float d=eye(p),f=.92+.08*sin(T*17.)*sin(T*7.3),k=uE*f;vec3 vio=vec3(.36,.22,1.);
+float in_=smoothstep(.0018,-.0022,d),g1=exp(-max(d,0.)*240.),g2=exp(-max(d,0.)*60.);vec3 c;if(vH>.5){vec2 e=abs(vP.xy-vec2(.0035,.83))/vec2(.34,.27);c=vio*exp(-max(d,0.)*20.)*.05*k*k*smoothstep(1.,.35,max(e.x,e.y));}else c=in_*mix(vio*.55,vec3(1.35,1.3,1.6),smoothstep(.1,.75,k))*(.10+1.25*k)+vio*(g1*.8+g2*.07)*k;
+gl_FragColor=vec4(c,1.);${OUT}` })];
 }
 
 // ----- 동작 -----
@@ -147,11 +142,11 @@ export const MOVES = {
 export function strike(THREE, D, m, t) { // m = 동작 이름, t = 시작한 뒤 흐른 시간. 끝나면 false
   const M = MOVES[m], q = t / M.d; if (q >= 1) return false; let i = 0; while (i < M.k.length - 2 && q > M.k[i + 1][0]) i++; const [a, A] = M.k[i], [b, B] = M.k[i + 1], f = ss(0, 1, (q - a) / (b - a)), w = Math.min(1, q / 0.09, (1 - q) / 0.2), hip = D.bones.Hip;
   if (!D.undo) { const l = NAMES.map((n) => [D.bones[n], D.bones[n].quaternion.clone()]), y = hip.position.y; D.undo = () => { for (const [o, v] of l) o.quaternion.copy(v); hip.position.y = y; }; } // 다음 장면 전에 되돌려요
-  const e = new THREE.Euler(), Q = (r) => new THREE.Quaternion().setFromEuler(e.set(...(r || [0, 0, 0]), 'YXZ')); for (const n of NAMES) if (A[n] || B[n]) D.bones[n].quaternion.slerp(Q(A[n]).slerp(Q(B[n]), f), w);
+  const e = new THREE.Euler(), Q = (r) => new THREE.Quaternion().setFromEuler(e.set(...(r || [0, 0, 0]), 'YXZ')); for (const n of NAMES) if (A[n] || B[n]) { const c = n.startsWith('Hair') ? 0.3 : 1, z = (r) => Q(r && r.map((v) => v * c)); D.bones[n].quaternion.slerp(z(A[n]).slerp(z(B[n]), f), w); }
   hip.position.y = mix(hip.position.y, BONES.Hip[2] + mix(A.h || 0, B.h || 0, f), w); return true;
 }
 function clip(THREE, name, d, n, pose) { // pose(0~1) → 뼈마다 각도
-  const T = [], q = {}, H = [], e = new THREE.Euler(), k = new THREE.Quaternion(); for (let i = 0; i <= n; i++) { const p = pose((i / n) * Math.PI * 2); T.push((i / n) * d); H.push(0, BONES.Hip[2] + (p.h || 0), 0); for (const b of NAMES) k.setFromEuler(e.set(...(p[b] || [0, 0, 0]), 'YXZ')).toArray(q[b] || (q[b] = []), i * 4); }
+  const T = [], q = {}, H = [], e = new THREE.Euler(), k = new THREE.Quaternion(); for (let i = 0; i <= n; i++) { const p = pose((i / n) * Math.PI * 2); T.push((i / n) * d); H.push(0, BONES.Hip[2] + (p.h || 0), 0); for (const b of NAMES) k.setFromEuler(e.set(...(p[b] || [0, 0, 0]).map((v) => (b.startsWith('Hair') ? v * 0.3 : v)), 'YXZ')).toArray(q[b] || (q[b] = []), i * 4); }
   return new THREE.AnimationClip(name, d, [new THREE.VectorKeyframeTrack('Hip.position', T, H), ...NAMES.map((b) => new THREE.QuaternionKeyframeTrack(b + '.quaternion', T, q[b]))]);
 }
 const idle = (a) => { const s = Math.sin(a), c = Math.sin(a - 0.7), g = {}; for (const n in GUARD) g[n] = Array.isArray(GUARD[n]) ? [...GUARD[n]] : GUARD[n]; g.h += s * 0.005; g.Spine02[0] += s * 0.02; g.Head[0] -= s * 0.015; g.R_Upperarm[2] -= s * 0.03; g.R_Hand[0] += c * 0.03; g.L_Upperarm[2] += s * 0.03; return { ...g, Cape1: [0.06 + c * 0.03, 0, 0], Cape2: [0.02 + Math.sin(a - 1.2) * 0.05, 0, c * 0.02], Cape3: [Math.sin(a - 1.8) * 0.06, 0, c * 0.03], Cape4: [Math.sin(a - 2.4) * 0.09, 0, c * 0.03], Hair1: [0.02 + c * 0.02, 0, c * 0.02], Hair2: [Math.sin(a - 1.2) * 0.04, 0, c * 0.03], Hair3: [Math.sin(a - 1.8) * 0.06, 0, c * 0.05], Hair4: [Math.sin(a - 2.4) * 0.08, 0, c * 0.06] }; };
@@ -159,8 +154,15 @@ const idle = (a) => { const s = Math.sin(a), c = Math.sin(a - 0.7), g = {}; for 
 const run = (a) => { const s = Math.sin(a), c = Math.cos(a), up = (v) => Math.max(0, v), leg = (q) => [[-0.15 - Math.sin(q) * 0.85, 0, 0], [0.25 + up(Math.cos(q)) * 1.25, 0, 0], [-0.1 + Math.sin(q) * 0.3, 0, 0]], R = leg(a), L = leg(a + Math.PI), w = Math.sin(a * 2);
   return { h: -0.035 + Math.abs(c) * 0.028, Hip: [0.12, s * 0.12, 0], Spine01: [0.26, -s * 0.12, 0], Spine02: [0.2, -s * 0.12, 0], Head: [-0.5, s * 0.1, 0], R_Upperarm: [0.95 + w * 0.05, 0, -0.42], R_Forearm: [-0.2, 0, 0], R_Hand: [2.0, 0, 0.15], L_Upperarm: [0.85 - w * 0.05, 0, 0.45], L_Forearm: [-0.3, 0, 0], R_Thigh: R[0], R_Calf: R[1], R_Foot: R[2], L_Thigh: L[0], L_Calf: L[1], L_Foot: L[2], Skirt: [-0.05 + w * 0.04, 0, 0],
     Cape1: [0.42 + w * 0.05, 0, 0], Cape2: [0.22 + Math.sin(a * 2 - 0.9) * 0.12, 0, s * 0.04], Cape3: [0.1 + Math.sin(a * 2 - 1.7) * 0.18, 0, s * 0.05], Cape4: [Math.sin(a * 2 - 2.5) * 0.26, 0, 0], Hair1: [0.75 + w * 0.05, 0, 0], Hair2: [0.2 + Math.sin(a * 2 - 0.9) * 0.12, 0, s * 0.08], Hair3: [0.08 + Math.sin(a * 2 - 1.7) * 0.18, 0, s * 0.1], Hair4: [Math.sin(a * 2 - 2.5) * 0.25, 0, s * 0.1] }; };
-
-export function prep(THREE) {
+export function prep(THREE, g) {
   const S = new THREE.Group(), B = {}, bones = NAMES.map((n) => { const b = B[n] = new THREE.Bone(), [p, x, y, z] = BONES[n], o = p ? at(p) : [0, 0, 0]; b.name = n; b.position.set(x - o[0], y - o[1], z - o[2]); (p ? B[p] : S).add(b); return b; }); S.updateMatrixWorld(true);
-  const m = new THREE.SkinnedMesh(sculpt(THREE), skin(THREE)); m.name = 'silent'; m.castShadow = true; m.frustumCulled = false; S.add(m); m.bind(new THREE.Skeleton(bones)); return { scene: S, idle: clip(THREE, 'idle', 2.6, 20, idle), run: clip(THREE, 'run', 0.56, 16, run), strike };
+  const sk = new THREE.Skeleton(bones), src = {}; g.scene.traverse((o) => { if (o.isMesh) src[o.name] = o; }); const add = (n, geo, mat, sh, ord = 0) => { const m = new THREE.SkinnedMesh(geo, mat); m.name = 'salt_' + n; m.castShadow = sh; m.frustumCulled = false; m.renderOrder = ord; S.add(m); m.bind(sk, new THREE.Matrix4()); };
+  add('armor', src.armor.geometry, plate(THREE, src.armor.material.map), true); add('arms', sculpt(THREE), skin(THREE), true); add('fume', src.smoke.geometry, fume(THREE, src.smoke.material.map), false, 1); add('eyes', ...eyes(THREE, src.armor.geometry), false, 2); add('puffs', ...puffs(THREE), false, 3);
+  return { scene: S, idle: clip(THREE, 'idle', 2.6, 20, idle), run: clip(THREE, 'run', 0.9, 18, run), strike, wake };
+}
+// 캐릭터 하나마다: 연기 시간, 움직인 만큼 뒤로 끌리는 연기, 눈빛. D.mad(0~1)를 넣으면 화난 눈이 되고, 기술을 쓸 때는 저절로 켜져요
+export function wake(THREE, D) {
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), v = new THREE.Vector3(); let t0 = 0, T = Math.random() * 40; D.rage = 0;
+  const step = () => { const t = D.clock ? D.clock() : performance.now() / 1000; if (t === t0) return; const dt = Math.min(0.1, Math.max(0, t - t0)), old = !t0; t0 = t; T = D.clock ? t + 20 : T + dt; D.o.getWorldPosition(q); if (!old && dt > 0.001) { v.lerp(p.subVectors(q, p).divideScalar(dt).clampLength(0, 9), 1 - Math.exp(-dt * 9)); } p.copy(q); const w = Math.max(D.mad || 0, D.mv ? 1 : 0, 0.06); D.rage += (w - D.rage) * (1 - Math.exp(-dt * (w > D.rage ? 16 : 2.6))); };
+  D.o.traverse((m) => { if (!m.isMesh || !m.material.uniforms || !m.name.startsWith('salt_')) return; m.onBeforeRender = () => { step(); const u = m.material.uniforms; u.T.value = T; u.uE.value = D.glow ?? D.rage; if (u.uV) u.uV.value.copy(v); if (u.uL) u.uL.value = D.lum ?? 1; m.material.uniformsNeedUpdate = true; }; });
 }

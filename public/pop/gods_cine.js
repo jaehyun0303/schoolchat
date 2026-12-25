@@ -6,7 +6,7 @@ const FXS = () => Promise.all([import('/pop/reze_vfx3d.js'), import('/pop/shibuk
 
 // ----- 무대: 밤의 대나무 숲, 카메라, 이펙트, 연기, 글자 -----
 // o.bare: 대나무 숲 없이 하늘과 빛만 (다른 배경을 직접 만들 때)
-export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑별빛나비요정쿠키새전설팡이미스틱플라워모든것은다무로돌아가리별하우주마법사초신성컬스불길속의'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
+export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑별빛나비요정쿠키새전설팡이미스틱플라워모든것은다무로돌아가리별하우주마법사초신성컬스불길속의천년나섯번째계절'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
 export function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   const V = THREE.Vector3, say = h('p', { class: 'gi-say' }), wh = h('div', { class: 'gi-wh' }), skip = h('button', { type: 'button', class: 'gi-skip' }, '건너뛰기 ▶▶'), box = h('div', { class: 'gi' });
   let r; try { r = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = false; } catch { return null; }

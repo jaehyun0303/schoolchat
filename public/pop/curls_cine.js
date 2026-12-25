@@ -41,6 +41,14 @@ function drawFace(mode) {
   return c;
 }
 
+// 컬스 모델에 표정을 덮어요. fu.uFc에 faces 중 하나를 넣으면 그 표정이 돼요 (fu.uFa: 0이면 모델 얼굴 그대로)
+export async function curlsFace({ THREE, K }, cu) {
+  const fu = { uFc: { value: null }, uFm: { value: null }, uFa: { value: 0 }, uHt: { value: 0 } }, faces = {}; { const m = await new THREE.TextureLoader().loadAsync('/pop/curls_face.png'); m.flipY = false; K(m); fu.uFm.value = m; } for (const k of Object.keys(FACE)) { const t = K(new THREE.CanvasTexture(drawFace(k))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; faces[k] = t; } fu.uFc.value = faces.calm;
+  let skin = null; cu.traverse((x) => { if (x.isSkinnedMesh) { skin = x; const m = K(x.material.clone()); m.customProgramCacheKey = () => 'curls-face'; m.onBeforeCompile = (q) => { Object.assign(q.uniforms, fu); q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 bP,bN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nbP=position;bN=normal;'); q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 bP,bN;uniform sampler2D uFc,uFm;uniform float uFa,uHt;float fmk;').replace('#include <map_fragment>', `#include <map_fragment>
+fmk=texture2D(uFm,vMapUv).g*uFa;if(fmk>.01){float v=bP.y>.63?bP.y-.040:bP.y-.020,so=.5+.5*clamp(bN.y*.55+bN.z*.45,-1.,1.);vec3 sk=pow(mix(vec3(.70,.42,.32),vec3(.96,.74,.59),smoothstep(.15,.85,so)),vec3(2.2));vec4 f=texture2D(uFc,vec2((bP.x-.0205+.2)/.4,1.-(.9-v)/.4));diffuseColor.rgb=mix(diffuseColor.rgb,mix(sk,f.rgb,f.a),fmk);}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance=mix(totalEmissiveRadiance,diffuseColor.rgb*.16,fmk);totalEmissiveRadiance+=vec3(1.,.25,.05)*uHt*pow(1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.),2.);'); }; x.material = m; } });
+  return { fu, faces, skin };
+}
+
 export async function curlsStory(ctx) {
   let fxp = () => {}; const { h, build, low, sfx } = ctx, END = 56, [AST, FLO, INK] = await Promise.all(['astro', 'flour', 'ink'].map((k) => import(`/pop/${k}_vfx3d.js`)));
   const ttl = h('div', { class: 'gi-ttl sea ink' }, h('i', null, '불길 속의 악마'), h('b', null, '컬스'));
@@ -77,9 +85,7 @@ float cr=1.12*smoothstep(.55,1.,uG)+ro*2.2;k=max(k,smoothstep(cr,cr-.14,R));hz=m
   const my = build('tick'), by = build('comet'), cu = build('curls'); s.add(my, by, cu); const MD = my.userData, BD = by.userData, CD = cu.userData; for (const d of [MD, BD, CD]) joints(d); let fm = null; by.traverse((x) => { if (x.name === 'by_face') fm = x; });
   dust(my, { t0: T.E + 1.75, len: 2.1, dir: [0.4, 0.8, 0], h: 2.1, wind: [0.5, 1.5, 0.1], tint: 0xff8a3a, n: 2600 });
   // 컬스 표정 덮기
-  const fu = { uFc: { value: null }, uFm: { value: null }, uFa: { value: 0 }, uHt: { value: 0 } }, faces = {}; { const m = await new THREE.TextureLoader().loadAsync('/pop/curls_face.png'); m.flipY = false; K(m); fu.uFm.value = m; } for (const k of Object.keys(FACE)) { const t = K(new THREE.CanvasTexture(drawFace(k))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; faces[k] = t; } fu.uFc.value = faces.calm;
-  let skin = null; cu.traverse((x) => { if (x.isSkinnedMesh) { skin = x; const m = K(x.material.clone()); m.customProgramCacheKey = () => 'curls-face'; m.onBeforeCompile = (q) => { Object.assign(q.uniforms, fu); q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 bP,bN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nbP=position;bN=normal;'); q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 bP,bN;uniform sampler2D uFc,uFm;uniform float uFa,uHt;float fmk;').replace('#include <map_fragment>', `#include <map_fragment>
-fmk=texture2D(uFm,vMapUv).g*uFa;if(fmk>.01){float v=bP.y>.63?bP.y-.040:bP.y-.020,so=.5+.5*clamp(bN.y*.55+bN.z*.45,-1.,1.);vec3 sk=pow(mix(vec3(.70,.42,.32),vec3(.96,.74,.59),smoothstep(.15,.85,so)),vec3(2.2));vec4 f=texture2D(uFc,vec2((bP.x-.0205+.2)/.4,1.-(.9-v)/.4));diffuseColor.rgb=mix(diffuseColor.rgb,mix(sk,f.rgb,f.a),fmk);}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance=mix(totalEmissiveRadiance,diffuseColor.rgb*.16,fmk);totalEmissiveRadiance+=vec3(1.,.25,.05)*uHt*pow(1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.),2.);'); }; x.material = m; } });
+  const { fu, faces, skin } = await curlsFace(Z, cu);
   const HI = skin.skeleton.boneInverses[skin.skeleton.bones.indexOf(CD.bones.Head)], onHead = (x, y, z) => new V(x, y, z).applyMatrix4(HI).applyMatrix4(CD.bones.Head.matrixWorld), eyes = [-1, 1].map((q) => { const o = new THREE.Sprite(spr(glow, 0xff7a1c, 0, true)); o.renderOrder = 12; s.add(o); return [o, q]; });
   const sweat = [0, 1, 2].map(() => { const o = new THREE.Mesh(K(new THREE.SphereGeometry(1, 10, 8)), K(new THREE.MeshPhongMaterial({ color: 0xbfe6ff, emissive: 0x5aa6d8, shininess: 120, transparent: true, opacity: 0.9 }))); s.add(o); return o; });
   // 손에 모은 불과, 손바닥에서 뿜어 나가는 불길
