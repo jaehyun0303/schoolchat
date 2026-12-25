@@ -423,7 +423,7 @@ class Match {
   // ----- 별하: 초신성 빛줄기, 별자리 천문대, 행성 고리 -----
   nova(u, a, vx, vy) {
     const t = this.t, an = Math.atan2(vy, vx); if (u.fx.hyp > t) return this.sky(u, u.d.sup.sky);
-    u.nova = { a, an, x: u.x, y: u.y, at: t + a.wind - 1e-6, n: 0, end: t + a.wind + a.n * a.gap, L: this.edge(u, an), sp: new Map() }; u.q = u.hose = null; this.ev.push(['nv', u.id, f2(u.x), f2(u.y), f2(an), f2(u.nova.L)]);
+    u.nova = { a, an, x: u.x, y: u.y, at: t + a.wind - 1e-6, n: 0, end: t + a.wind + a.n * a.gap, L: this.edge(u, an), sp: new Map() }; u.q = u.hose = null; this.ev.push(['nv', u.id, f2(u.x), f2(u.y), Math.round(an * 1e4) / 1e4, f2(u.nova.L)]);
   }
   stepNova(u) { // 모으고 쏘는 동안은 제자리에서 못 움직여요. 0.15초마다 줄 위의 적, 벽, 상자, 금고를 때려요
     const q = u.nova, a = q.a, t = this.t; if (this.boxed(u) || t >= q.end) { u.nova = null; return; }

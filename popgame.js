@@ -19,6 +19,8 @@ const mkCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...c
 
 // 트로피가 비슷한 사람끼리 묶어요. 처음엔 가까운 사람만 찾고, 기다릴수록 조금씩 더 넓게 찾아요
 const gap = (x, now) => 50 + x.tr * 0.15 + (now - x.t) / 1000 * 25;
+// 겨눈 곳: 20칸보다 길면 방향은 그대로 두고 길이만 줄여요 (가로세로를 따로 자르면 방향이 틀어져요)
+const vec = (x, y) => { [x, y] = [x, y].map((v) => { v = Number(v); return Number.isFinite(v) ? Math.max(-1e6, Math.min(1e6, v)) : 0; }); const k = Math.min(1, 20 / (Math.hypot(x, y) || 1)); return [x * k, y * k]; };
 const near = (q, x, now, max) => [x, ...q.filter((y) => y !== x && Math.abs(y.tr - x.tr) <= Math.max(gap(x, now), gap(y, now))).sort((a, b) => Math.abs(a.tr - x.tr) - Math.abs(b.tr - x.tr))].slice(0, max);
 // 로봇도 트로피에 맞춰요: 레벨, 나오는 팡이 등급
 const botRar = (tr) => (tr < 30 ? 1 : tr < 100 ? 3 : tr < 250 ? 4 : 5);
@@ -137,8 +139,8 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid);
     if (m.a === 'in') { if (!u || M.over || u.gone) return; M.push(u, Array.isArray(m.l) ? m.l.slice(-12) : [[m.x, m.y]], m.n | 0, m.c | 0); return; }
     // f: 쏘기. e는 물줄기에서 손을 뗌, w는 파도가 갈 곳
-    if (m.a === 'f') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (m.e) { if (u.hose) u.hose.end = 1; return; } if (m.w) { if (u.tide) u.steer = [lim(m.x), lim(m.y), M.t]; return; } if (M.act(() => M.fire(u, lim(m.x), lim(m.y), !!m.s, !!m.q))) { u.acts += 2; if (m.s) u.nS = (u.nS || 0) + 1; } return; }
-    if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const lim = (v) => Math.max(-20, Math.min(20, Number(v) || 0)); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, lim(m.x), lim(m.y))))) { u.acts += 2; if (m.a === 'g') u.nG = (u.nG || 0) + 1; } return; }
+    if (m.a === 'f') { if (!u || M.over || u.gone) return; const [vx, vy] = vec(m.x, m.y); if (m.e) { if (u.hose) u.hose.end = 1; return; } if (m.w) { if (u.tide) u.steer = [vx, vy, M.t]; return; } if (M.act(() => M.fire(u, vx, vy, !!m.s, !!m.q))) { u.acts += 2; if (m.s) u.nS = (u.nS || 0) + 1; } return; }
+    if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const [vx, vy] = vec(m.x, m.y); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, vx, vy)))) { u.acts += 2; if (m.a === 'g') u.nG = (u.nG || 0) + 1; } return; }
     if (m.a === 'say') return say(uid, m.t); // 경기 중에도 관전 중에도 돼요
     if (watch.has(uid)) { const w = watch.get(uid); if (m.a === 'hi') spec(uid, w); else if (m.a === 'sp') look(w, uid, m.d < 0 ? -1 : 1); else if (m.a === 'quit') unwatch(uid); else if (m.a === 'out') { unwatch(uid); outRoom(uid); S(uid, { a: 'idle' }); } return; }
     if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; if ((m.c | 0) === (u.cid || 0)) { u.inq = null; u.seq = 0; u.cid = undefined; } S(uid, { a: 'start', ...M.intro(u), vs: M.vs, to: m.c | 0 || -1 }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); { const r = rooms.get(inRoom.get(uid)); if (r && r.chat) S(uid, { a: 'say', l: r.chat }); } return; }
@@ -219,3 +221,4 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   return { init, routes, ws, drop, removeUser, load };
 };
 module.exports.near = near;
+module.exports.vec = vec;

@@ -261,6 +261,10 @@ for (const mode in P.MODES) { const M = P.MODES[mode], ps = []; for (let k = 0; 
 { let n = [0, 0, 0, 0, 0, 0]; const N = 60000; for (let k = 0; k < N; k++) { const p = { f: {}, coins: 0, dry: 0 }; for (const g of P.roll(p, 's', Math.random)) if (g.k === 'f') n[P.BY[g.f].rar]++; } for (let r = 1; r < 6; r++) assert.ok(Math.abs(n[r] / N - P.ODDS[r]) < 0.004, '등급 ' + r); assert.equal(n[0], 0);
   const p = { f: {}, coins: 0, dry: P.PITY }; assert.ok(P.roll(p, 's', () => 0.99).some((g) => g.k === 'f'), '천장'); }
 
+{ // 겨눈 방향: 멀리 겨눠도 각도가 그대로예요. 이상한 값은 0
+  const { vec } = require('../popgame.js'); for (const [x, y] of [[99, 5], [94, 30], [-60, 80], [3, 4], [0, 0]]) { const [a, b] = vec(x, y); assert.ok(Math.abs(Math.atan2(b, a) - Math.atan2(y, x)) < 1e-9 && Math.hypot(a, b) < 20.001); }
+  assert.deepEqual(vec(3, 4), [3, 4]); assert.deepEqual(vec('x', NaN), [0, 0]); assert.deepEqual(vec(Infinity, undefined), [0, 0]);
+}
 // 짝 찾기: 트로피가 비슷한 사람끼리, 기다릴수록 넓게
 { const { near } = require('../popgame.js'), T = 1e6, q = [[1, 0], [2, 500], [3, 30], [4, 540], [5, 180]].map(([uid, tr]) => ({ uid, tr, t: T })), ids = (x, dt, max = 6) => near(q, x, T + dt, max).map((y) => y.uid);
   assert.deepEqual(ids(q[0], 0), [1, 3]); assert.deepEqual(ids(q[1], 0), [2, 4]); assert.deepEqual(ids(q[0], 6000), [1, 3, 5], '기다리면 더 넓게'); assert.deepEqual(ids(q[0], 6000, 2), [1, 3], '가까운 사람부터'); }
