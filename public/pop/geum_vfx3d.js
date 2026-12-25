@@ -171,7 +171,7 @@ function arcBlade(K, { r, w, h, span, a, lag = 0, tilt = 0.4, order = 7, dir = 1
 }
 
 // 그믐: 달의 검객. 검정과 회색, 은빛 달, 하이퍼차지 때만 산호빛 붉은 달
-const JD = [[0.012, 0.013, 0.016], [0.25, 0.265, 0.3], [1.55, 1.62, 1.75]], IK = [[0.002, 0.002, 0.003], [0.035, 0.037, 0.044], [0.4, 0.42, 0.48]], CR = [[0.26, 0.008, 0.01], [2.1, 0.19, 0.1], [2.8, 1.15, 0.85]];
+const JD = [[0.012, 0.013, 0.016], [0.25, 0.265, 0.3], [1.55, 1.62, 1.75]], IK = [[0.002, 0.002, 0.003], [0.035, 0.037, 0.044], [0.4, 0.42, 0.48]], CR = [[0.26, 0.008, 0.01], [2.1, 0.19, 0.1], [2.8, 1.15, 0.85]], VI = [[0.05, 0.015, 0.2], [0.22, 0.07, 0.95], [0.8, 0.55, 1.9]]; // VI = 눈빛과 같은 보라
 const f3 = (v) => Number(v).toFixed(3), many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 // 색이 곧 기술의 뜻이라 상대 색(enemy)이어도 색을 바꾸지 않고, 발밑에 붉은 고리만 더한다
 const KT = (T, opt, def, a, b) => { const K = kit(T, { ...(opt || {}), enemy: false }, def, a, b); K.foe = !!(opt && opt.enemy); return K; };
@@ -255,7 +255,23 @@ export const EFFECTS = {
     // 달에서 풀려 내려오는 먹빛 결
     ribbon(K, many(K.n(16, 9), (i) => [R(), i * 0.3927, R(), i % 3 === 0 ? 0 : 1]).flat(), K.n(18, 11), `vec3 P(float u,vec4 A,float st){float k=fract(uT*.32+A.x),x=clamp(k*1.5-.35+u*.35,0.,1.),a=A.y+x*2.2;float d=${f3(size * 0.9)}+(${f3(r * 0.86)}-${f3(size * 0.9)})*x*x;return vec3(cos(a)*d,${f3(y)}*(1.-x)*(1.-x*.3)+.12,sin(a)*d+${f3(z)}*(1.-x));}`, `(iA.w>.5?.13:.035)*smoothstep(.5,1.,uT)*(1.-smoothstep(${f3(L - 0.6)},${f3(L - 0.3)},uT))`, { order: 7, frag: `float n=texture2D(tN,vec2(q.x*1.2+vI*5.,q.y*.3+uT*.3)).a,g=pw(1.-y,1.2);if(vB>.5){float s=smoothstep(.25,.75,n)*g*sin(3.1416*q.x);put(vec3(.002,.002,.003)+c1*pw(1.-abs(y-.55),6.)*.25,s*.8,1.);}else put(c1+c2*exp(-y*y*30.)*.7,exp(-y*y*6.)*g*sin(3.1416*q.x),.4);` });
     for (let i = 0; i < K.n(40, 18); i++) { const a = R() * 6.283, d = r * Math.sqrt(R()) * 0.9, l = 0.8 + 0.7 * R(); X.push({ k: 'glow', p: pol(a, d, 0.1), d: [0, 1 + 1.4 * R(), 0], s: [0.06, 0.02], t: 0.3 + R() * (L - 0.6 - l), l }); }
-    X.push({ k: 'star', p: [0, y, z - size], s: [1, 2.6], t: T - 0.04, l: 0.35 }); bills(K, X, { g: 0, push: 0.3 }); return K.end(false, { darkTime: T });
+    X.push({ k: 'star', p: [0, y, z - size], s: [1, 2.6], t: T - 0.04, l: 0.35 }); bills(K, X, { g: 0, push: 0.3 });
+    // 땅의 마법진: 달이 물드는 만큼 한 바퀴 그려지고, 다 물들면 확 타올라요
+    floor(K, r * 0.9, r * 0.9, `float k=clamp((uT-.1)/${f3(T - 0.15)},0.,1.),to=${TO},io=smoothstep(.05,.3,uT)*(1.-smoothstep(${f3(L - 0.5)},${f3(L - 0.05)},uT)),dr=smoothstep(0.,.04,k*1.05-(a/6.28318+.5));
+float ra=a+uT*.35,rb=a-uT*.5,ln=0.;ln+=exp(-pw(abs(r-.965)*110.,2.))+exp(-pw(abs(r-.80)*130.,2.))*.8+exp(-pw(abs(r-.44)*130.,2.))*.8;
+float c=fract(ra*3.8197),id=floor(ra*3.8197),h=fract(sin(id*41.3+2.)*917.);vec2 g=vec2(c-.5,(r-.882)*13.);float ru=(smoothstep(.075,.035,abs(g.x+(h-.5)*.35))*step(abs(g.y),.62)+smoothstep(.10,.05,abs(g.y-(h-.5)*.8))*step(abs(g.x),.30)+smoothstep(.10,.05,abs(g.y+g.x*(h>.5?1.6:-1.6)))*step(abs(g.x),.3)*.8);ln+=min(ru,1.)*.9;
+for(int i=0;i<2;i++){float o=rb+float(i)*1.0472,s3=mod(o,2.0944)-1.0472,d=r*cos(s3)-.40;ln+=exp(-pw(abs(d)*120.,2.))*step(r,.80)*.85;}
+vec2 m2=vec2(cos(rb),sin(rb))*r;float cr=smoothstep(.015,0.,abs(max(length(m2)-.27,.245-length(m2-vec2(.10,0.)))));ln+=cr;
+float fl=exp(-max(uT-${f3(T)},0.)*5.)*to;col=c1*(1.+to*.5+fl)+c2*(.12+fl*.9);al=clamp(ln,0.,1.)*dr*io*(.75+.25*to);oc=.95;`, { y: 0.035, order: 2, a: VI });
+    // 다 물든 순간: 충격파 두 겹, 솟는 빛기둥, 먹빛 폭발
+    ring(K, r, { t0: T - 0.02, life: 0.6, h: 0.9, w: 1.7, order: 6, from: 0.08, a: VI }); if (!K.low) ring(K, r * 0.8, { t0: T + 0.16, life: 0.6, h: 0.4, w: 1, order: 6, from: 0.1, a: VI });
+    ribbon(K, many(K.n(20, 10), (i) => [(i / K.n(20, 10)) * 6.2832 + R() * 0.12, r * (i % 2 ? 0.94 : 0.62), 1.5 + R() * 1.9, R() * 0.16]).flat(), K.n(8, 5), `vec3 P(float u,vec4 A,float st){float q=clamp((uT-${f3(T)}-A.w)/.7,0.,1.);return vec3(cos(A.x)*A.y,.04+u*A.z*ez(min(1.,q*2.2)),sin(A.x)*A.y);}`, `.17*(1.-position.x*.85)*step(${f3(T)}+iA.w,uT)*(1.-smoothstep(0.,.7,uT-${f3(T)}-iA.w))`, { order: 9, rate: 0, a: VI, b: VI, frag: `float g=exp(-y*y*5.)*(1.-y),c=exp(-y*y*40.);put(c1*1.2+c2*c,(g*.7+c*.7)*(1.-q.x*.8),.15);` });
+    const Z = []; Z.push({ k: 'star', p: [0, 0.5, 0], s: [0.8, 2.2], t: T - 0.02, l: 0.26 }, { k: 'glow', p: [0, 0.4, 0], s: [r * 0.5, r * 0.9], t: T - 0.02, l: 0.5 });
+    for (let i = 0, n = K.n(18, 9); i < n; i++) { const a = (i / n) * 6.283 + R() * 0.3, s = r * (0.13 + 0.06 * R()); Z.push({ k: 'smoke', p: pol(a, r * 0.12, 0.3), d: pol(a, r * (0.5 + 0.28 * R()), 0.25 + 0.4 * R()), s: [s * 0.5, s], t: T + 0.03 * R(), l: 0.6 + 0.35 * R() }); }
+    for (let i = 0, n = K.n(48, 20); i < n; i++) Z.push({ k: 'spark', p: [0, 0.4, 0], d: pol(R() * 6.283, r * (0.45 + 0.5 * R()), 0.6 + 1.6 * R()), s: 0.04, t: T + 0.03 * R(), l: 0.5 + 0.45 * R() });
+    // 가장자리의 검보라 불꽃
+    for (let i = 0, n = K.n(34, 15); i < n; i++) { const a = (i / n) * 6.283, l = 0.55 + 0.35 * R(), s = 0.3 + 0.2 * R(); Z.push({ k: 'flame', p: pol(a, r * 0.95, 0.16), d: [0, 0.45 + 0.4 * R(), 0], s: [s, s * 0.7], t: T + R() * Math.max(0.05, L - T - 0.25 - l), l }); }
+    bills(K, Z, { g: 3, push: 0.4, smoke: [0.045, 0.035, 0.075], order: 11, a: VI, b: VI }); return K.end(false, { darkTime: T });
   },
   // 표식: 머리 위 작은 달. 남은 시간만큼 차오른 빛이 줄어든다. 캐릭터 그룹에 붙인다
   moon_mark: (THREE, opt) => {
