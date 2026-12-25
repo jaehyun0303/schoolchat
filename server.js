@@ -17,6 +17,7 @@ const createPop = require('./popgame');
 const createFc = require('./fcgame');
 const createYtMini = require('./ytmini');
 const createTetris = require('./tetris');
+const { cdn } = require('./cdn');
 const links = require('./linkpreview');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -470,13 +471,14 @@ app.get('/healthz', (req, res) => res.type('text').send('ok')); // 잠들지 않
 // 디톡 레이서 R 기록에는 주행 기록(고스트)이 같이 와서 조금 커요
 app.use('/api/rr/record', express.json({ limit: '800kb' }));
 app.use(express.json({ limit: '20kb' }));
+const assets = cdn({ base: process.env.ASSET_BASE, pub: path.join(__dirname, 'public') }), CDN = assets.origin ? ' ' + assets.origin : '';
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy',
-    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: blob: data:; " +
-    "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://www.instagram.com; media-src 'self' blob:");
+    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: blob: data:" + CDN + "; " +
+    "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" + CDN + "; frame-src https://www.youtube-nocookie.com https://www.instagram.com; media-src 'self' blob:");
   next();
 });
 // 3D 라이브러리(three.js) — 디톡 레이서 화면을 열 때만 내려받아요.
@@ -515,6 +517,7 @@ app.use((req, res, next) => {
   if (!/^\/pop(\/|$)/i.test(p)) return next();
   userFromReq(req).then((u) => { if (!u) return res.status(401).end(); res.set('Cache-Control', 'private, no-cache'); next(); }, next);
 });
+app.use(assets.use);
 app.use(express.static(path.join(__dirname, 'public'), { lastModified: false, setHeaders: (res, file, stat) => res.setHeader('ETag', contentTag(file, stat)) }));
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => {

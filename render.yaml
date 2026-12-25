@@ -17,6 +17,8 @@ services:
         sync: false   # Render 화면에서 직접 입력 (비밀 토큰 - 절대 깃허브에 올리지 마세요)
       - key: YOUTUBE_API_KEY
         sync: false   # 유튜브 미니용 키 (Render 화면에서 직접 입력 - 절대 깃허브에 올리지 마세요)
+      - key: ASSET_BASE
+        sync: false   # 큰 파일을 보내 주는 Vercel 주소 (비우면 디톡 서버가 직접 보내요)
       - key: OPERATOR_NAME
         sync: false   # 약관·개인정보처리방침에 표시될 운영자 이름 (예: 홍길동)
       - key: CONTACT_EMAIL
