@@ -171,7 +171,7 @@ function arcBlade(K, { r, w, h, span, a, lag = 0, tilt = 0.4, order = 7, dir = 1
 }
 
 // 그믐: 달의 검객. 검정과 회색, 은빛 달, 하이퍼차지 때만 산호빛 붉은 달
-const JD = [[0.012, 0.013, 0.016], [0.25, 0.265, 0.3], [1.55, 1.62, 1.75]], IK = [[0.002, 0.002, 0.003], [0.035, 0.037, 0.044], [0.4, 0.42, 0.48]], CR = [[0.26, 0.008, 0.01], [2.1, 0.19, 0.1], [2.8, 1.15, 0.85]], VI = [[0.05, 0.015, 0.2], [0.22, 0.07, 0.95], [0.8, 0.55, 1.9]]; // VI = 눈빛과 같은 보라
+const JD = [[0.012, 0.013, 0.016], [0.25, 0.265, 0.3], [1.55, 1.62, 1.75]], IK = [[0.002, 0.002, 0.003], [0.035, 0.037, 0.044], [0.4, 0.42, 0.48]], CR = [[0.26, 0.008, 0.01], [2.1, 0.19, 0.1], [2.8, 1.15, 0.85]], VI = [[0.05, 0.015, 0.2], [0.22, 0.07, 0.95], [0.8, 0.55, 1.9]], RV = [[0.13, 0.002, 0.008], [1.15, 0.03, 0.05], [2.0, 0.42, 0.3]]; // VI = 눈빛과 같은 보라, RV = 짙은 핏빛
 const f3 = (v) => Number(v).toFixed(3), many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 // 색이 곧 기술의 뜻이라 상대 색(enemy)이어도 색을 바꾸지 않고, 발밑에 붉은 고리만 더한다
 const KT = (T, opt, def, a, b) => { const K = kit(T, { ...(opt || {}), enemy: false }, def, a, b); K.foe = !!(opt && opt.enemy); return K; };
@@ -204,6 +204,36 @@ function moon(K, R, C, D, { order = 9, extra = '', pal } = {}) {
 const VOID = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}vec3 vstar(vec2 g,float s){vec2 p=g*s,i=floor(p),f=fract(p)-.5;float a=h2(i),b=h2(i+7.3);f-=vec2(a-.5,b-.5)*.7;return mix(c2,vec3(2.3,2.3,2.5),a)*(exp(-dot(f,f)*260.)+.12*exp(-dot(f,f)*40.))*step(.45,b)*(.6+.4*sin(uT*6.+a*30.));}
 vec3 voidc(vec2 q){float n=texture2D(tN,q*.35+uT*.03).r,m=texture2D(tN,q*.8-uT*.05+n*.4).a,w=texture2D(tN,q*.55+vec2(-uT*.08,uT*.05)+m*.3).g;return c0*.35*n+c1*pw(smoothstep(.4,.9,n*.5+m*.6),2.)*.55+vec3(.16,.17,.20)*pw(smoothstep(.35,.9,w),2.)*1.1+vstar(q,3.2)*1.2+vstar(q+3.7,6.5)*.8;}`;
 
+// 달의 의식: 땅의 마법진 + 달빛 기둥 + 때가 되면 터지는 충격파와 불꽃 장막. 검은 달(보라)과 붉은 달(빨강)이 같이 써요. T = 터지는 때
+function rite(K, { r, T, L, y, z, size, a, red = 0 }) {
+  const R = K.rnd, Z = [], t = f3(T), TO = `smoothstep(${f3(T - 0.06)},${f3(T + 0.05)},uT)`, IO = `smoothstep(.0,.25,uT)*(1.-smoothstep(${f3(L - 0.5)},${f3(L - 0.05)},uT))`, sm = red ? [0.09, 0.02, 0.025] : [0.045, 0.035, 0.075];
+  // 밤하늘 바닥: 성운과 별. 붉은 달은 가운데 균열이 보이게 옅게
+  floor(K, r * 0.97, r * 0.97, `float to=${TO},n=texture2D(tN,q*.33+uT*.012).r,m=texture2D(tN,q*.62-uT*.02+n*.25).a;vec2 g=q*13.,id=floor(g),f=fract(g)-.5;float h=hh(id.x*3.1+id.y*17.7),h2=hh(id.x*7.3-id.y*5.1);float st=step(.70,h)*smoothstep(.13,.0,length(f-(vec2(h2,fract(h*31.))-.5)*.6))*(.35+.65*sin(uT*5.+h*50.)*sin(uT*5.+h*50.));float cl=smoothstep(.42,.75,n*.55+m*.5);col=c0*(.10+cl*.75)+c1*cl*cl*.30*(.6+to)+c2*st*1.3;al=(${red ? '.50' : '.66'}+cl*.12+st)*smoothstep(1.,.93,r)*${IO}*smoothstep(0.,.5,uT-r*.3);oc=1.;`, { y: 0.03, order: 1.5, a });
+  // 마법진: 달이 물드는 만큼 한 바퀴 그려지고 다 물들면 타올라요. 바깥 고리에는 달의 여덟 모양
+  floor(K, r * 0.93, r * 0.93, `float k=clamp((uT-.05)/${f3(T - 0.1)},0.,1.),to=${TO},io=${IO},dr=smoothstep(0.,.05,k*1.06-(a/6.28318+.5)),hd=exp(-pw(abs(k*1.06-(a/6.28318+.5))*110.,2.))*step(k,.995)*step(r,.98)*step(.4,r);float ra=a+uT*.22,rb=a-uT*.45,ln=0.,gl=0.,d;
+#define LN(D,W,G) d=abs(D);ln+=exp(-pw(d*W,2.));gl+=exp(-d*G)
+LN(r-.975,150.,34.);LN(r-.955,260.,60.);LN(r-.745,190.,40.);LN(r-.40,190.,36.);LN(r-.375,300.,70.);
+float c8=ra*1.27324,i8=floor(c8),x8=(fract(c8)-.5)*.785398;vec2 m=vec2(sin(x8)*r,cos(x8)*r-.85);float dm=length(m)-.066,ph=mod(i8,8.)/8.*2.-1.;float disc=smoothstep(.006,-.004,dm),lit=disc*smoothstep(-.004,.008,length(m-vec2(ph*.15,0.))-.066*(1.+abs(ph)*.25));ln+=lit*.95+exp(-pw(abs(dm)*210.,2.))*.8;gl+=exp(-abs(dm)*45.)*.7;
+float tk=abs(fract(ra*11.4592)-.5);ln+=smoothstep(.10,.03,tk)*smoothstep(.018,.008,abs(r-.772))*.8*step(.02,dm);
+for(int i=0;i<2;i++){float o=rb+float(i)*1.0472,s3=mod(o,2.0944)-1.0472,D=r*cos(s3)-.3725;d=abs(D);ln+=exp(-pw(d*170.,2.))*step(r,.745);gl+=exp(-d*40.)*step(r,.745)*.8;}
+vec2 v=vec2(cos(rb),sin(rb))*r;float cr=max(length(v)-.27,.235-length(v-vec2(.095,0.)));ln+=smoothstep(.006,-.004,cr)*.75;gl+=exp(-max(cr,0.)*32.)*.7;
+float sp=abs(fract(rb*1.90986)-.5)*2.;ln+=smoothstep(.10,.0,sp*r*1.4)*smoothstep(.40,.46,r)*smoothstep(.62,.50,r)*.7;
+float fl=exp(-max(uT-${t},0.)*3.5)*to,pu=.85+.15*sin(uT*6.-r*9.);ln=min(ln,1.);gl=min(gl,1.6);col=c1*(ln*(1.1+to*.7+fl)+gl*(.45+to*.5+fl*.8))*pu+c2*(ln*(.30+to*.15+fl*.9)+hd*.7);al=clamp(ln+gl*.42,0.,1.)*dr*io+hd*.7*io;oc=.8;`, { y: 0.04, order: 2, a });
+  // 달에서 내려오는 빛기둥 (저사양에서는 빼요)
+  if (!K.low) K.add(grid(K.THREE, K.n(40, 24), 1), K.mat(`varying vec2 q;varying float vF;void main(){q=position.xy;float a=q.x*6.28318,v=q.y,w=mix(${f3(size * 0.75)},${f3(r * 0.5)},v);vec3 p=vec3(cos(a)*w,mix(${f3(y)},.05,v),sin(a)*w+${f3(z)}*(1.-v));vec4 m=modelViewMatrix*vec4(p,1.);vec3 n=normalize(mat3(modelViewMatrix)*vec3(cos(a),.25,sin(a)));vF=abs(dot(n,normalize(-m.xyz)));gl_Position=projectionMatrix*m;}`, `varying vec2 q;varying float vF;void main(){float to=${TO},fl=exp(-max(uT-${t},0.)*3.)*to;float n=texture2D(tN,vec2(q.x*3.,uT*.08)).a,m=texture2D(tN,vec2(q.x*6.,.4-uT*.11)).g;float s=pw(n*.7+m*.5,3.);float i=(.10+s*.55)*pw(vF,1.6)*smoothstep(0.,.15,q.y)*pw(1.-q.y,.6)*${IO};put(c1*(.7+fl)+c2*(s*.5+fl*.5),i*(.55+fl*1.3),.12);}`, { a }), null, 6);
+  // 테두리를 따라 도는 초승달 빛줄기
+  ribbon(K, many(3, (i) => [i * 2.0944, 0, 0, 0]).flat(), K.n(26, 14), `vec3 P(float u,vec4 A,float st){float a=A.x-uT*2.6+u*1.25;return vec3(cos(a)*${f3(r * 0.95)},.22+.28*sin(u*3.1416),sin(a)*${f3(r * 0.95)});}`, `.20*pw(sin(3.1416*position.x),.8)*${IO}`, { order: 8, rate: 0, a, b: a, frag: `float c=exp(-y*y*26.),g=exp(-y*y*4.)*(1.-y),e=smoothstep(1.,.75,q.x)*smoothstep(0.,.5,q.x);put(c1*1.2+c2*c*1.2,(c+g*.55)*e,.3);` });
+  // 터지는 순간: 불꽃 장막이 둘레를 감싸요
+  K.add(grid(K.THREE, K.n(64, 36), K.n(5, 3)), K.mat(`varying vec2 q;void main(){q=position.xy;float a=q.x*6.28318,k=max(uT-${t},0.),g=ez(k*4.);float n=texture2D(tN,vec2(q.x*3.,uT*.3)).a;float R=${f3(r)}*mix(.35,.97,g)*(1.+q.y*.05);vec3 p=vec3(cos(a)*R,.03+q.y*(.7+n*1.5)*${red ? '1.15' : '1.'},sin(a)*R);gl_Position=uT<${t}?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p,1.);}`, `varying vec2 q;void main(){float k=uT-${t},n=texture2D(tN,vec2(q.x*9.,q.y*.5-uT*.9)).a,m=texture2D(tN,vec2(q.x*18.,q.y*.8-uT*1.5)).g;float d=n*.62+m*.5,h=smoothstep(q.y*.85+.12,q.y*.85+.42,d)*(1.-smoothstep(.75,1.,q.y));float f=(1.-smoothstep(${f3(Math.max(0.3, L - T - 0.7))},${f3(L - T - 0.05)},k))*(.6+.7*exp(-k*4.));put(c0*.8+c1*h*(.8+.5*(1.-q.y))+c2*pw(h*(1.-q.y),3.)*.7,h*f*.8,.45);}`, { a }), null, 7);
+  ring(K, r, { t0: T - 0.02, life: 0.55, h: 1.0, w: 1.9, order: 6, from: 0.08, a }); if (!K.low) ring(K, r * 0.85, { t0: T + 0.14, life: 0.6, h: 0.5, w: 1.1, order: 6, from: 0.1, a });
+  // 솟는 빛창
+  const N = K.n(18, 9); ribbon(K, many(N, (i) => [(i / N) * 6.2832 + R() * 0.16, r * (i % 2 ? 0.9 : 0.52), 1.6 + R() * 2.2, R() * 0.14]).flat(), K.n(8, 5), `vec3 P(float u,vec4 A,float st){float q=clamp((uT-${t}-A.w)/.75,0.,1.);return vec3(cos(A.x)*A.y,.04+u*A.z*ez(min(1.,q*2.4)),sin(A.x)*A.y);}`, `.34*(1.-position.x*.9)*step(${t}+iA.w,uT)*(1.-smoothstep(.1,.75,uT-${t}-iA.w))`, { order: 9, rate: 0, a, b: a, frag: `float g=exp(-y*y*5.)*(1.-y),c=exp(-y*y*70.);put(c1*1.3+c2*c*1.2,(g*.7+c*.8)*(1.-q.x*.8),.15);` });
+  Z.push({ k: 'star', p: [0, 0.5, 0], s: [0.8, 2.6], t: T - 0.02, l: 0.28 }, { k: 'glow', p: [0, 0.4, 0], s: [r * 0.5, r * 0.95], t: T - 0.02, l: 0.5 });
+  for (let i = 0, n = K.n(18, 9); i < n; i++) { const g = (i / n) * 6.283 + R() * 0.3, s = r * (0.13 + 0.06 * R()); Z.push({ k: 'smoke', p: pol(g, r * 0.12, 0.3), d: pol(g, r * (0.55 + 0.28 * R()), 0.25 + 0.4 * R()), s: [s * 0.5, s], t: T + 0.03 * R(), l: 0.55 + 0.35 * R() }); }
+  for (let i = 0, n = K.n(56, 22); i < n; i++) Z.push({ k: 'spark', p: [0, 0.4, 0], d: pol(R() * 6.283, r * (0.45 + 0.5 * R()), 0.6 + 1.8 * R()), s: 0.05, t: T + 0.03 * R(), l: 0.5 + 0.45 * R() });
+  for (let i = 0, n = K.n(30, 14); i < n; i++) { const l = 0.7 + 0.5 * R(); Z.push({ k: 'glow', p: pol(R() * 6.283, r * (0.75 + 0.2 * R()), 0.1), d: [0, 1.2 + 1.2 * R(), 0], s: [0.13, 0.03], t: 0.1 + R() * Math.max(0.1, L - 0.4 - l), l }); }
+  bills(K, Z, { g: 3, push: 0.4, smoke: sm, order: 11, a, b: a });
+}
 export const EFFECTS = {
   // ═════ 평타: 틈새 베기 (+Z 부채꼴). dir: 1 / -1 로 번갈아 ═════
   rift_slash: (THREE, opt) => {
@@ -256,22 +286,7 @@ export const EFFECTS = {
     ribbon(K, many(K.n(16, 9), (i) => [R(), i * 0.3927, R(), i % 3 === 0 ? 0 : 1]).flat(), K.n(18, 11), `vec3 P(float u,vec4 A,float st){float k=fract(uT*.32+A.x),x=clamp(k*1.5-.35+u*.35,0.,1.),a=A.y+x*2.2;float d=${f3(size * 0.9)}+(${f3(r * 0.86)}-${f3(size * 0.9)})*x*x;return vec3(cos(a)*d,${f3(y)}*(1.-x)*(1.-x*.3)+.12,sin(a)*d+${f3(z)}*(1.-x));}`, `(iA.w>.5?.13:.035)*smoothstep(.5,1.,uT)*(1.-smoothstep(${f3(L - 0.6)},${f3(L - 0.3)},uT))`, { order: 7, frag: `float n=texture2D(tN,vec2(q.x*1.2+vI*5.,q.y*.3+uT*.3)).a,g=pw(1.-y,1.2);if(vB>.5){float s=smoothstep(.25,.75,n)*g*sin(3.1416*q.x);put(vec3(.002,.002,.003)+c1*pw(1.-abs(y-.55),6.)*.25,s*.8,1.);}else put(c1+c2*exp(-y*y*30.)*.7,exp(-y*y*6.)*g*sin(3.1416*q.x),.4);` });
     for (let i = 0; i < K.n(40, 18); i++) { const a = R() * 6.283, d = r * Math.sqrt(R()) * 0.9, l = 0.8 + 0.7 * R(); X.push({ k: 'glow', p: pol(a, d, 0.1), d: [0, 1 + 1.4 * R(), 0], s: [0.06, 0.02], t: 0.3 + R() * (L - 0.6 - l), l }); }
     X.push({ k: 'star', p: [0, y, z - size], s: [1, 2.6], t: T - 0.04, l: 0.35 }); bills(K, X, { g: 0, push: 0.3 });
-    // 땅의 마법진: 달이 물드는 만큼 한 바퀴 그려지고, 다 물들면 확 타올라요
-    floor(K, r * 0.9, r * 0.9, `float k=clamp((uT-.1)/${f3(T - 0.15)},0.,1.),to=${TO},io=smoothstep(.05,.3,uT)*(1.-smoothstep(${f3(L - 0.5)},${f3(L - 0.05)},uT)),dr=smoothstep(0.,.04,k*1.05-(a/6.28318+.5));
-float ra=a+uT*.35,rb=a-uT*.5,ln=0.;ln+=exp(-pw(abs(r-.965)*110.,2.))+exp(-pw(abs(r-.80)*130.,2.))*.8+exp(-pw(abs(r-.44)*130.,2.))*.8;
-float c=fract(ra*3.8197),id=floor(ra*3.8197),h=fract(sin(id*41.3+2.)*917.);vec2 g=vec2(c-.5,(r-.882)*13.);float ru=(smoothstep(.075,.035,abs(g.x+(h-.5)*.35))*step(abs(g.y),.62)+smoothstep(.10,.05,abs(g.y-(h-.5)*.8))*step(abs(g.x),.30)+smoothstep(.10,.05,abs(g.y+g.x*(h>.5?1.6:-1.6)))*step(abs(g.x),.3)*.8);ln+=min(ru,1.)*.9;
-for(int i=0;i<2;i++){float o=rb+float(i)*1.0472,s3=mod(o,2.0944)-1.0472,d=r*cos(s3)-.40;ln+=exp(-pw(abs(d)*120.,2.))*step(r,.80)*.85;}
-vec2 m2=vec2(cos(rb),sin(rb))*r;float cr=smoothstep(.015,0.,abs(max(length(m2)-.27,.245-length(m2-vec2(.10,0.)))));ln+=cr;
-float fl=exp(-max(uT-${f3(T)},0.)*5.)*to;col=c1*(1.+to*.5+fl)+c2*(.12+fl*.9);al=clamp(ln,0.,1.)*dr*io*(.75+.25*to);oc=.95;`, { y: 0.035, order: 2, a: VI });
-    // 다 물든 순간: 충격파 두 겹, 솟는 빛기둥, 먹빛 폭발
-    ring(K, r, { t0: T - 0.02, life: 0.6, h: 0.9, w: 1.7, order: 6, from: 0.08, a: VI }); if (!K.low) ring(K, r * 0.8, { t0: T + 0.16, life: 0.6, h: 0.4, w: 1, order: 6, from: 0.1, a: VI });
-    ribbon(K, many(K.n(20, 10), (i) => [(i / K.n(20, 10)) * 6.2832 + R() * 0.12, r * (i % 2 ? 0.94 : 0.62), 1.5 + R() * 1.9, R() * 0.16]).flat(), K.n(8, 5), `vec3 P(float u,vec4 A,float st){float q=clamp((uT-${f3(T)}-A.w)/.7,0.,1.);return vec3(cos(A.x)*A.y,.04+u*A.z*ez(min(1.,q*2.2)),sin(A.x)*A.y);}`, `.17*(1.-position.x*.85)*step(${f3(T)}+iA.w,uT)*(1.-smoothstep(0.,.7,uT-${f3(T)}-iA.w))`, { order: 9, rate: 0, a: VI, b: VI, frag: `float g=exp(-y*y*5.)*(1.-y),c=exp(-y*y*40.);put(c1*1.2+c2*c,(g*.7+c*.7)*(1.-q.x*.8),.15);` });
-    const Z = []; Z.push({ k: 'star', p: [0, 0.5, 0], s: [0.8, 2.2], t: T - 0.02, l: 0.26 }, { k: 'glow', p: [0, 0.4, 0], s: [r * 0.5, r * 0.9], t: T - 0.02, l: 0.5 });
-    for (let i = 0, n = K.n(18, 9); i < n; i++) { const a = (i / n) * 6.283 + R() * 0.3, s = r * (0.13 + 0.06 * R()); Z.push({ k: 'smoke', p: pol(a, r * 0.12, 0.3), d: pol(a, r * (0.5 + 0.28 * R()), 0.25 + 0.4 * R()), s: [s * 0.5, s], t: T + 0.03 * R(), l: 0.6 + 0.35 * R() }); }
-    for (let i = 0, n = K.n(48, 20); i < n; i++) Z.push({ k: 'spark', p: [0, 0.4, 0], d: pol(R() * 6.283, r * (0.45 + 0.5 * R()), 0.6 + 1.6 * R()), s: 0.04, t: T + 0.03 * R(), l: 0.5 + 0.45 * R() });
-    // 가장자리의 검보라 불꽃
-    for (let i = 0, n = K.n(34, 15); i < n; i++) { const a = (i / n) * 6.283, l = 0.55 + 0.35 * R(), s = 0.3 + 0.2 * R(); Z.push({ k: 'flame', p: pol(a, r * 0.95, 0.16), d: [0, 0.45 + 0.4 * R(), 0], s: [s, s * 0.7], t: T + R() * Math.max(0.05, L - T - 0.25 - l), l }); }
-    bills(K, Z, { g: 3, push: 0.4, smoke: [0.045, 0.035, 0.075], order: 11, a: VI, b: VI }); return K.end(false, { darkTime: T });
+    rite(K, { r, T, L, y, z, size, a: VI }); return K.end(false, { darkTime: T });
   },
   // 표식: 머리 위 작은 달. 남은 시간만큼 차오른 빛이 줄어든다. 캐릭터 그룹에 붙인다
   moon_mark: (THREE, opt) => {
@@ -344,6 +359,22 @@ float fl=exp(-max(uT-${f3(T)},0.)*5.)*to;col=c1*(1.+to*.5+fl)+c2*(.12+fl*.9);al=
     const fl = bills(K, X, { loop: 1, g: 2, push: 0.2 }), e = K.end(false), up = e.update; e.update = (t, d) => { fl.visible = t < L - 0.3; return up(t, d); }; return e;
   },
   // ═════ 하이퍼차지 궁극기: 붉은 달이 떠서 반으로 갈라진다. cut초에 갈라진다 ═════
+  // 붉은 달의 사슬: 땅에서 네 가닥이 튀어나와 몸을 감아요. 끝나면 끊어져 흩어져요
+  moon_chain: (THREE, opt) => {
+    const K = KT(THREE, opt, { life: 1.15, seed: 43 }, CR, IK), { life: L } = K.o, X = [], R = K.rnd, M = [], n = K.n(11, 8), w = K.n(15, 11);
+    for (let c = 0; c < 4; c++) for (let i = 0; i < n; i++) M.push(0, c * 1.5708 + 0.6, (i + 0.5) / n, i % 2);
+    for (let h = 0; h < 2; h++) for (let i = 0; i < w; i++) M.push(1 + h, (i / w) * 6.2832, i / w, i % 2);
+    K.add(new THREE.TorusGeometry(1, 0.34, K.n(8, 6), K.n(14, 10)), K.mat(`${smooth}attribute vec4 iA;varying vec3 vN,vV;varying float vH;void main(){float k=ss(uT/.16),off=ss((uT-${f3(L - 0.2)})/.2),sh=exp(-uT*7.)*sin(uT*60.)*.05;vec3 p,d;float show=1.;
+if(iA.x<.5){vec3 A=vec3(cos(iA.y)*1.35,.02,sin(iA.y)*1.35),B=vec3(cos(iA.y+.5)*.40,.85,sin(iA.y+.5)*.40);p=mix(A,B,iA.z);p.y-=sin(iA.z*3.1416)*.10*(1.-k*.6);d=normalize(B-A);show=smoothstep(iA.z-.1,iA.z,k*1.1);}
+else{float s=iA.x<1.5?1.:-1.,a=iA.y+s*(1.-k)*3.;p=vec3(cos(a)*.50,.80+(iA.x-1.5)*.34+s*sin(a)*.20,sin(a)*.50);d=normalize(vec3(-sin(a),s*cos(a)*.40,cos(a)));show=smoothstep(iA.z*.7,iA.z*.7+.2,k);}
+p.y+=sh;p+=vec3(p.x,.35,p.z)*off*.7;vec3 u=normalize(cross(d,vec3(.13,1.,.07))),v=cross(d,u);if(iA.w>.5){vec3 t=u;u=v;v=-t;}
+float S=show*(1.-off);vec3 q=position;vec3 l=(d*q.x*.135+u*q.y*.090+v*q.z*.10)*S;vec3 nn=normalize(d*normal.x*.6+u*normal.y+v*normal.z);vN=normalMatrix*nn;vH=exp(-uT*4.)+.35*pw(.5+.5*sin(uT*9.-iA.z*9.),4.)+off;vec4 m=modelViewMatrix*vec4(p+l,1.);vV=-m.xyz;gl_Position=S<.01?vec4(2.,2.,2.,1.):projectionMatrix*m;}`,
+      `varying vec3 vN,vV;varying float vH;void main(){float f=1.-abs(dot(normalize(vN),normalize(vV)));put(shade(vN,vV,vec3(.085,.075,.095),24.,1.3)+c1*(vH*.55+pw(f,2.5)*.55)+c2*vH*vH*.35,1.,1.);}`, { side: THREE.FrontSide }), { iA: M }, 9);
+    floor(K, 1.5, 1.5, `float k=ss(uT/.2)*(1.-ss((uT-${f3(L - 0.2)})/.2)),e=exp(-pw(abs(r-.90)*34.,2.)),g=exp(-abs(r-.90)*9.),h=0.;for(int i=0;i<4;i++){float A=float(i)*1.5708+.6;h+=exp(-dot(q-vec2(cos(A),sin(A))*.9,q-vec2(cos(A),sin(A))*.9)*70.);}col=c1*(e+g*.35+h)+c2*(h*.7+e*.2);al=((1.-smoothstep(.3,.95,r))*.35+e+g*.4+h)*k;oc=.6;`.replace(/ss\(/g, 'ez('), { y: 0.05 });
+    for (let c = 0; c < 4; c++) { const A = c * 1.5708 + 0.6; X.push({ k: 'star', p: pol(A, 1.35, 0.1), s: [0.25, 0.6], t: 0, l: 0.22 }); for (let i = 0; i < K.n(5, 3); i++) X.push({ k: 'spark', p: pol(A, 1.35, 0.05), d: pol(A + (R() - 0.5) * 2, 0.35 + 0.4 * R(), 0.7 + 0.6 * R()), s: 0.03, t: 0, l: 0.35 + 0.2 * R() }); }
+    for (let i = 0; i < K.n(16, 8); i++) X.push({ k: 'spark', p: [0, 0.8, 0], d: pol(R() * 6.283, 0.7 + 0.5 * R(), 0.3 + 0.7 * R()), s: 0.035, t: L - 0.22, l: 0.21 });
+    bills(K, X, { g: 3, push: 0.3, order: 12 }); return K.end(false);
+  },
   red_moon: (THREE, opt) => {
     const K = KT(THREE, opt, { r: 6, y: 5, z: 2.4, size: 2, cut: 1.1, life: 2.6, seed: 37 }, CR, IK), { r, y, z, size, cut: T, life: L } = K.o, X = [], R = K.rnd, G = 0.5;
     const C = `gS=ss(uT/.45);c=vec3(0.,${f3(y)}+.8*(1.-ss(uT/.7)),${f3(z)});`, u = `max(uT-${f3(T)},0.)`;
@@ -359,7 +390,7 @@ float fl=exp(-max(uT-${f3(T)},0.)*5.)*to;col=c1*(1.+to*.5+fl)+c2*(.12+fl*.9);al=
     const sg = [1, -1], nx = -Math.sin(G), ny = Math.cos(G);
     for (let i = 0; i < K.n(54, 24); i++) { const v = (R() - 0.5) * 2 * size * 0.9, q = sg[i % 2] * (0.6 + 1.3 * R()); X.push({ k: i % 4 ? 'spark' : 'glow', p: [Math.cos(G) * -v, y + Math.sin(G) * v, z - size * 0.6], d: [-nx * q, ny * q, -0.8 * R()], s: i % 4 ? 0.045 : [0.16, 0.05], t: T, l: 0.5 + 0.6 * R() }); }
     for (let i = 0; i < K.n(26, 12); i++) { const a = R() * 6.283, d = r * Math.sqrt(R()) * 0.88, l = 0.8 + 0.5 * R(); X.push({ k: 'glow', p: pol(a, d, 0.1), d: [0, 1.2 + R(), 0], s: [0.07, 0.02], t: 0.2 + R() * (L - 0.5 - l), l }); }
-    X.push({ k: 'star', p: [0, y, z - size], s: [1.6, 3.6], t: T - 0.03, l: 0.32 }); bills(K, X, { g: 4, push: 0.3, order: 15 }); return K.end(false, { cutTime: T });
+    X.push({ k: 'star', p: [0, y, z - size], s: [1.6, 3.6], t: T - 0.03, l: 0.32 }); bills(K, X, { g: 4, push: 0.3, order: 15 }); rite(K, { r, T, L, y, z, size, a: RV, red: 1 }); return K.end(false, { cutTime: T });
   },
   // 탄창이 반으로 잘리는 표시. slots = 탄창 칸 수, from = 지금 탄 수
   ammo_cut: (THREE, opt) => {

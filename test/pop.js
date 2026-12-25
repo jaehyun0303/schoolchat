@@ -195,16 +195,20 @@ for (const f of P.F) for (const g of [0, 1]) { // 모든 가젯이 뭔가를 해
   const seen = []; const mk = (g = 0, h = 0, s = -1, mode = 'star') => { const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k ? 'pencil' : 'silent', lv: 9, team: k / 3 | 0, kit: k ? undefined : { g, s, r: [], h } }); const m = new Match(mode, 1, ps), st = m.step.bind(m); m.step = () => { st(); seen.push(...m.ev); }; seen.length = 0; m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); m.u.forEach((u, k) => { u.x = 1; u.y = 1 + k; }); const a = m.u[0], e = m.u[3]; a.x = e.x = 10.5; a.y = 20; e.y = 18.3; for (const o of m.u.slice(1)) { o.hp = o.max = 50000; o.regen = Infinity; } return [m, a, e]; };
   const has = (k) => seen.filter((v) => v[0] === k); let m, a, e; const hit = () => { a.ammo = 3; a.cool = 0; a.x = 10.5; a.y = 20; const q = e.hp; assert.ok(m.fire(a, 0, -1, false)); go(m, 0.5); return Math.round(q - e.hp); };
   [m, a, e] = mk(); assert.equal(hit(), 1500); assert.ok(Math.abs(a.y - 17.4) < 0.5, '돌진해서 지나가요 ' + a.y); assert.equal(has('rc').length, 1); e.y = 14; assert.equal(hit(), 0); a.fx.root = m.t + 1; assert.equal(m.fire(a, 0, -1, false), false, '묶이면 못 돌진해요');
-  // 검은 달: 1.5초 뒤 안에 있는 적에게만 표식. 표식이 있는 적을 때리면 한 번만 +2500, 죽지 않아요
-  [m, a, e] = mk(); a.sup = 1; m.u[4].x = 10.5; m.u[4].y = 26; assert.ok(m.fire(a, 0, -1, true)); go(m, 1.4); assert.ok(!e.moon); go(m, 0.2); assert.ok(e.moon && !m.u[4].moon); assert.equal(e.hp, 50000, '달 자체는 안 아파요'); assert.equal(hit(), 4000); assert.equal(e.moon, null); assert.ok(!e.dead); assert.deepEqual(has('sv').map((v) => v[2]), [0]); assert.equal(hit(), 1500, '표식은 한 번만');
-  [m, a, e] = mk(); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.6); go(m, 5); assert.equal(hit(), 1500, '표식은 5초');
-  [m, a, e] = mk(); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.6); m.hurt(e, 100, m.u[1], {}); m.strike(e, 100, m.u[1], {}, false, 0, 0); assert.ok(e.moon, '우리 편이 때리면 그대로'); m.cleanse(e); assert.equal(e.moon, null);
+  // 검은 달: 1초 뒤 안에 있는 적에게만 표식. 표식이 있는 적을 때리면 한 번만 +2500, 죽지 않아요
+  [m, a, e] = mk(); a.sup = 1; m.u[4].x = 10.5; m.u[4].y = 26; assert.ok(m.fire(a, 0, -1, true)); go(m, 0.9); assert.ok(!e.moon); go(m, 0.2); assert.ok(e.moon && !m.u[4].moon); assert.equal(e.hp, 50000, '달 자체는 안 아파요'); assert.equal(hit(), 4000); assert.equal(e.moon, null); assert.ok(!e.dead); assert.deepEqual(has('sv').map((v) => v[2]), [0]); assert.equal(hit(), 1500, '표식은 한 번만');
+  [m, a, e] = mk(); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.1); go(m, 2.8); assert.equal(e.hp, 50000); go(m, 0.3); assert.equal(50000 - e.hp, 1250, '3초 뒤 저절로 절반'); assert.ok(!e.moon); assert.equal(hit(), 1500, '표식은 3초');
+  [m, a, e] = mk(); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.1); e.fx.safe = m.t + 9; go(m, 3); assert.equal(e.hp, 50000, '무적이면 그냥 사라져요'); assert.ok(!e.moon);
+  [m, a, e] = mk(); a.sup = 1; e.y = 10; m.fire(a, 0, -1, true); go(m, 0.5); a.y = 14; go(m, 0.6); assert.ok(e.moon, '달이 나를 따라다녀요');
+  [m, a, e] = mk(); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.1); m.hurt(e, 100, m.u[1], {}); m.strike(e, 100, m.u[1], {}, false, 0, 0); assert.ok(e.moon, '우리 편이 때리면 그대로'); m.cleanse(e); assert.equal(e.moon, null);
   { // 스타파워 1: 표식이 있으면 느려지고 천천히 장전, 2: 공간이 베어지며 1000
-    [m, a, e] = mk(0, 0, 0); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.6); e.ammo = 0; e.dx = 1; m.step(); assert.ok(Math.abs(e.v - e.s.spd * 0.75) < 0.01); assert.ok(Math.abs(e.ammo - 0.05 / e.s.rel * 0.7) < 1e-6);
-    [m, a, e] = mk(0, 0, 1); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.6); assert.equal(50000 - e.hp, 1000); assert.ok(e.moon && has('mr').length === 1);
+    [m, a, e] = mk(0, 0, 0); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.1); e.ammo = 0; e.dx = 1; m.step(); assert.ok(Math.abs(e.v - e.s.spd * 0.75) < 0.01); assert.ok(Math.abs(e.ammo - 0.05 / e.s.rel * 0.7) < 1e-6);
+    [m, a, e] = mk(0, 0, 1); a.sup = 1; m.fire(a, 0, -1, true); go(m, 1.1); assert.equal(50000 - e.hp, 1000); assert.ok(e.moon && has('mr').length === 1);
   }
   // 하이퍼차지: 붉은 달이 1.1초에 갈라지며 바로 3000, 탄약은 절반
   [m, a, e] = mk(0, 1, 1); a.fx.hyp = 99; a.sup = 1; e.ammo = 3; m.fire(a, 0, -1, true); go(m, 1.0); assert.equal(e.hp, 50000); m.u[3].s.rel = 1e9; go(m, 0.15); assert.equal(50000 - e.hp, 3000); assert.ok(Math.abs(e.ammo - 1.5) < 0.01); assert.ok(!e.moon && !has('mr').length); assert.deepEqual(has('sv').map((v) => v[2]), [1]);
+  // 붉은 달은 쓴 자리에 고정. 0.35초에 사슬이 안에 있는 적을 묶어서 못 도망가요
+  [m, a, e] = mk(0, 1); a.fx.hyp = 99; a.sup = 1; m.fire(a, 0, -1, true); go(m, 0.3); assert.ok(!(e.fx.root > m.t)); go(m, 0.1); assert.ok(e.fx.root > m.t + 1); assert.deepEqual(has('mc').map((v) => v[3]), [e.id]); const y0 = e.y; a.y = 35; e.dy = -1; go(m, 0.75); assert.equal(e.y, y0); assert.equal(50000 - e.hp, 3000, '내가 가도 달은 그 자리'); go(m, 0.5); assert.ok(e.y < y0);
   // 가젯 1: 꽂을 때 안에 있으면 1.2초 멈춤, 공간 안은 조금씩 아파요
   [m, a, e] = mk(0); m.u[4].x = 10.5; m.u[4].y = 24; assert.ok(m.gadget(a)); go(m, 0.15); assert.ok(!(e.fx.stun > m.t)); go(m, 0.15); assert.ok(e.fx.stun > m.t + 1 && !(m.u[4].fx.stun > m.t)); go(m, 1.2); assert.ok(!(e.fx.stun > m.t)); go(m, 1.5); assert.equal(50000 - e.hp, 750); assert.equal(m.zones.length, 0);
   // 가젯 2: 0.5초부터 세 번, 3초 동안 느려지고 천천히 장전
