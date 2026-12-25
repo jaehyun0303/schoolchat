@@ -6,7 +6,7 @@ const FXS = () => Promise.all([import('/pop/reze_vfx3d.js'), import('/pop/shibuk
 
 // ----- 무대: 밤의 대나무 숲, 카메라, 이펙트, 연기, 글자 -----
 // o.bare: 대나무 숲 없이 하늘과 빛만 (다른 배경을 직접 만들 때)
-export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑별빛나비요정쿠키새전설팡이미스틱플라워모든것은다무로돌아가리별하우주마법사초신성컬스불길속의천년나섯번째계절'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
+export const FONT = async () => { try { await Promise.race([Promise.all(['700 40px Jua', '400 40px "Black Han Sans"'].map((f) => document.fonts.load(f, '레제시부키악마와신여름바다감초괴물펑별빛나비요정쿠키새전설팡이미스틱플라워모든것은다무로돌아가리별하우주마법사초신성컬스불길속의천년나섯번째계절사일런트솔침묵조문객'))), new Promise((q) => setTimeout(q, 1200))]); } catch { /* 기본 글꼴 */ } };
 export function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
   const V = THREE.Vector3, say = h('p', { class: 'gi-say' }), wh = h('div', { class: 'gi-wh' }), skip = h('button', { type: 'button', class: 'gi-skip' }, '건너뛰기 ▶▶'), box = h('div', { class: 'gi' });
   let r; try { r = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = false; } catch { return null; }
@@ -46,7 +46,7 @@ export function stage({ THREE, root, h, lights, sfx, low }, o = {}) {
     let w = 0, hh = 0; const paint = (t, dt) => { draw(t, dt); fly.forEach((o, i) => { o.position.set(L(-14, 14, fr(i + 500)) + Math.sin(t * 0.7 + i) * 0.7, 0.6 + fr(i + 540) * 3.6 + Math.sin(t * 1.1 + i * 2) * 0.3, -4 + fr(i + 580) * 6); o.material.opacity = 0.35 + 0.45 * Math.sin(t * 2 + i * 1.7) ** 2; });  stepFx(t, dt); const out = fade ? E(end - fade, end, t) : 0; box.style.setProperty('--out', out); const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return; if (W !== w || H !== hh) { w = W; hh = H; r.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); } camera(t, W / H, cams, shakes); if (post) { if (o.fxp) o.fxp(t, post.P, cam); post.render(s, cam, t); } else r.render(s, cam); };
     for (const f of F) f.a.object.visible = true; try { await (post ? post.warm(s, cam) : r.compileAsync(s, cam)); } catch { /* 그냥 시작 */ } // 처음 나올 때 멈칫하지 않게
     return new Promise((done) => {
-      let t = 0, last = performance.now(), n = 0, raf = 0, over = false; dev.seek = (v) => { cancelAnimationFrame(raf); raf = -1; for (let q = Math.max(0, v - 0.5); q < v; q += 0.033) draw(q, 0.033); paint(v, 0.033); };
+      let t = 0, last = performance.now(), n = 0, raf = 0, over = false; dev.seek = (v, pre = 0.5) => { cancelAnimationFrame(raf); raf = -1; for (let q = Math.max(0, v - pre); q < v; q += 0.033) draw(q, 0.033); paint(v, 0.033); };
       const fin = () => { if (over) return; over = true; if (post) post.dispose(); cancelAnimationFrame(raf); dev.seek = null; for (const f of F) f.a.dispose(); own.forEach((x) => x.dispose()); s.traverse((x) => { if (x.isSkinnedMesh) x.skeleton.dispose(); }); r.dispose(); r.forceContextLoss(); if (o.keep) setTimeout(() => box.remove(), o.keep); else box.remove(); done(); };
       skip.onclick = (e) => { e.stopPropagation(); fin(); }; if (tap) box.onclick = fin; const step = () => { if (over || raf === -1) return; if (!box.isConnected) return fin(); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; while (n < snd.length && snd[n][0] <= t) sfx(snd[n++][1]); paint(t, dt); if (t >= end) return fin(); raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step);
     });

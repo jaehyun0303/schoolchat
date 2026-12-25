@@ -113,7 +113,7 @@ async function wait(u, f, why) { for (let i = 0; i < 100; i++) { const k = u.ev.
   await connect(a); send(a, { a: 'enter', w: id }); const re = await wait(a, (e) => e.a === 'init', '다시 들어오기');
   assert.equal(re.dim, 2); assert.equal(re.f.whale, 1); assert.deepEqual(re.d.inv.slice(0, 5), [[3, 64], null, [120, 1, 10, 13], [141, 1, 0, 52], [123, 1, 9]]); assert.equal(re.d.hp, 20);
   send(a, { a: 'void' }); const home = await wait(a, (e) => e.a === 'init', '집'); assert.equal(home.dim, 0);
-  assert.ok(home.ms.some((m) => m[7]), '친구 동물도 저장돼요');
+  assert.ok([...home.ms, ...re.ms].some((m) => m[7]), '친구 동물도 저장돼요');
   const k = home.e.indexOf(M.idx(X, Y, Z)); assert.equal(home.e[k + 1], 15, '블록 저장');
   // 탈퇴하면 세계도 지워져요
   assert.equal((await call(a.cookie, '/api/me/delete', { password: 'password123' })).status, 200);

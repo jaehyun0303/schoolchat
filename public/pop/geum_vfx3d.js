@@ -355,8 +355,8 @@ export const EFFECTS = {
 };
 /* 상대 모델이 진짜로 갈라졌다 붙는 연출. 모델 파일은 건드리지 않고, 끝나면 원래대로 돌아온다 (뼈대가 있는 모델도 가능)
    const cut = splitBody(THREE, 상대모델, { red }); 매 프레임 if (!cut.update(t)) cut.dispose();
-   y = 잘리는 높이, angle = 각도(sever와 같게), gap = 벌어지는 거리 */
-export function splitBody(THREE, model, { life = 1.05, y = 1, angle = 0.5, gap = 0.3, red = false } = {}) {
+   y = 잘리는 높이, angle = 각도(sever와 같게), gap = 벌어지는 거리, stay = 다시 붙지 않아요(이야기 애니메이션) */
+export function splitBody(THREE, model, { life = 1.05, y = 1, angle = 0.5, gap = 0.3, red = false, stay = false } = {}) {
   const u = { sC: { value: new THREE.Vector3() }, sN: { value: new THREE.Vector3() }, sD: { value: new THREE.Vector3() }, sG: { value: 0 }, sE: { value: 1 }, sK: { value: red ? new THREE.Vector3(1, 0.26, 0.16) : new THREE.Vector3(0.72, 0.74, 0.8) } };
   const src = [], made = [], mats = []; let dead = false; model.updateWorldMatrix(true, true); model.traverse((m) => { if (m.isMesh && m.visible && !m.isInstancedMesh) src.push(m); });
   for (const m of src) for (const sg of [1, -1]) {
@@ -374,7 +374,7 @@ export function splitBody(THREE, model, { life = 1.05, y = 1, angle = 0.5, gap =
   return {
     parts: made.map((q) => q[0]), free, // 미리 준비만 하고 버릴 때 (원래 모델은 건드리지 않아요)
     update(t) {
-      const k = t / life; if (dead || k >= 1) return false; show(false);
+      const k = stay ? Math.min(0.5, t / 1.2) : t / life; if (dead || k >= 1) return false; show(false);
       model.getWorldPosition(P); u.sC.value.set(P.x, P.y + y, P.z); const c = Math.cos(angle), s = Math.sin(angle); u.sN.value.set(-s, c, 0); u.sD.value.set(c, s, 0);
       u.sG.value = gap * (1 - Math.pow(1 - Math.min(1, Math.max(0, (k - 0.08) / 0.3)), 3)) * (1 - Math.pow(sm((k - 0.58) / 0.22), 2)); u.sE.value = k < 0.8 ? 1 : 1 - sm((k - 0.8) / 0.2);
       for (const [q, m] of made) q.matrix.copy(m.matrix); return true;
