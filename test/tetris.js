@@ -1,7 +1,7 @@
 'use strict';
 // 🧱 테트리스 온라인 대전 서버 테스트
 const { spawn } = require('node:child_process'), path = require('node:path'), os = require('node:os'), fs = require('node:fs'), assert = require('node:assert/strict'), WebSocket = require('ws');
-const PORT = 3497, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tetris-')), ORIGIN = 'https://gongak-tetris.vercel.app';
+const PORT = 3497, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tetris-')), ORIGIN = 'https://tetris-arcade-w55w.vercel.app';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let p;
 const boot = () => new Promise((ok, no) => { p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, TETRIS_HOSTS: '', TURSO_DATABASE_URL: '', PORT, DB_PATH: path.join(dir, 'a.db') } }); p.stdout.on('data', (d) => String(d).includes('실행 중') && ok()); p.stderr.on('data', (d) => process.stderr.write(d)); p.on('exit', () => no(new Error('서버가 꺼졌어요'))); });
