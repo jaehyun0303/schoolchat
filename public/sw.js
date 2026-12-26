@@ -1,6 +1,6 @@
 // 설치 가능한 앱(PWA)용 서비스 워커. 채팅/로그인 데이터(API)는 절대 저장하지 않고,
 // 화면 파일만 "인터넷 우선, 안 되면 저장본" 방식으로 써서 새 버전이 항상 바로 반영돼요.
-const CACHE = 'dtalk-shell-v72';
+const CACHE = 'dtalk-shell-v73';
 const SHELL = ['/', '/style.css', '/app.js', '/touch.js', '/perf.js', '/youtube.js', '/youtube.css', '/chess.js', '/chess-ai.js', '/games.js', '/extras.js', '/patchnotes.js', '/popnotes.js', '/spymap.js', '/spy-client.js', '/kartmap.js', '/kart-client.js', '/kart-lobby.js', '/kart/scene.js', '/rrmap.js', '/rrphys.js', '/racer-r.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js', '/skymap.js', '/sky-client.js', '/popmap.js', '/popevent.js', '/popskin.js', '/popworld.js', '/pop-chat.js', '/pop-client.js', '/fcsim.js', '/fcplayers.js', '/fcdata.js', '/fc-client.js', '/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

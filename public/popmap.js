@@ -15,7 +15,7 @@
   f('bung', '붕붕이', 1, '던지기', '팥이 가득한 붕어빵을 던지면 펑!', 3300, 2.55, 2.25, { k: 'lob', dmg: 900, range: 7.2, t: 0.8, r: 1.5 }, 5000, { k: 'lob', name: '붕어빵 한 봉지', dmg: 640, n: 5, range: 7.5, t: 0.9, r: 1.6, brk: 1, knock: 1 }, { t: '앙금 가득: 더 멀리 던져요', rng: 1.15 });
   f('splash', '물총이', 1, '지원', '물줄기로 적은 밀고 친구는 채워요', 3900, 3.1, 1.42, { k: 'shot', dmg: 300, burst: 2, gap: 0.1, sp: 11, range: 6.8, r: 0.32, heal: 320, pierce: 1 }, 4400, { k: 'aura', name: '시원한 소나기', r: 4, heal: 1500, spd: 1.15, t: 3 }, { t: '물통 두 개: 더 빨리 다시 쏴요', rel: 0.85 });
   f('quill', '피터퀼', 1, '사수', '쌍권총으로 여섯 발을 다다다! 잘 겨눠서 모두 맞히면 아주 아파요', 3400, 3.05, 1.7, { k: 'shot', dmg: 255, burst: 6, gap: 0.09, sp: 14, range: 8.4, r: 0.18 }, 5200, { k: 'shot', name: '은하 난사', dmg: 290, burst: 12, gap: 0.07, sp: 16, range: 10, r: 0.28, brk: 1 }, { t: '긴 총열: 사거리가 길어져요', rng: 1.1 });
-  f('tteok', '떡순이', 2, '탱커', '매운 떡볶이! 맞으면 계속 매워요', 5400, 2.7, 1.75, { k: 'shot', dmg: 285, n: 3, spread: 22, sp: 9, range: 4.8, r: 0.32, burn: 280 }, 5600, { k: 'jump', name: '냄비 뒤집기', dmg: 1100, range: 6.5, r: 2.2, t: 0.8, area: { t: 3, dps: 340 } }, { t: '쫄깃한 떡: 체력이 늘어요', hp: 1.12 });
+  f('tteok', '감마거인', 2, '탱커', '운석에서 깨어난 바위 거인! 두 팔로 쿵쿵쿵 내려찍어요', 7500, 3.25, 1.3, { k: 'slam', dmg: 440 / 1.4, burst: 3, gap: 0.26, wait: 0.16, range: 2.6, ang: 85 }, 5600, { k: 'jump', name: '운석 낙하', dmg: 1000, range: 7.5, r: 2.6, t: 0.95, brk: 1, knock: 1.1, roar: { wait: 0.4, dmg: 500, r: 3.8, slow: 0.35 } }, { t: '긴 팔: 평타가 더 멀리 닿고, 체력이 40%보다 적으면 빨라져요', rng: 1.25, quick: [0.4, 1.3] });
   f('horn', '나팔이', 2, '돌격', '뿌우— 소리로 밀어내고 벽 뒤까지 울려요', 4500, 3.15, 1.65, { k: 'arc', dmg: 880, range: 4, ang: 55, knock: 0.7 }, 5600, { k: 'aura', name: '응원가', r: 5.5, heal: 700, spd: 1.35, shield: 0.25, t: 4.5 }, { t: '긴 숨: 소리가 더 멀리 가요', rng: 1.15 });
   f('stapler', '호치', 2, '사수', '철침을 촤르르 — 많이 맞힐수록 아파요', 3600, 2.65, 1.38, { k: 'shot', dmg: 142, burst: 7, gap: 0.06, spread: 6, sp: 13, range: 7.8, r: 0.17 }, 5000, { k: 'turret', name: '꼬마 호치키스', hp: 3200, dmg: 180, rate: 0.35, range: 6.5 }, { t: '철침 상자: 더 빨리 다시 쏴요', rel: 0.86 });
   f('magnet', '자석이', 3, '탱커', '쇠구슬을 굴리고, 필살기로 모두 끌어당겨요', 6600, 2.3, 2.1, { k: 'shot', dmg: 1150, sp: 8, range: 5.5, r: 0.45 }, 5800, { k: 'pull', name: '찰싹!', dmg: 700, r: 5.5 }, { t: '튼튼한 쇠: 체력이 늘어요', hp: 1.12 });
@@ -73,7 +73,7 @@
     bung: [H('팥 한 입: 체력 1200 회복', 1200), O('뜨거운 김: 둘레를 밀어내요', 2.6, 500, { knock: 1.6 }), { t: '두 봉지: 필살기를 쓰면 총알이 가득 차요', supAmmo: 1 }, '슈크림 폭탄'],
     splash: [V('물 미끄럼: 3초 동안 빨라져요', 3, 1.35), H('물 한 컵: 체력 1200 회복', 1200), { t: '시원한 바람: 필살기를 쓰면 체력 900 회복', supHeal: 900 }, '큰 파도'],
     quill: [O('탄창 폭발: 총알 3칸을 모두 써서 둘레를 터뜨려요', 3, 1300, { ammo: 3, wait: 0.3, knock: 1 }), { t: '유령 탄환: 4초 동안 일반 공격이 벽을 통과해요', k: 'ghost', s: 4 }, { t: '가벼운 부츠: 더 빨라져요', spd: 1.07 }, '우주 최강 난사'],
-    tteok: [O('뜨거운 국물: 둘레가 매워요', 2.6, 500, { burn: 420 }), D('단단한 떡: 2.5초 동안 덜 아파요', 2.5, 0.45), { t: '매운 힘: 체력이 적으면 덜 아파요', low: 0.25 }, '불닭 떡볶이'],
+    tteok: [{ t: '붙잡아 쿵!: 돌진해서 부딪힌 적을 붙잡아 내려찍어요', k: 'seize', aim: 1, range: 5, sp: 15, r: 0.6, s: 0.6, dmg: 800 }, { t: '벽 뽑아 던지기: 둘레의 벽을 3개까지 뽑아 던져요', k: 'hurl', aim: 1, range: 6.5, n: 3, near: 2.8, dmg: 400, r: 1.3, up: 0.35, fly: 0.6 }, { t: '끓는 분노: 때리거나 맞으면 분노가 차서 세지지만, 조종하기 어려워져요', rage: { dmg: 0.4, brk: 0.6, cool: 0.2, sway: 0.75, miss: 0.45 } }, '감마 대폭발'],
     horn: [O('빵!: 둘레를 크게 밀어내요', 3, 350, { knock: 2.2 }), V('행진곡: 3초 동안 빨라져요', 3, 1.35), { t: '우렁차게: 공격이 세져요', dmg: 1.08 }, '오케스트라'],
     stapler: [L('철침 갈기: 총알을 바로 모두 채워요'), Q('찰칵 구르기: 짧게 굴러가요', 3.2, 300), { t: '긴 철침: 사거리가 길어져요', rng: 1.1 }, '왕 호치키스'],
     magnet: [U('살짝 당기기: 가까운 상대를 끌어당겨요', 3.6), D('자석 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), { t: '쇳가루: 상대를 쓰러뜨리면 체력 1500 회복', kill: 1500 }, '초강력 자석'],
@@ -112,7 +112,9 @@
   // 지금 끼고 있는 것. all = 운영자 (레벨과 상관없이 다 써요)
   function kitOf(o, all) { const lv = all ? 9 : o.lv, u = o.use || {}, one = (k) => (lv < PART[k].lv ? -1 : owns(o, k, u[k] || 0, all) ? u[k] || 0 : 0); return { g: one('g'), s: one('s'), r: (u.r || []).filter((i) => owns(o, 'r', i, all)).slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv && owns(o, 'h', 0, all) ? 1 : 0 }; }
   function botKit(lv, rnd) { const c = () => Math.floor(rnd() * 2), a = Math.floor(rnd() * GEAR.length); return { g: lv >= PART.g.lv ? c() : -1, s: lv >= PART.s.lv ? c() : -1, r: [a, (a + 2) % GEAR.length].slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv ? 1 : 0 }; }
-  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'arms') c.t += 1; if (c.k === 'shrine') c.end = { dmg: a.end.dmg * 1.25 }; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } return c; }
+  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'arms') c.t += 1; if (c.k === 'shrine') c.end = { dmg: a.end.dmg * 1.25 }; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } if (c.roar) c.roar = { ...a.roar, dmg: a.roar.dmg * 1.25, r: a.roar.r * 1.2 }; return c; }
+  // 분노한 몸의 휘청거림: 입력 번호로만 정해져서 화면과 서버가 똑같이 흔들려요
+  function sway(x, y, n, rage, k) { const a = k * rage ** 1.4 * (Math.sin(n * 0.17) + 0.6 * Math.sin(n * 0.41 + 1)), c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
   // ----- 레벨 -----
   const MAXLV = 9, STARLV = 7; // 7레벨이 되면 스타파워가 열려요
@@ -254,5 +256,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });
