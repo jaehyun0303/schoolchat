@@ -8,7 +8,7 @@ const JOINT = { // 이름: [부모, x, y, z]
 const NAMES = Object.keys(JOINT), SHIELD_R = 0.43;
 const C = { suit: 0x2463c4, deep: 0x173f8c, navy: 0x14233f, red: 0xd92f3a, dark: 0x9c1b2a, white: 0xf3f5fa, steel: 0xc3ccd9, iron: 0x7d899b, skin: 0xffc79a, blush: 0xf0a47c, gold: 0xffc93a, pale: 0xfff0a8, brown: 0x80502e, tan: 0xa8713f, ink: 0x0d1424 };
 
-class Bag { // 여러 도형을 모아 뼈마다 한 덩어리로 만들어요. line이 있으면 뒤집은 껍질을 덧대서 만화 같은 테두리를 그려요
+export class Bag { // 여러 도형을 모아 뼈마다 한 덩어리로 만들어요. line이 있으면 뒤집은 껍질을 덧대서 만화 같은 테두리를 그려요
   constructor(THREE) { this.T = THREE; this.p = []; this.n = []; this.c = []; this.g = []; }
   vert(v, n, c, g) { this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(c.r, c.g, c.b); this.g.push(g); }
   put(geo, col, at = [0, 0, 0], size = [1, 1, 1], rot = [0, 0, 0], { glow = 0, line = 0.011, tone = null, m = null } = {}) {
@@ -81,12 +81,12 @@ function sculpt(THREE) {
   const j = JOINT.Shield; shield(THREE, P.Shield, new THREE.Matrix4().makeTranslation(j[1], j[2], j[3] + 0.13)); return P;
 }
 
-function skin(THREE) { // 금빛 S와 별은 스스로 빛나요
+export function skin(THREE) { // 금빛 S와 별은 스스로 빛나요
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow;'); };
   m.customProgramCacheKey = () => 'captain'; return m;
 }
-function pack(THREE, k, o) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(k.p.map((v, i) => v - o[i % 3]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(k.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(k.c, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(k.g, 1)); return g; }
+export function pack(THREE, k, o) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(k.p.map((v, i) => v - o[i % 3]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(k.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(k.c, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(k.g, 1)); return g; }
 export function prep(THREE) {
   const P = sculpt(THREE), S = new THREE.Group(), B = {}, M = skin(THREE), k = new Bag(THREE); shield(THREE, k); const D = { g: pack(THREE, k, [0, 0, 0]), m: M }; // disc: 던진 방패와 표식에 쓰는 방패 하나
   for (const n of NAMES) { const [pa, x, y, z] = JOINT[n], b = B[n] = new THREE.Bone(), q = pa ? JOINT[pa] : [0, 0, 0, 0]; b.name = n; b.position.set(x - q[1], y - q[2], z - q[3]); (pa ? B[pa] : S).add(b); const m = new THREE.Mesh(pack(THREE, P[n], [x, y, z]), M); m.castShadow = true; m.frustumCulled = false; b.add(m); }
