@@ -15,6 +15,8 @@ const createRacerR = require('./racerr');
 const createSkyIsle = require('./skyisle');
 const createPop = require('./popgame');
 const createFc = require('./fcgame');
+const createTactic = require('./tactic');
+const createStock = require('./stock');
 const createYtMini = require('./ytmini');
 const createTetris = require('./tetris');
 const { cdn } = require('./cdn');
@@ -51,6 +53,8 @@ const kartShop = createKartShop({ client, get, run, all });
 const racerR = createRacerR({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isOnline: (id) => isOnline(id), isBlocked: (a, b) => isBlocked(a, b) });
 const pop = createPop({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
 const fc = createFc({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
+const tactic = createTactic({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isOnline: (id) => isOnline(id) });
+const stock = createStock({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
 const skyIsle = createSkyIsle({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
 
 const SCHEMA = `
@@ -145,7 +149,7 @@ async function initDb() {
   const cols = [['messages', 'edited_at INTEGER'], ['messages', 'deleted INTEGER NOT NULL DEFAULT 0'], ['messages', 'image TEXT'],
     ['messages', 'file TEXT'], ['messages', 'file_name TEXT'], ['messages', 'file_size INTEGER'],
     ['messages', 'reply_to INTEGER'], ['messages', 'sys INTEGER NOT NULL DEFAULT 0'], ['messages', 'sticker TEXT'], ['messages', 'mentions TEXT'],
-    ['users', 'avatar TEXT'], ['users', 'nick_must INTEGER NOT NULL DEFAULT 0'], ['users', 'nick_old TEXT'], ['members', 'muted_until INTEGER NOT NULL DEFAULT 0']];
+    ['users', 'avatar TEXT'], ['users', 'nick_must INTEGER NOT NULL DEFAULT 0'], ['users', 'nick_old TEXT'], ['members', 'muted_until INTEGER NOT NULL DEFAULT 0'], ['push_subs', 'hide INTEGER NOT NULL DEFAULT 0']];
   for (const [t, col] of cols) {
     try { await client.execute(`ALTER TABLE ${t} ADD COLUMN ${col}`); } catch { /* 이미 있음 */ }
   }
@@ -155,6 +159,8 @@ async function initDb() {
   await skyIsle.init();
   await pop.init();
   await fc.init();
+  await tactic.init();
+  await stock.init();
   await fixNicks();
 }
 
@@ -450,7 +456,8 @@ async function notifyPush(convId, msg) {
   const normal = JSON.stringify({ title, body: msg.sys ? msg.text : conv.kind === 'dm' ? preview : sender + ': ' + preview, convId });
   const mentioned = JSON.stringify({ title, body: `${sender}님이 회원님을 언급했어요: ${preview}`, convId, mention: true });
   const ment = new Set(msg.mentions || []);
-  await pushAll(subs, (sub) => (ment.has(sub.user_id) ? mentioned : normal));
+  const quiet = JSON.stringify({ title: '디톡', body: '새 메시지가 왔어요', convId });
+  await pushAll(subs, (sub) => (sub.hide ? quiet : ment.has(sub.user_id) ? mentioned : normal));
 }
 async function pushAll(subs, bodyOf) {
   await Promise.all(subs.map(async (sub) => {
@@ -660,6 +667,8 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await skyIsle.removeUser(t, id);
     await pop.removeUser(t, id);
     await fc.removeUser(t, id);
+    await tactic.removeUser(t, id);
+    await stock.removeUser(t, id);
     if (u.avatar) await t.execute({ sql: 'DELETE FROM images WHERE name = ?', args: [u.avatar] });
     await t.execute({ sql: 'DELETE FROM blocks WHERE user_id = ? OR target_id = ?', args: [id, id] });
     await t.execute({ sql: 'DELETE FROM votes WHERE voter_id = ? OR target_id = ?', args: [id, id] });
@@ -694,6 +703,8 @@ racerR.routes(app, auth, wrap, bad);
 skyIsle.routes(app, auth, wrap, bad);
 pop.routes(app, auth, wrap, bad);
 fc.routes(app, auth, wrap, bad);
+tactic.routes(app, auth, wrap, bad);
+stock.routes(app, auth, wrap, bad);
 app.get('/api/push/key', auth, (req, res) => res.json({ key: VAPID_PUBLIC }));
 app.post('/api/push/subscribe', auth, wrap(async (req, res) => {
   const { endpoint, keys } = req.body.subscription || {};
@@ -701,9 +712,14 @@ app.post('/api/push/subscribe', auth, wrap(async (req, res) => {
     return bad(res, '알림 정보가 올바르지 않아요.');
   }
   if (!allowedPushEndpoint(endpoint)) return bad(res, '지원하지 않는 알림 서비스예요.');
-  await run(`INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?)
-             ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
-    [endpoint, req.user.id, keys.p256dh, keys.auth, Date.now()]);
+  await run(`INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created_at, hide) VALUES (?,?,?,?,?,?)
+             ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, hide = excluded.hide`,
+    [endpoint, req.user.id, keys.p256dh, keys.auth, Date.now(), req.body.hide ? 1 : 0]);
+  res.json({ ok: true });
+}));
+// 알림 내용 숨기기: 이 기기 알림에는 누가 뭐라고 했는지 싣지 않아요 (서버가 처음부터 안 보내요)
+app.post('/api/push/hide', auth, wrap(async (req, res) => {
+  await run('UPDATE push_subs SET hide = ? WHERE endpoint = ? AND user_id = ?', [req.body.hide ? 1 : 0, String(req.body.endpoint || ''), req.user.id]);
   res.json({ ok: true });
 }));
 app.post('/api/push/unsubscribe', auth, wrap(async (req, res) => {
@@ -1367,6 +1383,8 @@ async function handleWs(uid, m) {
   if (m.type === 'sky') return skyIsle.ws(uid, m);
   if (m.type === 'pop') return pop.ws(uid, m);
   if (m.type === 'fc') return fc.ws(uid, m);
+  if (m.type === 'tac') return tactic.ws(uid, m);
+  if (m.type === 'stk') return stock.ws(uid, m);
   if (m.type === 'rr') return racerR.ws(uid, m);
   const convId = Number(m.convId);
   if (!convId || !(await isMember(convId, uid))) return;
@@ -1462,6 +1480,8 @@ wss.on('connection', (ws) => {
       skyIsle.leave(uid).catch(() => {});
       pop.drop(uid);
       fc.drop(uid);
+      tactic.drop(uid);
+      stock.drop(uid);
       games.offline(uid);
       const now = Date.now();
       run('UPDATE users SET last_seen = ? WHERE id = ?', [now, uid]).catch(() => {});

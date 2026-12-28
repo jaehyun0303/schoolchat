@@ -321,7 +321,7 @@ const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe
 
 function updateTitle() {
   const n = totalUnread();
-  document.title = (n ? `(${n}) ` : '') + '디톡';
+  document.title = (n && !DLock.on() ? `(${n}) ` : '') + '디톡';
 }
 
 // ---------- 앱 화면 ----------
@@ -344,9 +344,12 @@ function buildApp() {
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 하늘섬 열기', title: '디톡 하늘섬 (캐고 쌓고 모험)', onclick: () => Sky.open() }, h('span', { style: 'font-size:22px' }, '🏝️')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 팡팡 열기', title: '디톡 팡팡 (3대3 난투)', onclick: () => Pop.open() }, h('span', { style: 'font-size:22px' }, '💥')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 일레븐 열기', title: '디톡 일레븐 (11대11 축구)', onclick: () => FC.open() }, h('span', { style: 'font-size:22px' }, '⚽')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 전략전 열기', title: '디톡 전략전 (자동 전투)', onclick: () => Tactic.open() }, h('span', { style: 'font-size:22px' }, '♟️')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 주식 놀이터 열기', title: '디톡 주식 놀이터 (가짜 돈)', onclick: () => Stock.open() }, h('span', { style: 'font-size:22px' }, '📈')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
     h('div', { style: 'flex:1' }),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 잠그기', title: '디톡 잠그기', onclick: DLock.quick }, h('span', { style: 'font-size:20px' }, '🔒')),
     (el.meAv = h('span')));
 
   el.sideTitle = h('h1');
@@ -365,11 +368,15 @@ function buildApp() {
     h('span', { class: 'rg-t' }, h('b', null, '디톡 팡팡'), h('i', null, '3대3 난투! 상자에서 새 팡이를 뽑아요')), h('span', { class: 'rg-ar' }, '›'));
   el.fc = h('button', { type: 'button', class: 'racer-go fc-go-card', onclick: () => FC.open() }, h('span', { class: 'rg-ic' }, '⚽'),
     h('span', { class: 'rg-t' }, h('b', null, '디톡 일레븐'), h('i', null, '내 구단으로 뛰는 11대11 축구')), h('span', { class: 'rg-ar' }, '›'));
+  el.tac = h('button', { type: 'button', class: 'racer-go tac-go-card', onclick: () => Tactic.open() }, h('span', { class: 'rg-ic' }, '♟️'),
+    h('span', { class: 'rg-t' }, h('b', null, '디톡 전략전'), h('i', null, '팡이를 모아 세우는 자동 전투')), h('span', { class: 'rg-ar' }, '›'));
+  el.stk = h('button', { type: 'button', class: 'racer-go stk-go-card', onclick: () => Stock.open() }, h('span', { class: 'rg-ic' }, '📈'),
+    h('span', { class: 'rg-t' }, h('b', null, '디톡 주식 놀이터'), h('i', null, '가짜 돈 100만원을 불려 봐요')), h('span', { class: 'rg-ar' }, '›'));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
     h('div', { class: 'search' }, svg(IC.search, 18, '#5B6172', 2), h('label', { class: 'sr', for: 'q' }, '채팅방, 친구 검색'), el.search),
-    el.tabs, el.banner, el.racer, el.rr, el.sky, el.pop, el.fc, el.list);
+    el.tabs, el.banner, el.racer, el.rr, el.sky, el.pop, el.fc, el.tac, el.stk, el.list);
 
   el.chatH = h('header', { class: 'chat-h' });
   el.findBar = h('div', { class: 'find' });
@@ -477,6 +484,7 @@ function renderSide() {
       profilePhotoButtons(),
       h('button', { class: 'btn-out', onclick: logout }, '로그아웃'),
       pushSection(),
+      h('button', { class: 'btn-line btn-notes', onclick: DLock.panel }, DLock.has() ? '🔒 화면 잠금 (켜짐)' : '🔒 화면 잠금'),
       h('button', { class: 'btn-line btn-notes', onclick: () => showPatchNotes(true) }, '📢 업데이트 소식'),
       h('button', { class: 'btn-line btn-notes', onclick: (e) => { DPerf.set(!DPerf.on()); e.target.textContent = DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'; } }, DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'),
       h('button', { class: 'btn-line btn-notes', onclick: openNotices }, S.me.admin ? '📣 전체 공지 쓰기·보기' : '📣 전체 공지 보기'),
@@ -571,6 +579,7 @@ function renderChatHeader() {
       if (on) el.findInp.focus(); else { el.findInp.value = ''; S.find = ''; renderMessages(false); }
       renderChatHeader();
     } }, svg(IC.search, 20, '#3A3F52', 2)),
+    h('button', { class: 'icon-b lk-now', 'aria-label': '바로 잠그기', title: '바로 잠그기 (Esc 두 번)', onclick: DLock.quick }, '🔒'),
     isOpenRoom(c) && h('button', { class: 'icon-b g-btn', 'aria-label': '미니게임', title: '미니게임', onclick: () => openGameLobby(c.id) }, '🎮'),
     h('button', { class: 'icon-b', 'aria-label': isDm ? '친구 정보' : '채팅방 정보·관리', title: isDm ? '친구 정보' : '채팅방 정보·관리',
       onclick: () => (isDm ? openProfile(peer.id) : openRoomInfo(c.id)) }, svg(IC.info, 20, '#3A3F52', 2)));
@@ -824,7 +833,7 @@ async function loadOlder() {
 
 function markRead(id) {
   const c = S.convs.get(id);
-  if (!c) return;
+  if (!c || DLock.on()) return;
   document.querySelectorAll('.inapp').forEach((x) => x.remove());
   if (c.unread > 0 || c.mention) { c.unread = 0; c.mention = 0; renderSide(); renderRail(); updateTitle(); }
   wsSend({ type: 'read', convId: id });
@@ -894,7 +903,7 @@ function mentionText(node, m) {
 }
 // 디톡을 보고 있는 동안 다른 방에 온 메시지는 화면 위에 잠깐 띄워요 (휴대폰 알림은 안 와요)
 function inAppNotice(c, m) {
-  if (document.hidden || m.sys || S.blocked.has(m.userId)) return;
+  if (document.hidden || DLock.on() || m.sys || S.blocked.has(m.userId)) return;
   const mentioned = (m.mentions || []).includes(S.me.id);
   if (typeof G !== 'undefined' && G.stage && !mentioned) return; // 게임 중에는 나를 부른 것만
   document.querySelectorAll('.inapp').forEach((x) => x.remove());
@@ -910,7 +919,7 @@ function inAppNotice(c, m) {
   setTimeout(() => b.remove(), 4000);
 }
 // 지금 디톡 화면을 보고 있는지 서버에 알려요. 안 보고 있을 때만 휴대폰 알림이 와요.
-function reportFocus() { wsSend({ type: 'focus', on: document.visibilityState === 'visible' && document.hasFocus() }); }
+function reportFocus() { wsSend({ type: 'focus', on: document.visibilityState === 'visible' && document.hasFocus() && !DLock.on() }); }
 document.addEventListener('visibilitychange', reportFocus);
 for (const ev of ['focus', 'blur', 'pageshow', 'pagehide']) window.addEventListener(ev, () => setTimeout(reportFocus, 0));
 
@@ -1050,6 +1059,9 @@ async function logout() {
   Sky.close();
   Pop.close();
   FC.close();
+  Tactic.close();
+  Stock.close();
+  DLock.clear();
   KartLobby.reset();
   await dropPushOnLogout();
   try { await api('/api/logout', {}); } catch { /* 무시 */ }
@@ -1505,6 +1517,8 @@ function connectWs() {
     if (d.type === 'sky') return Sky.on(d);
     if (d.type === 'pop') return Pop.on(d);
     if (d.type === 'fc') return FC.on(d);
+    if (d.type === 'tac') return Tactic.on(d);
+    if (d.type === 'stk') return Stock.on(d);
     if (d.type === 'rr') return RR.on(d);
     if (d.type === 'signup') { S.me.signups = d.n; if (d.nick) toast(`🙋 ${d.nick} 님이 가입 허락을 기다려요. 설정에서 볼 수 있어요.`); if (S.nav === 'settings') renderSide(); return; }
     if (d.type === 'notice') return showNotice(d.notice);
@@ -1586,7 +1600,7 @@ function onUpdate(m) {
   if (S.active === m.convId) renderMessages(false);
 }
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.active) markRead(S.active); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !DLock.on() && S.active) markRead(S.active); });
 // '몇 분 전' 표시가 낡지 않도록 1분마다 갱신
 setInterval(() => { if (S.me && el.app) { renderChatHeader(); renderPeople(); refreshSheet(); if (S.nav === 'friends') renderSide(); } }, 30000);
 document.addEventListener('click', () => { if (el.emoPop) el.emoPop.hidden = true; });
@@ -1618,7 +1632,7 @@ async function enablePush() {
     const reg = await navigator.serviceWorker.ready;
     const { key } = await api('/api/push/key');
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
-    await api('/api/push/subscribe', { subscription: sub.toJSON() });
+    await api('/api/push/subscribe', { subscription: sub.toJSON(), hide: DLock.quiet() });
     try { localStorage.setItem('push:' + S.me.id, '1'); } catch { /* 무시 */ }
     toast('알림을 켰어요!');
   } catch (ex) { toast('알림을 켜지 못했어요: ' + ex.message); }
@@ -1643,7 +1657,7 @@ async function restorePush() {
     const reg = await navigator.serviceWorker.ready;
     const { key } = await api('/api/push/key');
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
-    await api('/api/push/subscribe', { subscription: sub.toJSON() });
+    await api('/api/push/subscribe', { subscription: sub.toJSON(), hide: DLock.quiet() });
   } catch { /* 무시 */ }
 }
 if ('serviceWorker' in navigator) {
@@ -1671,6 +1685,7 @@ async function boot() {
   }
   buildApp();
   await refreshState();
+  DLock.boot();
   S.retry = 0;
   renderAll();
   connectWs();

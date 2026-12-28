@@ -1116,5 +1116,7 @@ const Pop = (() => {
       d.idle && h('p', { class: 'pop-how' }, '거의 움직이지 않아서 보상이 없어요. 다음엔 같이 싸워 봐요!'),
       h('div', { class: 'pop-rows' }, us.map(row), h('hr'), them.map(row)), h('div', { class: 'pop-rb' }, h('button', { type: 'button', class: 'pop-sub', onclick: () => back(false) }, room ? '방으로' : '처음으로'), !room && h('button', { type: 'button', class: 'pop-start', onclick: () => back(true) }, '한 판 더')))));
   }
-  return { open, close, on, debug: () => ({ G, me, room, wait, animate, ctx: CTX }) };
+  // 디톡 전략전이 팡이 모델과 그림을 같이 써요
+  const kit = async () => { await pics(); return { THREE, build, animate, lights, shot: (id) => PIC.get(id) || '', sfx }; };
+  return { open, close, on, kit, debug: () => ({ G, me, room, wait, animate, ctx: CTX }) };
 })();
