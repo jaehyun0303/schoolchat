@@ -1694,6 +1694,7 @@ async function boot() {
   connectWs();
   restorePush();
   refreshPush();
+  Stock.resume();
   if (S.me.nickMust) showNickGate();
   showPatchNotes(false);
   const wanted = Number(new URLSearchParams(location.search).get('conv'));
