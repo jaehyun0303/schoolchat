@@ -63,7 +63,7 @@ window.PopWorld = (() => {
     const [w0, w1, w2] = T.w, vm = own(new THREE.MeshLambertMaterial({ vertexColors: true })), vd = own(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 
     // ----- 땅 -----
-    const px = low ? (W > 30 ? 24 : 40) : W > 30 ? 38 : 60, cv = document.createElement('canvas'); cv.width = W * px; cv.height = H * px; const c = cv.getContext('2d'), R = o.rnd, X = cv.width, Y = cv.height;
+    const px = low ? (W > 60 ? 20 : 32) : W > 60 ? 30 : 47, cv = document.createElement('canvas'); cv.width = W * px; cv.height = H * px; const c = cv.getContext('2d'), R = o.rnd, X = cv.width, Y = cv.height;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { c.fillStyle = T.g[(x + y) % 2]; c.fillRect(x * px, y * px, px, px); }
     const blob = (x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, col + '00'); c.globalAlpha = a; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
     for (let k = 0; k < W * H / 9; k++) blob(R() * X, R() * Y, px * (1 + R() * 2.4), T.l[k % 3], 0.1 + R() * 0.16);
