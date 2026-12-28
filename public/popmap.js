@@ -126,10 +126,10 @@
   const rankOf = (tr) => RANKS.filter((n) => tr >= n).length;
 
   // ----- 상자 (플레이로만 얻어요. 돈으로는 못 사요) -----
-  const BOX = { s: { name: '팡 상자', rolls: 1, tok: 100 }, b: { name: '큰 상자', rolls: 3, star: 5 }, m: { name: '왕 상자', rolls: 10 } };
+  const BOX = { s: { name: '팡 상자', rolls: 1, tok: 100 }, b: { name: '큰 상자', rolls: 3, star: 3 }, m: { name: '왕 상자', rolls: 10 } };
   const ODDS = [0, 0.045, 0.022, 0.012, 0.006, 0.003]; // 한 번 뽑을 때 등급별로 새 팡이가 나올 확률
   const PITY = 25; // 이만큼 새 팡이가 없으면 다음 뽑기에서는 꼭 나와요
-  const DAYTOK = 500;
+  const DAYTOK = 800, TOK = { win: 45, draw: 32, lose: 20 }, survTok = (rank, teams) => Math.round(52 - (rank - 1) / (teams - 1) * 36);
   const rare = (x) => (x.id === 'bang' ? 0.3 : 1); // 레제는 전설 중에서도 제일 드물어요
   const pick = (l, rnd) => { let s = rnd() * l.reduce((a, x) => a + rare(x), 0); return l.find((x) => (s -= rare(x)) < 0) || l[0]; };
   const oddsOf = (p, id) => { const x = BY[id], l = F.filter((y) => y.rar === x.rar && !p.f[y.id]); return p.f[id] ? 0 : ODDS[x.rar] * rare(x) / l.reduce((a, y) => a + rare(y), 0); };
@@ -177,41 +177,46 @@
   const MAPN = 24, BIO = ['초원', '바닷가', '사막', '눈마을', '정글 유적', '과자 나라', '달빛 교실', '화산'], STY = [['자유로운', '들판'], ['굽이치는', '강'], ['두', '호수'], ['세 갈래', '길'], ['숨바꼭질', '숲'], ['오래된', '방'], ['징검다리', '기둥'], ['물 두른', '성'], ['갈지자', '담'], ['둥근', '요새']];
   const look = (mode, seed) => { const m = Math.max(0, [...Object.keys(MODES), 'raid'].indexOf(mode)), b = (seed * 3 + m * 5) % BIO.length, k = (seed - 1) % STY.length; return { b, k, name: `${BIO[b]} · ${STY[k].join(' ')}` }; };
   function gen(mode, seed) {
-    const S = MODES[mode].surv, W = S ? 42 : 21, H = S ? 42 : 33;
+    const S = MODES[mode].surv, W = S ? 54 : 27, H = S ? 54 : 41;
     for (let tr = 0; tr < 200; tr++) {
-      const rnd = mulberry(seed * 1009 + tr * 7919 + mode.length * 31), g = Array.from({ length: H }, () => Array(W).fill('.')), R = (n) => Math.floor(rnd() * n);
+      const ez = tr < 40 ? 1 : tr < 110 ? 0.75 : 0.5, rnd = mulberry(seed * 1009 + tr * 7919 + mode.length * 31), g = Array.from({ length: H }, () => Array(W).fill('.')), R = (n) => Math.floor(rnd() * n);
       const twins = (x, y) => (S ? [[x, y], [W - 1 - y, x], [W - 1 - x, H - 1 - y], [y, H - 1 - x]] : [[x, y], [W - 1 - x, H - 1 - y]]);
       const cx = (W - 1) / 2, cy = (H - 1) / 2;
       const ok = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; if (S) return Math.hypot(x - cx, y - cy) > 2.6; if (y < 5 || y > H - 6) return false; const rx = Math.abs(x - cx), ry = Math.abs(y - cy); if (mode === 'zone' ? Math.hypot(rx, ry) < 3.6 : Math.hypot(rx, ry) < 2.3) return false; if (mode === 'raid' && Math.hypot(rx, ry - 7) < 3) return false; return !(mode === 'safe' && rx < 2.5 && (y < 8 || y > H - 9)) && !(mode === 'ball' && rx < 2 && (y < 9 || y > H - 10)); };
       const put = (x, y, c) => { if (ok(x, y) && g[y][x] === '.') for (const [a, b] of twins(x, y)) if (ok(a, b)) g[b][a] = c; };
-      const sty = look(mode, seed).k, half = S ? H / 2 : cy + 1, n = Math.round((S ? 30 : 17) * [1, 0.65, 0.6, 0.5, 0.55, 0.45, 0.4, 0.55, 0.5, 0.5][sty]);
+      const sty = look(mode, seed).k, half = S ? H / 2 : cy + 1, n = Math.round(ez * (S ? 66 : 38) * [1, 0.65, 0.6, 0.5, 0.55, 0.45, 0.4, 0.55, 0.5, 0.5][sty]);
       const box = (x, y, w, h2, c) => { for (let j = 0; j < h2; j++) for (let i = 0; i < w; i++) put(x + i, y + j, c); }, disc = (x, y, q, c) => { for (let j = Math.floor(y - q); j <= y + q; j++) for (let i = Math.floor(x - q); i <= x + q; i++) if (Math.hypot(i - x, (j - y) * 1.1) <= q) put(i, j, c); };
-      const X0 = S ? 2 : 1, X1 = S ? 20 : W - 2, Y0 = S ? 2 : 6, Y1 = S ? 20 : cy, at = () => [X0 + R(X1 - X0), Y0 + R(Y1 - Y0)], many = S ? 2 : 1;
+      const X0 = S ? 2 : 1, X1 = S ? W / 2 - 1 : W - 2, Y0 = S ? 2 : 6, Y1 = S ? H / 2 - 1 : cy, at = () => [X0 + R(X1 - X0), Y0 + R(Y1 - Y0)], many = (S ? 3 : 1.6) * ez;
       if (sty === 1) { // 강: 굽이치면서 가로질러요. 건널 자리를 남겨요
-        if (S) { const a0 = rnd() * 1.5; for (let a = 0; a < 1.571; a += 0.02) { const q = 11 + Math.sin(a * 4 + a0) * 1.4, gap = Math.abs(a - 0.4) < 0.16 || Math.abs(a - 1.2) < 0.13; if (!gap) for (let k = 0; k < 2.6; k += 0.5) put(Math.round(cx - Math.cos(a) * (q + k)), Math.round(cy - Math.sin(a) * (q + k)), '~'); } }
-        else { const a0 = rnd() * 6, br = 2 + R(3); for (let x = 0; x < W; x++) { if (x >= br && x < br + 3) continue; const y = Math.round(cy - 1 + Math.sin(x * 0.55 + a0) * 1.3); for (let k = 0; k < 2; k++) put(x, y + k, '~'); } box(br - 1, Y1 - 4, 1, 2, '#'); box(br + 3, Y1 - 4, 1, 2, '#'); }
-      } else if (sty === 2) { for (let k = 0; k < many; k++) { const x = S ? 6 + R(9) : 3 + R(2), y = S ? 6 + R(9) : cy - R(3), q = 2.3 + rnd() * 0.9; disc(x, y, q, '~'); disc(x, y, q + 1.2, '"'); } } // 호수와 갈대밭
-      else if (sty === 3) { for (const x of S ? [7, 13] : [5, W - 6]) { let y = Y0; while (y < Y1) { const L = 3 + R(3); box(x, y, 1, L, '#'); y += L + 2; } } for (let k = 0; k < 2 * many; k++) box((S ? [9, 15, 3, 10] : [1, 9])[k], Y0 + R(5), 3, 4, '"'); }
+        if (S) { const a0 = rnd() * 1.5; for (let a = 0; a < 1.571; a += 0.02) { const q = 15 + Math.sin(a * 4 + a0) * 1.6, gap = Math.abs(a - 0.4) < 0.16 || Math.abs(a - 1.2) < 0.13; if (!gap) for (let k = 0; k < 2.6; k += 0.5) put(Math.round(cx - Math.cos(a) * (q + k)), Math.round(cy - Math.sin(a) * (q + k)), '~'); } }
+        else { const a0 = rnd() * 6, br = 3 + R(5), b2 = W - 6 - R(4); for (let x = 0; x < W; x++) { if ((x >= br && x < br + 3) || (x >= b2 && x < b2 + 3)) continue; const y = Math.round(cy - 1 + Math.sin(x * 0.55 + a0) * 1.3); for (let k = 0; k < 2; k++) put(x, y + k, '~'); } box(br - 1, Y1 - 4, 1, 2, '#'); box(br + 3, Y1 - 4, 1, 2, '#'); }
+      } else if (sty === 2) { for (let k = 0; k < many; k++) { const x = S ? 6 + R(14) : k ? W - 7 - R(3) : 4 + R(4), y = S ? 6 + R(14) : cy - 1 - R(6), q = 2.3 + rnd() * 0.9; disc(x, y, q, '~'); disc(x, y, q + 1.2, '"'); } } // 호수와 갈대밭
+      else if (sty === 3) { for (const x of S ? [8, 17] : [6, W - 7]) { let y = Y0; while (y < Y1) { const L = 3 + R(3); box(x, y, 1, L, '#'); y += L + 2; } } for (let k = 0; k < 2 * many; k++) box((S ? [11, 20, 3, 13, 22, 5] : [1, 11, 18, 8])[k], Y0 + R(5), 3, 4, '"'); }
       else if (sty === 4) for (let k = 0; k < 5 * many; k++) disc(...at(), 1.6 + rnd() * 1.6, '"');
       else if (sty === 5) for (let k = 0; k < 3 * many; k++) { const [x, y] = at(), w = 5 + R(2), h2 = 4 + R(2), d1 = 1 + R(w - 3), d2 = 1 + R(h2 - 3); for (let i = 0; i < w; i++) { if (i !== d1 && i !== d1 + 1) put(x + i, y, '#'); if (i !== w - 2 - d1 && i !== w - 1 - d1) put(x + i, y + h2 - 1, '#'); } for (let j = 1; j < h2 - 1; j++) { if (j !== d2 && j !== d2 + 1) put(x, y + j, '#'); if (rnd() < 0.5) put(x + 1, y + j, '"'); } }
       else if (sty === 6) for (let y = Y0; y < Y1; y += 4) for (let x = X0 + (y / 4 | 0) % 2 * 2; x < X1; x += 4) { const q = rnd(); if (q > 0.84) box(x, y, 3, 2, '~'); else box(x + R(2), y, q < 0.5 ? 2 : 1, q < 0.3 ? 2 : 1, '#'); }
       else if (sty === 7) for (let k = 0; k < 2 * many; k++) { const [x, y] = at(); box(x + 1, y + 1, 2, 2, '#'); box(x, y, 4, 1, '~'); box(x, y + 3, 4, 1, '~'); box(x, y, 1, 4, '~'); box(x + 3, y, 1, 4, '~'); }
       else if (sty === 8) for (let k = 0; k < 4 * many; k++) { const [x, y] = at(), d = rnd() < 0.5 ? 1 : -1; for (let i = 0; i < 4; i++) { put(x + i * d, y + i, '#'); put(x + i * d + d, y + i, '#'); } }
-      else if (sty === 9) { const q = S ? 8 : 5.4, g0 = 0.35 + rnd() * 0.3; for (let a = 0; a < 3.1416; a += 0.05) if (Math.abs(Math.sin(a * 2 + g0)) > 0.42) put(Math.round(cx - Math.cos(a) * q), Math.round(cy - Math.sin(a) * q), '#'); disc(cx - q + 2, cy - 1, 1.4, '"'); }
+      else if (sty === 9) { const q = S ? 11 : 7, g0 = 0.35 + rnd() * 0.3; for (let a = 0; a < 3.1416; a += 0.05) if (Math.abs(Math.sin(a * 2 + g0)) > 0.42) put(Math.round(cx - Math.cos(a) * q), Math.round(cy - Math.sin(a) * q), '#'); disc(cx - q + 2, cy - 1, 1.4, '"'); }
       for (let k = 0; k < n; k++) {
         const x = R(S ? W / 2 : W), y = S ? R(half) : 4 + R(half - 4), t = rnd(), L = 2 + R(4), v = rnd() < 0.4;
         if (t < 0.42) { for (let q = 0; q < L; q++) put(v ? x : x + q, v ? y + q : y, '#'); if (rnd() < 0.45) for (let q = 1; q < 3; q++) put(v ? x + q : x, v ? y : y + q, '#'); } else if (t < 0.87) { const a = 2 + R(3), b = 2 + R(3); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) if ((i && i < a - 1) || (j && j < b - 1) || rnd() < 0.7) put(x + i, y + j, '"'); } else { const a = 2 + R(2), b = 2 + R(2); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) put(x + i, y + j, '~'); }
       }
-      if (S) for (let k = 0, m = 0; k < 200 && m < 7; k++) { const x = R(W / 2), y = R(H / 2); if (g[y][x] === '.' && ok(x, y)) { put(x, y, 'x'); m++; } }
+      if (S) for (let k = 0, m = 0; k < 200 && m < 11; k++) { const x = 2 + R(W / 2 - 3), y = 2 + R(H / 2 - 3); if (ok(x, y) && [-1, 0, 1].every((j) => [-1, 0, 1].every((i) => g[y + j][x + i] === '.' || g[y + j][x + i] === '"'))) { g[y][x] = '.'; put(x, y, 'x'); m++; } }
       if (mode === 'ball') for (const y of [0, H - 1]) for (let x = 0; x < W; x++) if (Math.abs(x - cx) > 3) g[y][x] = 'B';
-      if (mode === 'ball') for (const y of [1, H - 2]) for (const x of [6, W - 7]) g[y][x] = 'B';
+      if (mode === 'ball') for (const y of [1, H - 2]) for (const x of [cx - 4, cx + 4]) g[y][x] = 'B';
       if (mode === 'safe') for (const y of [5, H - 6]) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g[y + b][cx + a] = 'S'; // 금고 자리
       const spawns = [];
-      if (S) { const m = MODES[mode].teams; for (let q = 0; q < m; q++) { const a = q / m * 6.2832 + 0.3, x = Math.round(cx + Math.sin(a) * 18), y = Math.round(cy + Math.cos(a) * 18); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (g[y + j] && g[y + j][x + i]) g[y + j][x + i] = '.'; spawns.push([x + 0.5, y + 0.5]); } } else spawns.push([cx + 0.5, H - (mode === 'ball' ? 4.5 : 1.8)], [cx + 0.5, mode === 'ball' ? 4.5 : mode === 'raid' ? cy - 6.5 : 1.8]); // 축구는 벽이 생기는 줄(5칸째부터)에 몸이 걸치지 않게
-      // 모든 곳이 이어져 있는지 확인
-      const seen = new Set(), q = [Math.floor(spawns[0][1]) * W + Math.floor(spawns[0][0])]; seen.add(q[0]); let open = 0; const free = (c) => c === '.' || c === '"' || c === 'x';
-      for (const l of g) for (const c of l) if (free(c)) open++;
-      for (let k = 0; k < q.length; k++) { const x = q[k] % W, y = Math.floor(q[k] / W); for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < W && b < H && free(g[b][a]) && !seen.has(b * W + a)) { seen.add(b * W + a); q.push(b * W + a); } }
+      if (S) { const m = MODES[mode].teams; for (let q = 0; q < m; q++) { const a = q / m * 6.2832 + 0.3, x = Math.round(cx + Math.sin(a) * 23), y = Math.round(cy + Math.cos(a) * 23); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (g[y + j] && g[y + j][x + i]) g[y + j][x + i] = '.'; spawns.push([x + 0.5, y + 0.5]); } } else spawns.push([cx + 0.5, H - (mode === 'ball' ? 4.5 : 1.8)], [cx + 0.5, mode === 'ball' ? 4.5 : mode === 'raid' ? cy - 6.5 : 1.8]); // 축구는 벽이 생기는 줄(5칸째부터)에 몸이 걸치지 않게
+      // 한 칸짜리 길은 지나가기 힘들어요. 모든 바닥이 2×2 빈자리에 들어가게 벽을 깎아요
+      const free = (c) => c === '.' || c === '"', at2 = (x, y) => free((g[y] || [])[x]), room = (x, y) => at2(x, y) && at2(x + 1, y) && at2(x, y + 1) && at2(x + 1, y + 1);
+      const wide = (x, y) => room(x, y) || room(x - 1, y) || room(x, y - 1) || room(x - 1, y - 1); let thin = 1;
+      for (let t = 0; t < 30 && thin; t++) { thin = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!at2(x, y) || wide(x, y)) continue; thin++; let best = null, n = 9; for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => [x + a + i, y + b + j]).filter(([i, j]) => !at2(i, j)); if (c.length < n && c.every(([i, j]) => g[j] && g[j][i] && !'BS'.includes(g[j][i]))) { n = c.length; best = c; } } if (best) for (const [i, j] of best) for (const [a, b] of twins(i, j)) if (!'BS'.includes(g[b][a])) g[b][a] = '.'; } }
+      if (thin) continue;
+      // 두 칸 넓이로 모든 곳이 이어져 있는지 확인
+      const seen = new Set(), q = [Math.floor(spawns[0][1]) * W + Math.floor(spawns[0][0])]; if (!room(q[0] % W, Math.floor(q[0] / W))) continue; seen.add(q[0]); let open = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (room(x, y)) open++;
+      for (let k = 0; k < q.length; k++) { const x = q[k] % W, y = Math.floor(q[k] / W); for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < W && b < H && room(a, b) && !seen.has(b * W + a)) { seen.add(b * W + a); q.push(b * W + a); } }
       const walls = g.flat().filter((c) => c === '#').length / (W * H); if (seen.size !== open || walls < (tr < 120 ? 0.065 : 0.04) || walls > 0.21) continue;
       return { W, H, g: g.map((l) => l.join('')), spawns };
     }
@@ -235,8 +240,8 @@
     const w = o.swim; if (!free(g, o.x, o.y, w)) out(g, o);
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 0.2)); dx /= n; dy /= n;
     for (let k = 0; k < n; k++) {
-      if (free(g, o.x + dx, o.y, w)) o.x += dx; else if (Math.abs(dx) > Math.abs(dy) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + dx, o.y + s, w) && free(g, o.x, o.y + Math.sign(s) * 0.05, w)) { o.y += Math.sign(s) * Math.min(0.05, Math.abs(dx)); break; }
-      if (free(g, o.x, o.y + dy, w)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.3, -0.3]) if (free(g, o.x + s, o.y + dy, w) && free(g, o.x + Math.sign(s) * 0.05, o.y, w)) { o.x += Math.sign(s) * Math.min(0.05, Math.abs(dy)); break; }
+      if (free(g, o.x + dx, o.y, w)) o.x += dx; else if (Math.abs(dx) > Math.abs(dy) * 2) for (const s of [0.2, -0.2, 0.45, -0.45]) if (free(g, o.x + dx, o.y + s, w) && free(g, o.x, o.y + Math.sign(s) * 0.05, w)) { o.y += Math.sign(s) * Math.min(0.09, Math.abs(dx)); break; }
+      if (free(g, o.x, o.y + dy, w)) o.y += dy; else if (Math.abs(dy) > Math.abs(dx) * 2) for (const s of [0.2, -0.2, 0.45, -0.45]) if (free(g, o.x + s, o.y + dy, w) && free(g, o.x + Math.sign(s) * 0.05, o.y, w)) { o.x += Math.sign(s) * Math.min(0.09, Math.abs(dy)); break; }
     }
   }
   // 축구공: [처음 빠르기, 0.05초마다 남는 빠르기, 굴러가는 칸]. 보통 슛은 짧게, 필살기 슛은 멀리
@@ -256,5 +261,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });
