@@ -1,5 +1,5 @@
 'use strict';
-// 📈 주식 시장 화면. 한국은 금융위원회 공공데이터(전날 마감), 미국·세계 지수·환율은 TradingView 위젯이에요. 보기만 하는 화면이고 사고팔 수는 없어요.
+// 📈 주식 시장 화면. 한국은 금융위원회 공공데이터(전날 마감), 미국·세계 지수·환율은 TradingView 위젯, 24시간 탭은 친구가 만든 차트 페이지예요. 보기만 하는 화면이고 사고팔 수는 없어요.
 const Stock = (() => {
   let root = null, D = null, tab = 'all', cur = null, bars = null, seq = 0, sortBy = 'cap', mk = '', find = '', more = 40, range = 60, kind = 'bar', sym = 'NASDAQ:AAPL', err = '';
   const NS = 'http://www.w3.org/2000/svg', s = (n, a = {}, ...k) => { const e = document.createElementNS(NS, n); for (const [x, v] of Object.entries(a)) e.setAttribute(x, v); e.append(...k); return e; };
@@ -87,9 +87,12 @@ const Stock = (() => {
       !B ? h('p', { class: 'mkt-no' }, '차트를 가져오는 중…') : B.length ? plot(B, unit) : h('p', { class: 'mkt-no' }, '차트가 없어요.'), B && B.length > 0 && h('div', { class: 'mkt-tiles' }, [['시작 값', unit(e[1])], ['최고', unit(e[2])], ['최저', unit(e[3])], ['거래량', big(e[5], '주')], ...(x ? [['거래대금', big(x[7])], ['시가총액', big(x[8])]] : [['거래대금', big(i.val)]])].map(([a, b]) => h('div', null, h('i', null, a), h('b', null, b)))),
       B && B.length > 0 && [h('h3', null, '날마다 거래'), h('div', { class: 'mkt-tbl' }, h('table', null, h('thead', null, h('tr', null, ['날짜', '마감 값', '바뀐 정도', '거래량'].map((t, k) => h('th', { class: k ? 'r' : '' }, t)))), h('tbody', null, bars.slice(-21).map((b, k, a) => (k ? h('tr', null, h('td', null, date(b[0])), h('td', { class: 'r' }, unit(b[4])), h('td', { class: 'r' }, tag((b[4] / a[k - 1][4] - 1) * 100)), h('td', { class: 'r' }, big(b[5], '주'))) : null)).reverse())))], src()].flat();
   }
+  // 24시간 탭: 친구가 만든 차트 페이지를 그대로 보여 줘요. 그 페이지는 디톡 화면이나 계정을 건드릴 수 없어요
+  const LIVE = 'https://0602leeha.github.io/stock-chart/';
+  const live = () => h('div', { class: 'mkt-live' }, h('iframe', { title: '24시간 주식 차트', sandbox: 'allow-scripts allow-same-origin', referrerpolicy: 'no-referrer', src: LIVE }), h('p', null, '진짜 주가를 따라가는 선물 값(달러)이라 실제 주가와 조금 달라요. 안 보이면 지금 쓰는 인터넷이 막았을 수 있어요. ', h('a', { href: LIVE, target: '_blank', rel: 'noopener noreferrer' }, '새 창으로 열기')));
   function draw() {
-    if (!root) return; wd = innerWidth; const old = root.querySelector('.mkt-body'), keep = old && old.dataset.k === tab + (cur || '') ? old.scrollTop : 0, body = h('div', { class: 'mkt-body', 'data-k': tab + (cur || '') }, h('div', { class: 'mkt-in' }, (shut && tab !== 'kr' ? blocked : { all, kr, us, chart }[tab])()));
-    fill(root, h('header', { class: 'mkt-top' }, h('div', { class: 'mkt-name' }, h('b', null, '📈 주식 시장'), h('span', null, '실제 시세예요. 보기만 할 수 있어요')), h('button', { type: 'button', class: 'mkt-x', 'aria-label': '닫기', onclick: close }, '✕')), h('nav', { class: 'mkt-tabs' }, [['all', '시장 상황'], ['kr', '한국'], ['us', '미국'], ['chart', '차트']].map(([k, t]) => btn(t, tab === k, () => { tab = k; cur = null; draw(); if (k === 'kr' && err) load(); }))), body); body.scrollTop = keep;
+    if (!root || (tab === 'live' && root.querySelector('.mkt-live'))) return; wd = innerWidth; const old = root.querySelector('.mkt-body'), keep = old && old.dataset.k === tab + (cur || '') ? old.scrollTop : 0, body = h('div', { class: 'mkt-body', 'data-k': tab + (cur || '') }, tab === 'live' ? live() : h('div', { class: 'mkt-in' }, (shut && tab !== 'kr' ? blocked : { all, kr, us, chart }[tab])()));
+    fill(root, h('header', { class: 'mkt-top' }, h('div', { class: 'mkt-name' }, h('b', null, '📈 주식 시장'), h('span', null, '실제 시세예요. 보기만 할 수 있어요')), h('button', { type: 'button', class: 'mkt-x', 'aria-label': '닫기', onclick: close }, '✕')), h('nav', { class: 'mkt-tabs' }, [['all', '시장 상황'], ['live', '24시간'], ['kr', '한국'], ['us', '미국'], ['chart', '차트']].map(([k, t]) => btn(t, tab === k, () => { tab = k; cur = null; draw(); if (k === 'kr' && err) load(); }))), body); body.scrollTop = keep;
   }
   addEventListener('online', () => { if (root) probe(); });
   return { open, close, resume };
