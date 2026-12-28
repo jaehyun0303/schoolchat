@@ -661,7 +661,7 @@ const Kart = (() => {
     V.wrap.querySelector('.kt-load')?.remove();
     V.wrap.prepend(renderer.domElement);
     renderer.domElement.className = 'kt-cv';
-    V.resize = () => { const r = V.wrap.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); };
+    V.resize = () => { const r = V.wrap.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); fitPad(); };
     V.ro = new ResizeObserver(V.resize); V.ro.observe(V.wrap); V.resize();
     V.introAt = now();
     V.loop = (t) => { if (!V || !V.ready) return; frame(t); V.raf = requestAnimationFrame(V.loop); };
@@ -782,6 +782,15 @@ const Kart = (() => {
     }
     V.H.pad = box;
     V.wrap.append(box);
+    V.padLay = lay; fitPad();
+  }
+  // 좁은 화면(휴대폰 세로)에서도 버튼이 화면 밖으로 나가거나 겹치지 않게 살짝 밀어요. 안 겹치면 정한 자리 그대로예요
+  function fitPad() {
+    const box = V && V.H && V.H.pad; if (!box || !V.padLay) return;
+    const W = box.clientWidth, Hh = box.clientHeight; if (!W || !Hh) return;
+    const L = [...box.children].map((b) => { const p = V.padLay[b.dataset.id], r = b.offsetWidth / 2; return { b, r, x: p.x * W, y: p.y * Hh }; });
+    KM.spread(L, W, Hh);
+    for (const o of L) { o.b.style.left = o.x.toFixed(1) + 'px'; o.b.style.top = o.y.toFixed(1) + 'px'; }
   }
   function renderItems() {
     if (!V.H) return;
@@ -1043,8 +1052,9 @@ const Kart = (() => {
     // 지금 속도를 '달리는 방향(velYaw) + 빠르기(spd)'와 '카트가 옆으로 돌아간 각도(slip)'로 나눠요
     const hv = Math.hypot(me.vx, me.vz), yfx = Math.sin(me.yaw), yfz = Math.cos(me.yaw);
     let spd, velYaw, slip;
-    if (hv > 0.3 && (me.vx * yfx + me.vz * yfz) >= 0) { velYaw = Math.atan2(me.vx, me.vz); spd = hv; slip = clamp(angWrap(me.yaw - velYaw), -1.1, 1.1); }
-    else { velYaw = me.yaw; spd = hv > 0.3 ? -hv : 0; slip = 0; }
+    // 문턱(0.02)은 한 걸음에 붙는 속도보다 작아야 해요. 크면 출발이나 후진이 매번 0으로 돌아가 버려요
+    if (hv > 0.02 && (me.vx * yfx + me.vz * yfz) >= 0) { velYaw = Math.atan2(me.vx, me.vz); spd = hv; slip = clamp(angWrap(me.yaw - velYaw), -1.1, 1.1); }
+    else { velYaw = me.yaw; spd = hv > 0.02 ? -hv : 0; slip = 0; }
     const shrink = me.shrinkT > 0 ? 0.72 : 1;
     const boosting = me.boostT > 0, inst = me.instT > 0 || me.startT > 0 || me.padT > 0 || looping;
     // 따라잡기: 1등과 멀리 떨어질수록 최고 속도가 조금 올라가요 (아이템전 최대 +10%, 스피드전 최대 +5%)
@@ -1244,11 +1254,11 @@ const Kart = (() => {
   // ---------- 매 프레임 ----------
   function frame() {
     const t = now();
-    let dt = Math.min(0.05, (t - V.last) / 1000); V.last = t;
+    const dt = clamp((t - V.last) / 1000, 0, 0.25); V.last = t;
     const me = V.me, T = V.T;
     if (V.phase === 'count' && t >= V.goAt) V.phase = 'race';
     if (!V.results) {
-      const steps = dt > 1 / 50 ? 2 : 1;
+      const steps = Math.max(1, Math.ceil(dt * 60 - 0.2)); // 화면이 느린 기기도 1/60초씩 나눠 달려서, 빠른 기기와 같은 속도가 나와요
       for (let i = 0; i < steps; i++) physics(dt / steps);
     }
     // 서버로 위치 보내기
@@ -1393,8 +1403,8 @@ const Kart = (() => {
       if (H.msg.dataset.v !== txt) { H.msg.dataset.v = txt; H.msg.textContent = txt; H.msg.className = 'kt-msg' + (txt ? ' on' : '') + (txt === 'GO!' ? ' go' : ''); if (txt) sfx(txt === 'GO!' ? 'go' : 'beep'); }
     } else if (H.msg.dataset.v && !me.fin && H.msg.dataset.v !== 'retire') { H.msg.dataset.v = ''; H.msg.textContent = ''; H.msg.className = 'kt-msg'; }
     if (!me.fin && V.endAt && V.endAt > t && !V.results) {
-      const s = Math.ceil((V.endAt - t) / 1000), txt = `리타이어까지 ${s}`;
-      if (H.msg.textContent !== txt) { H.msg.dataset.v = 'retire'; H.msg.textContent = txt; H.msg.className = 'kt-msg on retire'; }
+      const s = Math.ceil((V.endAt - t) / 1000), txt = s > 10 ? `${s}초 안에 들어오세요` : `리타이어까지 ${s}`;
+      if (H.msg.textContent !== txt) { H.msg.dataset.v = 'retire'; H.msg.textContent = txt; H.msg.className = 'kt-msg on retire' + (s > 10 ? ' far' : ''); }
     }
     if (t - V.hudAt < 90) return;
     V.hudAt = t;
@@ -1743,7 +1753,7 @@ const Kart = (() => {
         h('div', { class: 'kt-myrank', style: `--tc:${t.c}` }, h('span', { class: 'kt-ti' }, t.icon),
           h('div', null, h('b', null, `${t.name} · ${m.rp} RP`), h('i', null, m.rankedGames ? `전체 ${m.rank}위 · ${m.rankedGames}판 ${m.rankedWins}승` : '아직 랭킹전 기록이 없어요. 2명 이상 모여 랭킹전을 달려 보세요!'))),
         h('div', { class: 'kt-tiers' }, KM.TIERS.map((x) => h('span', { class: x.name === t.name ? 'on' : '', style: `--tc:${x.c}` }, x.icon, h('i', null, x.name), h('em', null, x.rp)))),
-        data.list.length ? h('ol', { class: 'kt-rank' }, data.list.map((r) => {
+        data.list.length ? h('ol', { class: 'kt-rlist' }, data.list.map((r) => {
           const rt = KM.tierOf(r.rp);
           return h('li', { class: r.userId === S.me.id ? 'me' : '' }, h('b', null, r.rank), h('span', null, r.nickname),
             h('em', { style: `color:${rt.c}` }, `${rt.icon} ${r.rp}`), h('i', null, `${r.games}판 ${r.wins}승`));

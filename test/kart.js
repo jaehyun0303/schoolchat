@@ -29,6 +29,16 @@ function connect(cookie) {
 }
 const has = (u, f) => u.ws.events.some(f);
 
+// 1등 뒤에 기다리는 시간, 휴대폰 버튼 자리
+assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], '1등 기록에 맞춰 20~40초');
+{
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'kart-client.js'), 'utf8'), pre = eval('(' + src.match(/const PRESETS = (\{[\s\S]*?\n {2}\});/)[1] + ')');
+  for (const [W, H] of [[320, 500], [360, 640], [390, 712], [667, 319], [844, 334], [1024, 700]]) for (const k in pre) {
+    const small = H <= 520, L = K.spread(Object.entries(pre[k].p).map(([id, [x, y]]) => ({ id, r: (/down|up|drop/.test(id) ? (small ? 44 : 52) : /drift|item/.test(id) ? (small ? 66 : 78) : small ? 58 : 70) / 2, x: x * W, y: y * H })), W, H);
+    for (const a of L) { assert.ok(a.x >= a.r && a.x <= W - a.r && a.y >= a.r && a.y <= H - a.r, `${k} ${W}x${H} ${a.id} 화면 안`); for (const b of L) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r, `${k} ${W}x${H} ${a.id}·${b.id} 안 겹침`); }
+  }
+}
+
 (async () => {
   for (let i = 0; i < 50; i++) { try { await fetch(base + '/'); break; } catch { await sleep(100); } }
   const U = [];

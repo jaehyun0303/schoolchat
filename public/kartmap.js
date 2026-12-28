@@ -359,7 +359,26 @@
     return { lv, xp, need, p: Math.min(1, xp / need) };
   }
 
-  const api = { TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
+  // 1등이 들어온 뒤 기다려 주는 시간: 1등 기록의 30% (20초~40초)
+  const retireMs = (first) => Math.round(Math.max(20000, Math.min(40000, first * 0.3)));
+  // 동그란 버튼들을 화면 안에 넣고 서로 안 겹치게 벌려요. L: [{x, y, r}] (제자리에서 바꿔요)
+  function spread(L, W, H) {
+    const box = (o) => { o.x = Math.max(o.r + 6, Math.min(W - o.r - 6, o.x)); o.y = Math.max(o.r + 6, Math.min(H - o.r - 6, o.y)); };
+    L.forEach(box);
+    for (let k = 0; k < 80; k++) {
+      let hit = false;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+        const a = L[i], b = L[j], need = a.r + b.r + 6; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (d >= need - 0.5) continue;
+        if (d < 1) { dx = 1; dy = 0; d = 1; }
+        const m = (need - d) / 2; a.x -= dx / d * m; a.y -= dy / d * m; b.x += dx / d * m; b.y += dy / d * m; box(a); box(b); hit = true;
+      }
+      if (!hit) break;
+    }
+    return L;
+  }
+
+  const api = { retireMs, spread, TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

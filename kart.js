@@ -6,7 +6,7 @@ const K = require('./public/kartmap.js');
 const FAST = process.env.SPY_FAST === '1' || process.env.KART_FAST === '1';
 const T = {
   intro: FAST ? 600 : 4200, // 트랙을 한 바퀴 비추고 3·2·1
-  retire: FAST ? 2500 : 10000, // 1등이 들어온 뒤 남은 시간
+  retire: (first) => (FAST ? 2500 : K.retireMs(first)), // 1등이 들어온 뒤 남은 시간
   limit: 8 * 60000,
   boxBack: 5000, // 아이템 상자는 5초 뒤 다시 생겨요
   banana: 40000, puddle: 9000,
@@ -188,7 +188,7 @@ module.exports = function createKart(d, hooks) {
       p.dist += back; p.idx = near.i;
       if (p.dist >= st.laps * Tr.N) {
         p.fin = now - st.goAt;
-        if (!st.endAt) st.endAt = now + T.retire;
+        if (!st.endAt) st.endAt = now + T.retire(p.fin);
         ranks(g);
         sendP(g, { type: 'game_kartfx', id: g.id, k: 'finish', uid, rank: p.rank, time: p.fin });
       }
