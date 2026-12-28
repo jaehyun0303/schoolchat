@@ -345,6 +345,7 @@ function buildApp() {
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 팡팡 열기', title: '디톡 팡팡 (3대3 난투)', onclick: () => Pop.open() }, h('span', { style: 'font-size:22px' }, '💥')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 일레븐 열기', title: '디톡 일레븐 (11대11 축구)', onclick: () => FC.open() }, h('span', { style: 'font-size:22px' }, '⚽')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 전략전 열기', title: '디톡 전략전 (자동 전투)', onclick: () => Tactic.open() }, h('span', { style: 'font-size:22px' }, '♟️')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '테트리스 열기', title: '테트리스 (새 창)', onclick: openTetris }, h('span', { style: 'font-size:22px' }, '🧱')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '주식 시장 보기', title: '주식 시장 보기', onclick: () => Stock.open() }, h('span', { style: 'font-size:22px' }, '📈')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
@@ -370,13 +371,15 @@ function buildApp() {
     h('span', { class: 'rg-t' }, h('b', null, '디톡 일레븐'), h('i', null, '내 구단으로 뛰는 11대11 축구')), h('span', { class: 'rg-ar' }, '›'));
   el.tac = h('button', { type: 'button', class: 'racer-go tac-go-card', onclick: () => Tactic.open() }, h('span', { class: 'rg-ic' }, '♟️'),
     h('span', { class: 'rg-t' }, h('b', null, '디톡 전략전'), h('i', null, '팡이를 모아 세우는 자동 전투')), h('span', { class: 'rg-ar' }, '›'));
+  el.tet = h('button', { type: 'button', class: 'racer-go tet-go-card', onclick: openTetris }, h('span', { class: 'rg-ic' }, '🧱'),
+    h('span', { class: 'rg-t' }, h('b', null, '테트리스'), h('i', null, '혼자 하거나 온라인으로 겨뤄요')), h('span', { class: 'rg-ar' }, '›'));
   el.stk = h('button', { type: 'button', class: 'racer-go stk-go-card', onclick: () => Stock.open() }, h('span', { class: 'rg-ic' }, '📈'),
     h('span', { class: 'rg-t' }, h('b', null, '주식 시장'), h('i', null, '한국·미국 주식과 환율을 봐요')), h('span', { class: 'rg-ar' }, '›'));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
     h('div', { class: 'search' }, svg(IC.search, 18, '#5B6172', 2), h('label', { class: 'sr', for: 'q' }, '채팅방, 친구 검색'), el.search),
-    el.tabs, el.banner, el.racer, el.rr, el.sky, el.pop, el.fc, el.tac, el.stk, el.list);
+    el.tabs, el.banner, el.racer, el.rr, el.sky, el.pop, el.fc, el.tac, el.tet, el.stk, el.list);
 
   el.chatH = h('header', { class: 'chat-h' });
   el.findBar = h('div', { class: 'find' });
@@ -1669,6 +1672,7 @@ if ('serviceWorker' in navigator) {
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (S.me && el.app) renderSide(); });
 window.addEventListener('appinstalled', () => { installEvt = null; if (S.me && el.app) renderSide(); toast('앱이 설치됐어요!'); });
+function openTetris() { window.open('https://tetris-arcade-w55w.vercel.app/', '_blank', 'noopener'); } // 테트리스는 따로 있는 사이트라 새 창으로 열어요
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // ---------- 시작 ----------

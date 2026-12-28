@@ -484,7 +484,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy',
-    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: blob: data:" + CDN + "; " +
+    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: blob: data: https://www.tradingview-widget.com" + CDN + "; " +
     "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" + CDN + "; frame-src https://www.youtube-nocookie.com https://www.instagram.com https://www.tradingview-widget.com; media-src 'self' blob:");
   next();
 });
