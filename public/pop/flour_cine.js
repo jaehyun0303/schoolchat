@@ -48,7 +48,7 @@ export async function flourStory(ctx) {
   const back = new THREE.Sprite(spr(glow, 0xfff4e2, 0)); back.renderOrder = -1; s.add(back); const shine = new THREE.Sprite(spr(glow, 0xffe2a8, 0, true)); shine.renderOrder = -1; s.add(shine);
 
   const { dust, dusts, dropM, dropG, mini, joints, aim, turn } = actors(Z, { U, build, low });
-  const pen = mini('pencil'), era = mini('eraser'), runs = [['splash', -2.1, 0, 0x5bc0ff], ['magnet', -0.75, 0.9, 0xe8485a], ['popcorn', 0.45, -0.7, 0xf5505a], ['bung', 1.5, 0.5, 0xc77b3b], ['cotton', 2.5, 1.5, 0xffb7d9]].map(([id, x, z, c]) => Object.assign(mini(id), { x, z, c }));
+  const pen = mini('pencil'), era = mini('glue'), runs = [['splash', -2.1, 0, 0x5bc0ff], ['magnet', -0.75, 0.9, 0xe8485a], ['popcorn', 0.45, -0.7, 0xf5505a], ['bung', 1.5, 0.5, 0xc77b3b], ['cotton', 2.5, 1.5, 0xffb7d9]].map(([id, x, z, c]) => Object.assign(mini(id), { x, z, c }));
   const T1 = 13.6, T2 = 17.6, T3 = 20.4, T4 = 29.9, T5 = 32.6, T6 = 34; dust(pen.g, { t0: T1 + 1, len: 2.5, dir: [1, 0.35, 0], h: 1.7, b: 0.32, wind: [-1.1, 0.7, 0.2], tint: 0xffc93c }); dust(era.g, { t0: T1 + 2.9, len: 1.5, dir: [0.2, 1, 0], h: 1.9, wind: [-1, 0.8, 0.2], tint: 0xbcd4fb });
   runs.forEach((r, i) => { r.t0 = T2 + [0.95, 0.65, 0.35, 1.25, 1.75][i]; dust(r.g, { t0: r.t0, len: 1.05, dir: [0, 0.3, 1], h: 1.9, b: 0.4, wind: [0.2, 0.7, -1.5], vel: [0, 0, 1.2], tint: r.c, n: 1100 }); });
 

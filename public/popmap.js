@@ -8,7 +8,9 @@
   const f = (id, name, rar, role, say, hp, spd, rel, atk, need, sup, star) => { F.push({ id, name, rar, role, say, hp, spd, rel, atk, need, sup, star }); };
   f('pencil', '연필이', 0, '사수', '뾰족한 연필심을 세 번 연달아 쏴요', 3600, 3.0, 1.62, { k: 'shot', dmg: 300, burst: 3, gap: 0.12, sp: 11, range: 7.5, r: 0.2 }, 4200, { k: 'shot', name: '심 폭풍', dmg: 270, burst: 8, gap: 0.07, spread: 14, sp: 12, range: 9, r: 0.24, brk: 1 }, { t: '새 연필심: 사거리가 길어져요', rng: 1.12 });
   f('popcorn', '팝콘', 0, '돌격', '뜨거운 팝콘을 부채꼴로 튀겨요. 가까울수록 아파요', 5400, 3.3, 2.05, { k: 'shot', dmg: 190, n: 6, spread: 34, sp: 10, range: 5.4, r: 0.2 }, 5200, { k: 'shot', name: '왕팝콘', dmg: 220, n: 10, spread: 46, sp: 11, range: 6.5, r: 0.28, brk: 1, knock: 1.6 }, { t: '고소한 냄새: 체력이 늘어요', hp: 1.12 });
-  f('eraser', '지우', 0, '탱커', '말랑한 몸으로 앞을 쓱쓱 지워요', 6400, 3.25, 1.4, { k: 'arc', dmg: 770, range: 2.3, ang: 100 }, 6200, { k: 'dash', name: '미끄덩', dmg: 900, range: 6, sp: 13, r: 0.9, knock: 1.5 }, { t: '지우개 가루: 때리면 체력을 조금 채워요', leech: 0.12 });
+  // 캡틴 실드: 지우 자리(eraser)를 이어받았어요. 숫자는 최고 레벨 기준 ÷ 1.4
+  //   guard = 나올 때 갖고 있는 보호막 · gmax 보호막이 쌓이는 한도 · sup.slam 돌진이 끝나는 자리에서 방패로 땅 찍기(shield 얻는 보호막)
+  f('eraser', '캡틴 실드', 0, '탱커', '커다란 방패로 가까이서 세게 후려쳐요. 보호막을 두르고 나와요', 8400 / 1.4, 3.1, 1.65, { k: 'arc', dmg: 1700 / 1.4, range: 2.5, ang: 110, wait: 0.14 }, 6000, { k: 'dash', name: '방패 돌격', dmg: 1000 / 1.4, range: 9, sp: 11, r: 0.9, brk: 1, box: 1, knock: 1.1, slam: { dmg: 1000 / 1.4, r: 2.4, knock: 0.8, brk: 1, shield: 1000 / 1.4 } }, { t: '꺾이지 않는 방패: 상대를 쓰러뜨릴 때마다 보호막 500을 얻어요 (최고 레벨 기준)', ksh: 500 / 1.4 });
   f('glue', '풀이', 0, '던지기', '끈적한 풀을 던져서 바닥을 끈끈하게 만들어요', 3200, 2.6, 2.2, { k: 'lob', dmg: 560, range: 7, t: 0.75, r: 1.3, area: { t: 1.6, dps: 190, slow: 0.35 } }, 4600, { k: 'lob', name: '풀바다', dmg: 700, range: 7.5, t: 0.9, r: 2.6, area: { t: 5, dps: 260, slow: 0.5 } }, { t: '더 끈끈하게: 필살기가 빨리 차요', sup: 1.25 });
   f('ruler', '자로', 0, '저격', '멀리 있을수록 아픈 긴 눈금 한 발', 2900, 2.35, 2.6, { k: 'shot', dmg: 1020, sp: 15, range: 10, r: 0.22, far: 0.45 }, 5000, { k: 'shot', name: '30cm 일직선', dmg: 1450, sp: 18, range: 13, r: 0.5, pierce: 1, brk: 1 }, { t: '정확한 눈금: 더 빨리 다시 쏴요', rel: 0.86 });
   f('snip', '싹둑이', 1, '사수', '가위가 날아갔다가 돌아오며 두 번 베어요', 3700, 2.95, 2.0, { k: 'shot', dmg: 535, sp: 9.5, range: 7, r: 0.38, boom: 1, pierce: 1 }, 5200, { k: 'shot', name: '가위 바람', dmg: 460, n: 5, spread: 120, sp: 9, range: 7.5, r: 0.4, boom: 1, pierce: 1 }, { t: '날 세우기: 공격이 세져요', dmg: 1.08 });
@@ -53,6 +55,7 @@
   // 안개 공격: 멀리 겨눌수록 길고 좁은 부채꼴 [거리, 절반 각도(라디안), k]. flour_vfx3d.js의 FAN(k)와 같은 식이에요. k는 다섯 단계 (화면이 미리 만들어 둘 수 있게)
   const mist = (a, len) => { const k = Math.round(Math.max(0, Math.min(1, (len - a.near) / (a.range - a.near))) * 4) / 4; return [a.near + (a.range - a.near) * k, a.h + (a.h2 - a.h) * k, k]; };
 
+  BY.eraser.guard = 500 / 1.4; BY.eraser.gmax = 2800 / 1.4;
   BY.shibuki.leech = 0.22; BY.shibuki.pas = '일반 공격을 맞히면 체력을 채워요';
   // 하이퍼차지 동안: 체력 +hp, 빠르기 spd배, 공격할 때마다 그쪽으로 step만큼 대쉬(피해 없음, 벽은 못 지나가요)하고 late초 뒤에 던져요
   BY.shibuki.hyp = { hp: 1000, spd: 1.5, late: 0.1, step: { k: 'dash', range: 1.6, sp: 1.6 / 0.15, r: 0, free: 1 }, t: '여우로 변해요! 체력 +1000, 아주 빨라지고, 공격할 때마다 그쪽으로 대쉬해요. 필살기 죽순이 훨씬 빨리, 넓게 돋아요' };
@@ -66,7 +69,7 @@
   const KIT = { // [가젯1, 가젯2, 스타파워2, 하이퍼차지 이름]
     pencil: [L('연필깎이: 총알을 바로 모두 채워요'), Q('데구루루: 짧게 굴러가요', 3.2, 300), { t: '몽당 투지: 체력이 적으면 덜 아파요', low: 0.25 }, '무지개 심'],
     popcorn: [O('팡!: 둘레를 밀어내요', 2.6, 500, { knock: 1.6 }), H('버터 한 입: 체력 1200 회복', 1200), { t: '바삭바삭: 더 빨리 다시 쏴요', rel: 0.88 }, '초대형 팝콘통'],
-    eraser: [D('말랑 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), V('쓱싹: 3초 동안 빨라져요', 3, 1.35), { t: '흔적 지우기: 상대를 쓰러뜨리면 체력 1200 회복', kill: 1200 }, '모두 지우기'],
+    eraser: [{ t: '방패 던지기: 방패를 던져요. 부메랑처럼 돌아오면서 갈 때 500, 올 때 500 피해를 줘요. 벽은 지나가지만 부수지는 못해요 (최고 레벨 기준)', k: 'toss', aim: 1, dmg: 500 / 1.4, sp: 13, range: 6.5, r: 0.55, boom: 1, pierce: 1, thru: 1, mk: 9 }, { t: '방패 표식: 4.5칸 안의 적에게 5초 동안 방패 표식을 남겨요. 표식이 있는 적을 때릴 때마다 체력을 600 회복해요 (최고 레벨 기준)', k: 'brand', r: 4.5, s: 5, heal: 600 / 1.4 }, { t: '멈추지 않는 돌격: 돌진이 30% 빨라지고, 땅을 찍을 때 얻는 보호막이 1000에서 1600으로 늘어요 (최고 레벨 기준)', charge: { sp: 1.3, shield: 1600 / 1.4 } }, '무적의 방패 (돌격이 더 세지고, 땅을 더 넓게 찍고, 보호막도 1.5배로 얻어요)'],
     glue: [Z('풀 흘리기: 겨눈 바닥이 끈끈해져요 (톡 누르면 발밑)', 2.4, 4, 160, 0.45), H('풀칠: 체력 1000 회복', 1000), { t: '단단히 붙기: 체력이 늘어요', hp: 1.12 }, '순간접착제'],
     ruler: [W('정밀 조준: 4초 동안 공격이 세져요', 4, 1.3), Q('쓱 밀기: 짧게 미끄러져요', 3.2, 300), { t: '긴 자: 사거리가 길어져요', rng: 1.1 }, '1미터 자'],
     snip: [W('날카롭게: 4초 동안 공격이 세져요', 4, 1.25), O('빙글 가위: 둘레를 베어요', 2.2, 800), { t: '사각사각: 더 빨리 다시 쏴요', rel: 0.88 }, '황금 가위'],
@@ -112,7 +115,7 @@
   // 지금 끼고 있는 것. all = 운영자 (레벨과 상관없이 다 써요)
   function kitOf(o, all) { const lv = all ? 9 : o.lv, u = o.use || {}, one = (k) => (lv < PART[k].lv ? -1 : owns(o, k, u[k] || 0, all) ? u[k] || 0 : 0); return { g: one('g'), s: one('s'), r: (u.r || []).filter((i) => owns(o, 'r', i, all)).slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv && owns(o, 'h', 0, all) ? 1 : 0 }; }
   function botKit(lv, rnd) { const c = () => Math.floor(rnd() * 2), a = Math.floor(rnd() * GEAR.length); return { g: lv >= PART.g.lv ? c() : -1, s: lv >= PART.s.lv ? c() : -1, r: [a, (a + 2) % GEAR.length].slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv ? 1 : 0 }; }
-  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'arms') c.t += 1; if (c.k === 'shrine') c.end = { dmg: a.end.dmg * 1.25 }; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } if (c.roar) c.roar = { ...a.roar, dmg: a.roar.dmg * 1.25, r: a.roar.r * 1.2 }; return c; }
+  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'arms') c.t += 1; if (c.k === 'shrine') c.end = { dmg: a.end.dmg * 1.25 }; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } if (c.slam) { c.r = a.r; c.slam = { ...a.slam, dmg: a.slam.dmg * 1.25, r: a.slam.r * 1.25, shield: a.slam.shield * 1.5 }; } if (c.roar) c.roar = { ...a.roar, dmg: a.roar.dmg * 1.25, r: a.roar.r * 1.2 }; return c; }
   // 분노한 몸의 휘청거림: 입력 번호로만 정해져서 화면과 서버가 똑같이 흔들려요
   function sway(x, y, n, rage, k) { const a = k * rage ** 1.4 * (Math.sin(n * 0.17) + 0.6 * Math.sin(n * 0.41 + 1)), c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
