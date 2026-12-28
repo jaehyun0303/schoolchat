@@ -895,20 +895,23 @@ app.post('/api/rooms/join', auth, wrap(async (req, res) => {
   res.json({ id: c.id });
 }));
 
-// 디톡 레이서 로비: 모두가 같이 쓰는 오픈채팅방 하나 (없으면 만들어요). 초대 코드는 RACERS로 고정
-const RACER_CODE = 'RACERS';
-app.post('/api/kart/lobby', auth, wrap(async (req, res) => {
-  let c = await get('SELECT * FROM convs WHERE code = ?', [RACER_CODE]);
+// 게임 로비: 모두가 같이 쓰는 오픈채팅방 하나씩 (없으면 만들어요). 초대 코드는 고정이에요
+const LOBBIES = {
+  kart: { code: 'RACERS', name: '🏎️ 디톡 레이서 로비', hi: '🏎️', place: '레이서 로비' },
+  spy: { code: 'NIGHTS', name: '🕵️ 밤의 학교 로비', hi: '🕵️', place: '밤의 학교 로비' }
+};
+for (const [kind, L] of Object.entries(LOBBIES)) app.post(`/api/${kind}/lobby`, auth, wrap(async (req, res) => {
+  let c = await get('SELECT * FROM convs WHERE code = ?', [L.code]);
   if (!c) {
     const admin = await get("SELECT id FROM users WHERE username = 'leegen'");
     await run('INSERT OR IGNORE INTO convs (kind, name, visibility, code, owner_id, created_at) VALUES (?,?,?,?,?,?)',
-      ['room', '🏎️ 디톡 레이서 로비', 'public', RACER_CODE, admin ? admin.id : req.user.id, Date.now()]);
-    c = await get('SELECT * FROM convs WHERE code = ?', [RACER_CODE]);
+      ['room', L.name, 'public', L.code, admin ? admin.id : req.user.id, Date.now()]);
+    c = await get('SELECT * FROM convs WHERE code = ?', [L.code]);
   }
-  if (await get('SELECT 1 AS x FROM bans WHERE conv_id = ? AND user_id = ?', [c.id, req.user.id])) return bad(res, '레이서 로비에서 내보내져서 들어갈 수 없어요.', 403);
+  if (await get('SELECT 1 AS x FROM bans WHERE conv_id = ? AND user_id = ?', [c.id, req.user.id])) return bad(res, `${L.place}에서 내보내져서 들어갈 수 없어요.`, 403);
   if (!(await isMember(c.id, req.user.id))) {
     await addMember(c.id, req.user.id);
-    await sysMessage(c.id, req.user.id, `🏎️ ${req.user.nickname} 님이 레이서 로비에 들어왔어요.`);
+    await sysMessage(c.id, req.user.id, `${L.hi} ${req.user.nickname} 님이 ${L.place}에 들어왔어요.`);
     await notifyConv(c.id, await memberIds(c.id));
   }
   res.json({ id: c.id });

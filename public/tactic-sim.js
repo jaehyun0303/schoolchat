@@ -14,24 +14,24 @@
   // k: 기술 종류, p: 세기, r: 범위(칸), stun: 기절(초)
   const U = [
     ['pencil', '연필이', 1, 'gun', ['pen', 'gun'], '심 폭풍', { k: 'volley', n: 4, p: 0.42 }, '적 4명에게 심을 쏴요'],
-    ['popcorn', '팝콘', 1, 'brute', ['snack', 'rush'], '왕팝콘', { k: 'nova', r: 1, p: 1.1 }, '둘레의 적에게 팝콘을 터뜨려요'],
-    ['eraser', '지우', 1, 'tank', ['pen', 'tank'], '미끄덩', { k: 'nova', r: 1, p: 0.45, stun: 1, shield: 0.18 }, '둘레의 적을 기절시키고 보호막을 얻어요'],
-    ['glue', '풀이', 1, 'toss', ['pen', 'toss'], '풀바다', { k: 'zone', r: 1, p: 0.95, slow: 3 }, '적이 모인 곳에 풀을 뿌려 느리게 해요'],
-    ['ruler', '자로', 1, 'snipe', ['pen', 'snipe'], '30cm 일직선', { k: 'line', p: 1 }, '한 줄로 서 있는 적을 모두 꿰뚫어요'],
-    ['snip', '싹둑이', 1, 'gun', ['pen', 'gun'], '가위 바람', { k: 'bolt', t: 'near', p: 1.35 }, '앞의 적에게 크게 가위질해요'],
-    ['bung', '붕붕이', 2, 'toss', ['snack', 'toss'], '붕어빵 한 봉지', { k: 'zone', r: 1, p: 1.2 }, '적이 모인 곳에 붕어빵을 쏟아요'],
+    ['popcorn', '팝콘', 1, 'brute', ['snack', 'rush'], '왕팝콘', { k: 'nova', r: 1, p: 1.1, at: 0.38 }, '둘레의 적에게 팝콘을 터뜨려요'],
+    ['eraser', '지우', 1, 'tank', ['pen', 'tank'], '미끄덩', { k: 'stamp', r: 1, p: 0.45, stun: 1, shield: 0.18, at: 0.36 }, '앞의 적들을 꾹 눌러 기절시키고 보호막을 얻어요'],
+    ['glue', '풀이', 1, 'toss', ['pen', 'toss'], '풀바다', { k: 'zone', r: 1, p: 0.95, slow: 0.7, at: 0.4, pool: 5 }, '적이 모인 곳에 풀 장판을 깔아요. 밟고 있으면 느려지고 계속 아파요'],
+    ['ruler', '자로', 1, 'snipe', ['pen', 'snipe'], '30cm 일직선', { k: 'line', p: 1, at: 0.34 }, '한 줄로 서 있는 적을 모두 꿰뚫어요'],
+    ['snip', '싹둑이', 1, 'gun', ['pen', 'gun'], '가위 바람', { k: 'cut', p: 1.35, ats: [0.24, 0.5] }, '앞의 적에게 싹둑싹둑 두 번 가위질해요'],
+    ['bung', '붕붕이', 2, 'toss', ['snack', 'toss'], '붕어빵 한 봉지', { k: 'zone', r: 1, p: 1.2, at: 0.42 }, '적이 모인 곳에 붕어빵을 쏟아요'],
     ['splash', '물총이', 2, 'help', ['make', 'help'], '시원한 소나기', { k: 'heal', n: 3, p: 0.95 }, '가장 다친 우리 편 3명을 치료해요'],
     ['quill', '피터퀼', 2, 'gun', ['space', 'gun'], '은하 난사', { k: 'volley', n: 6, p: 0.38 }, '적 6명에게 마구 쏴요'],
     ['horn', '나팔이', 2, 'brute', ['make', 'rush'], '응원가', { k: 'cheer', as: 0.3, t: 4, p: 0.5 }, '우리 편 모두의 공격이 빨라져요'],
-    ['stapler', '호치', 2, 'gun', ['pen', 'gun'], '꼬마 호치키스', { k: 'rage', as: 0.9, t: 4 }, '4초 동안 엄청 빨리 쏴요'],
+    ['stapler', '호치', 2, 'gun', ['pen', 'gun'], '꼬마 호치키스', { k: 'staple', n: 9, p: 0.6, as: 0.5, t: 3 }, '철심 9발을 다다다 박고, 3초 동안 빨리 쏴요'],
     ['magnet', '자석이', 3, 'tank', ['make', 'tank'], '찰싹!', { k: 'pull', p: 0.7, stun: 1.3 }, '가장 먼 적을 끌어와 기절시켜요'],
     ['cotton', '솜사', 3, 'help', ['snack', 'help'], '솜사탕 기계', { k: 'heal', n: 4, p: 0.9, shield: 1 }, '우리 편 4명을 치료하고 보호막을 줘요'],
     ['tteok', '감마거인', 3, 'tank', ['space', 'tank'], '운석 낙하', { k: 'leap', r: 1, p: 0.85, stun: 1.2 }, '적이 모인 곳에 뛰어내려 기절시켜요'],
-    ['compa', '콤파', 3, 'sneak', ['pen', 'sneak'], '끝없는 동그라미', { k: 'nova', r: 1, p: 1.15 }, '빙글 돌며 둘레의 적을 베어요'],
+    ['compa', '콤파', 3, 'sneak', ['pen', 'sneak'], '끝없는 동그라미', { k: 'sweep', r: 1, p: 1.15 }, '빙글 돌며 둘레의 적을 베어요'],
     ['froggy', '플라즈마 프로기', 3, 'gun', ['space', 'gun'], '개구리 연못', { k: 'zone', r: 1, p: 1.1, slow: 3 }, '적이 모인 곳에 플라즈마 연못을 만들어요'],
-    ['ink', '먹물이', 3, 'gun', ['night', 'gun'], '먹구름', { k: 'zone', r: 1, p: 0.85, stun: 0.8 }, '먹구름을 터뜨려 앞을 못 보게 해요'],
+    ['ink', '먹물이', 3, 'gun', ['night', 'gun'], '먹구름', { k: 'zone', r: 1, p: 0.85, stun: 0.8, at: 0.42, pool: 5 }, '먹물을 터뜨려 기절시켜요. 먹물 장판을 밟고 있으면 계속 아파요'],
     ['bulb', '반짝이', 3, 'gun', ['make', 'gun'], '정전!', { k: 'chain', n: 5, p: 0.6, stun: 0.5 }, '번개가 적 5명에게 튀어요'],
-    ['shadow', '살금이', 4, 'sneak', ['night', 'sneak'], '살금살금', { k: 'bolt', t: 'low', p: 2.1, dash: 1 }, '가장 약한 적의 뒤로 가서 크게 때려요'],
+    ['shadow', '살금이', 4, 'sneak', ['night', 'sneak'], '살금살금', { k: 'stab', p: 2.1 }, '가장 약한 적의 뒤로 가서 크게 때려요'],
     ['tick', '미스틱플라워 쿠키', 4, 'help', ['snack', 'help'], '허무의 손길', { k: 'heal', n: 9, p: 0.6, hurt: 0.35 }, '우리 편 모두를 치료하고 적 모두에게 피해를 줘요'],
     ['curls', '컬스', 4, 'brute', ['night', 'rush'], '먹빛 신사', { k: 'nova', r: 2, p: 0.85, stun: 0.8 }, '넓게 먹빛을 터뜨려요'],
     ['shibuki', '시부키', 4, 'toss', ['night', 'toss'], '보랏빛 죽순', { k: 'zone', r: 2, p: 0.95, stun: 0.8 }, '죽순이 솟아 넓게 피해를 줘요'],
@@ -43,6 +43,14 @@
   ].map(([id, name, cost, role, traits, skill, sk, desc]) => ({ id, name, cost, role, traits, skill, sk, desc }));
   const BY = Object.fromEntries(U.map((u) => [u.id, u]));
   const COSTM = [0, 1, 1.15, 1.32, 1.55, 1.9], SKILL = [0, 230, 270, 320, 410, 560], STARM = [0, 1, 1.8, 3.24], STARS = [0, 1, 1.5, 2.5];
+
+  // ---------- 기술 이펙트의 시간표 ----------
+  // public/pop/ditok_vfx3d.js의 fx.hits와 똑같아요 (test/tactic.js가 둘을 맞대 봐요). d는 화면 거리, i는 몇 번째
+  const HIT = {
+    pencil: (d, i) => i * 0.12 + 0.05 + Math.min(0.22, 0.06 + d * 0.03), stapler: (d, i) => i * 0.065 + 0.04 + Math.min(0.16, 0.05 + d * 0.02),
+    bulb: (d, i) => 0.12 + i * 0.12 + 0.07, cotton: (d, i) => 0.1 + i * 0.07 + 0.5, splash: (d, i) => 0.05 + i * 0.05 + 0.26, horn: () => 0.45, shadow: () => 0.86, blink: () => 0.62, magnet: () => 0.78, pull: () => 0.28,
+    compa: (b) => { const k = b / 6.283185307179586; return 0.22 + 0.56 * (k < 0.5 ? Math.sqrt(k / 2) : 1 - Math.sqrt((1 - k) / 2)); } // b: 바늘이 도는 각도. 선이 지나가는 순간 맞아요
+  };
 
   // ---------- 특성: 서로 다른 말이 모이면 켜져요 ----------
   const T = {
@@ -113,6 +121,9 @@
     heal(u, n, by, quiet) { if (u.dead) return; const k = Math.min(n, u.max - u.hp); if (k <= 0) return; u.hp += k; if (by) by.healed += k; if (!quiet) this.ev.push(['H', u.i, Math.round(k)]); }
     stun(u, t) { if (!u.dead && t) { u.stun = Math.max(u.stun, this.t + t); this.ev.push(['st', u.i, t]); } }
     at(t, f) { this.later.push([this.t + t, f]); }
+    on(t, f) { this.at(Math.round(t / DT) * DT, f); } // 이펙트의 시각에 가장 가까운 박자에
+    far(a, b) { const [x, y] = xy(a), [p, q] = xy(b); return Math.max(0.6, Math.sqrt((p - x) ** 2 + (q - y) ** 2)); }
+    spot(c, x, y) { let best = null, bd = 1e9; for (const f of near(c.c, c.r)) { if (this.occ.has(key(f))) continue; const [p, q] = xy(f), d = (p - x) ** 2 + (q - y) ** 2; if (d < bd - 1e-9) { bd = d; best = f; } } return best; } // c 옆의 빈칸 중 (x, y)에 가장 가까운 칸
     swing(u, t) {
       const far = u.range > 1, crit = this.R() < u.crit, n = u.ad * (crit ? 1.6 : 1) * (0.95 + this.R() * 0.1), fly = far ? 0.1 + dist(u, t) * 0.045 : 0.14; u.mana += u.mg; this.ev.push(['a', u.i, t.i, fly]);
       this.at(fly, () => { this.hurt(t, n, u, crit); if (u.splash) for (const e of this.foes(u)) if (e !== t && dist(e, t) <= 1) this.hurt(e, n * u.splash, u); });
@@ -122,16 +133,22 @@
     cast(u) {
       const s = u.d.sk, F = this.foes(u), p = u.pw * (s.p || 0), M = (e, n = p) => { this.hurt(e, n, u, 0, 1); if (s.stun) this.stun(e, s.stun); if (s.slow) e.slow = this.t + s.slow; }; if (!F.length) return; u.mana = 0; u.wait = 0.55;
       const t = u.tgt && !u.tgt.dead ? u.tgt : F.reduce((a, b) => (dist(u, b) < dist(u, a) ? b : a)), area = (c, r) => { for (const e of this.foes(u)) if (dist(e, c) <= r) M(e); }, go = (c, extra = []) => this.ev.push(['c', u.i, c.c, c.r, extra]);
-      if (s.k === 'nova') { go(u); if (s.shield) u.sh += u.max * s.shield; this.at(0.25, () => { if (!u.dead) area(u, s.r); }); }
-      else if (s.k === 'zone') { const c = this.crowd(u, s.r), at = { c: c.c, r: c.r }; go(at); this.at(0.45, () => area(at, s.r)); }
-      else if (s.k === 'bolt') { const e = s.t === 'low' ? F.reduce((a, b) => (b.hp < a.hp ? b : a)) : t; if (s.dash) { const f = near(e.c, e.r).find((q) => !this.occ.has(key(q))); if (f) { this.put(u, f); this.ev.push(['lp', u.i, f.c, f.r]); } u.tgt = e; } go(e, [e.i]); this.at(0.28, () => M(e)); }
-      else if (s.k === 'volley') { const L = [...F].sort((a, b) => dist(u, a) - dist(u, b)), E = Array.from({ length: s.n }, (_, i) => L[i % L.length]); go(t, E.map((e) => e.i)); E.forEach((e, i) => this.at(0.2 + i * 0.07, () => M(e))); }
-      else if (s.k === 'line') { const far = F.reduce((a, b) => { const c = (e) => this.onLine(u, e, s.wide).length; return c(b) > c(a) ? b : a; }), L = this.onLine(u, far, s.wide); go(far, L.map((e) => e.i)); this.at(0.35, () => L.forEach((e) => M(e))); }
-      else if (s.k === 'chain') { const L = [t]; while (L.length < s.n) { const z = L.at(-1), nx = F.filter((e) => !L.includes(e)).sort((a, b) => dist(z, a) - dist(z, b))[0]; if (!nx) break; L.push(nx); } go(t, L.map((e) => e.i)); L.forEach((e, i) => this.at(0.15 + i * 0.1, () => M(e))); }
-      else if (s.k === 'heal') { const L = this.pals(u).sort((a, b) => a.hp / a.max - b.hp / b.max).slice(0, s.n); go(u, L.map((e) => e.i)); this.at(0.3, () => { for (const e of L) { this.heal(e, p, u); if (s.shield && !e.dead) e.sh += p * 0.5; } if (s.hurt) for (const e of this.foes(u)) this.hurt(e, u.pw * s.hurt, u, 0, 1); }); }
-      else if (s.k === 'cheer') { go(u); for (const e of this.pals(u)) { e.cheer = this.t + s.t; e.cas = s.as * STARS[u.star]; } this.at(0.25, () => area(u, 1)); }
-      else if (s.k === 'rage') { go(u); u.rage = this.t + s.t; u.ras = s.as * STARS[u.star]; }
-      else if (s.k === 'pull') { const e = F.reduce((a, b) => (dist(u, b) > dist(u, a) ? b : a)); go(e, [e.i]); this.at(0.3, () => { if (e.dead || u.dead) return; const f = near(u.c, u.r).find((q) => !this.occ.has(key(q))); if (f) { this.put(e, f); this.ev.push(['lp', e.i, f.c, f.r]); } M(e); u.tgt = e; }); }
+      if (s.k === 'nova') { go(u); if (s.shield) u.sh += u.max * s.shield; this.on(s.at || 0.25, () => { if (!u.dead) area(u, s.r); }); }
+      else if (s.k === 'stamp') { const at = { c: t.c, r: t.r }; go(at); this.on(s.at, () => { area(at, s.r); if (!u.dead) u.sh += u.max * s.shield; }); }
+      else if (s.k === 'zone') { const c = this.crowd(u, s.r), at = { c: c.c, r: c.r }, n = s.pool || 0, tick = () => { for (const e of this.foes(u)) if (dist(e, at) <= s.r) { this.hurt(e, p * 0.55 / n, u, 0, 1); if (s.slow) e.slow = this.t + s.slow; } }; go(at);
+        this.on(s.at || 0.45, () => { for (const e of this.foes(u)) if (dist(e, at) <= s.r) M(e, n ? p * 0.5 : p); }); for (let i = 1; i <= n; i++) this.on(s.at + i * 0.5, tick); } // 장판은 0.5초마다
+      else if (s.k === 'sweep') { const [x, y] = xy(u), ang = (e) => { const [a, b] = xy(e); return Math.atan2(a - x, b - y); }, g = ang(t); go(t); u.wait = 0.8; for (const e of F) if (dist(e, u) <= s.r) { let b = ang(e) - g; b -= Math.floor(b / 6.283185307179586) * 6.283185307179586; if (b > 6.28318) b = 0; this.on(HIT.compa(b), () => { if (!u.dead) M(e); }); } }
+      else if (s.k === 'cut') { go(t, [t.i]); for (const a of s.ats) this.on(a, () => M(t, p / s.ats.length)); }
+      else if (s.k === 'staple') { const d = this.far(u, t); go(t, [t.i]); u.wait = 0.65; u.rage = this.t + s.t; u.ras = s.as * STARS[u.star]; for (let i = 0; i < s.n; i++) this.on(HIT.stapler(d, i), () => M(t, p / s.n)); }
+      else if (s.k === 'stab') { // 그림자로 가라앉았다가 가장 약한 적의 등 뒤에서 솟아요
+        let e = F.reduce((a, b) => (b.hp < a.hp ? b : a)); const d = this.far(u, e), [ax, ay] = xy(u), [bx, by] = xy(e), x = bx + (bx - ax) / d * 0.95, y = by + (by - ay) / d * 0.95; go(e, [e.i]); u.tgt = e; u.wait = 0.95;
+        this.on(HIT.blink(), () => { if (u.dead) return; const f = this.spot(e, x, y); if (f) this.put(u, f); this.ev.push(['bk', u.i, u.c, u.r]); if (e.dead) { const L = this.foes(u).filter((q) => dist(q, u) <= 1); if (L.length) u.tgt = e = L.reduce((a, b) => (b.hp < a.hp ? b : a)); } }); this.on(HIT.shadow(), () => { if (!u.dead) M(e); }); }
+      else if (s.k === 'volley') { const L = [...F].sort((a, b) => dist(u, a) - dist(u, b)), E = Array.from({ length: s.n }, (_, i) => L[i % L.length]); go(t, E.map((e) => e.i)); const h = HIT[u.id]; E.forEach((e, i) => (h ? this.on(h(this.far(u, e), i), () => M(e)) : this.at(0.2 + i * 0.07, () => M(e)))); }
+      else if (s.k === 'line') { const far = F.reduce((a, b) => { const c = (e) => this.onLine(u, e, s.wide).length; return c(b) > c(a) ? b : a; }), L = this.onLine(u, far, s.wide); go(far, L.map((e) => e.i)); this.on(s.at || 0.35, () => L.forEach((e) => M(e))); }
+      else if (s.k === 'chain') { const L = [t]; while (L.length < s.n) { const z = L.at(-1), nx = F.filter((e) => !L.includes(e)).sort((a, b) => dist(z, a) - dist(z, b))[0]; if (!nx) break; L.push(nx); } go(t, L.map((e) => e.i)); L.forEach((e, i) => this.on(HIT.bulb(0, i), () => M(e))); }
+      else if (s.k === 'heal') { const L = this.pals(u).sort((a, b) => a.hp / a.max - b.hp / b.max).slice(0, s.n); const h = HIT[u.id]; go(u, L.map((e) => e.i)); if (h) L.forEach((e, i) => this.on(h(0, i), () => { this.heal(e, p, u); if (s.shield && !e.dead) e.sh += p * 0.5; })); else this.at(0.3, () => { for (const e of L) this.heal(e, p, u); if (s.hurt) for (const e of this.foes(u)) this.hurt(e, u.pw * s.hurt, u, 0, 1); }); }
+      else if (s.k === 'cheer') { go(u, this.pals(u).map((e) => e.i)); this.on(HIT.horn(), () => { for (const e of this.pals(u)) { e.cheer = this.t + s.t; e.cas = s.as * STARS[u.star]; } if (!u.dead) area(u, 1); }); }
+      else if (s.k === 'pull') { const e = F.reduce((a, b) => (dist(u, b) > dist(u, a) ? b : a)); go(e, [e.i]); u.wait = 0.85; let on = false; this.on(HIT.pull(), () => { if (e.dead || u.dead) return; on = true; const f = this.spot(u, ...xy(e)); if (f) { this.put(e, f); this.ev.push(['lp', e.i, f.c, f.r, 2]); } e.stun = Math.max(e.stun, this.t + 0.5); u.tgt = e; }); this.on(HIT.magnet(), () => { if (on) M(e); }); } // 끌려오는 0.5초 동안은 못 움직여요
       else if (s.k === 'leap') { const c = this.crowd(u, s.r), f = near(c.c, c.r).find((q) => !this.occ.has(key(q))) || u; this.put(u, f); this.ev.push(['lp', u.i, f.c, f.r, 1]); go(f); u.tgt = c; if (s.rage) { u.rage = this.t + 5; u.ras = s.rage; } this.at(0.5, () => { if (!u.dead) area(u, s.r); }); }
       else if (s.k === 'roots') { go(u, F.map((e) => e.i)); this.at(0.45, () => { for (const e of this.foes(u)) M(e); for (const e of this.pals(u)) this.heal(e, e.max * s.heal, u); }); }
     }
@@ -238,5 +255,5 @@
       while (p.items.length) { const u = [...p.board].filter((x) => x.items.length < 2).sort((a, b) => price(b) - price(a))[0]; if (!u) break; const it = p.items[0], front = ROLE[BY[u.id].role].range === 1, fit = p.board.filter((x) => x.items.length < 2 && ((it === 'lunch' || it === 'book') === (BY[x.id].role === 'tank'))).sort((a, b) => price(b) - price(a))[0]; this.equip(p, 0, fit || u); if (front) continue; }
     }
   }
-  return { COLS, ROWS, BENCH, DT, U, BY, ROLE, T, ITEMS, IK, ODDS, XP, MAXLV, CREEP, STARM, Fight, Game, traitsOf, lvOf, dist, near, xy, price, rng };
+  return { COLS, ROWS, BENCH, DT, HIT, U, BY, ROLE, T, ITEMS, IK, ODDS, XP, MAXLV, CREEP, STARM, Fight, Game, traitsOf, lvOf, dist, near, xy, price, rng };
 });

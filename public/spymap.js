@@ -116,7 +116,46 @@
     { id: 'purple', name: '보라', c: '#8B5CF6', d: '#5B30BE' }, { id: 'cyan', name: '하늘', c: '#22D3EE', d: '#0E8FA6' },
     { id: 'white', name: '하양', c: '#F1F2F6', d: '#A9ADBA' }, { id: 'brown', name: '갈색', c: '#9A6B45', d: '#64432A' }
   ];
-  const api = { W, H, ROOMS, HALLS, FURN, STATIONS, VENTS, BUTTON, PANELS, RANGE, COLORS, R, grid, cell, free, move, sees, roomAt, roomName, roomById, seat, taskMinMs };
+  // ---------- 방 설정 (방장이 대기실에서 바꿔요). 기본값은 원래 규칙 그대로예요 ----------
+  // t: n 숫자, b 켜기·끄기, s 고르기 · u: 단위
+  const OPTS = [
+    { k: 'imps', g: '역할', n: '임포스터 수', t: 'n', min: 0, max: 3, step: 1, d: 0, u: '명', zero: '자동' },
+    { k: 'reveal', g: '역할', n: '쫓아낼 때 역할 공개', t: 'b', d: true },
+    { k: 'speed', g: '움직임과 시야', n: '걷는 속도', t: 'n', min: 0.75, max: 1.5, step: 0.25, d: 1, u: '배' },
+    { k: 'crewV', g: '움직임과 시야', n: '크루원 시야', t: 'n', min: 0.5, max: 2, step: 0.25, d: 1, u: '배' },
+    { k: 'impV', g: '움직임과 시야', n: '임포스터 시야', t: 'n', min: 0.5, max: 2, step: 0.25, d: 1, u: '배' },
+    { k: 'killCd', g: '처치', n: '처치 쿨타임', t: 'n', min: 10, max: 60, step: 2, d: 22, u: '초' },
+    { k: 'killR', g: '처치', n: '처치 거리', t: 's', d: 1, v: ['짧게', '보통', '길게'] },
+    { k: 'tasks', g: '임무', n: '한 사람당 임무 수', t: 'n', min: 1, max: 10, step: 1, d: 5, u: '개' },
+    { k: 'bar', g: '임무', n: '전체 임무 막대', t: 's', d: 0, v: ['항상', '회의 때만', '안 보여요'] },
+    { k: 'meetings', g: '회의', n: '비상벨 횟수', t: 'n', min: 0, max: 5, step: 1, d: 1, u: '번', zero: '못 눌러요' },
+    { k: 'btnCd', g: '회의', n: '비상벨 쿨타임', t: 'n', min: 0, max: 60, step: 5, d: 15, u: '초', zero: '없음' },
+    { k: 'discuss', g: '회의', n: '토론 시간', t: 'n', min: 0, max: 60, step: 5, d: 15, u: '초', zero: '바로 투표' },
+    { k: 'vote', g: '회의', n: '투표 시간', t: 'n', min: 15, max: 180, step: 15, d: 60, u: '초' },
+    { k: 'anon', g: '회의', n: '익명 투표', t: 'b', d: false }
+  ];
+  // 믿을 수 없는 값도 안전하게: 모르는 건 버리고, 범위와 간격에 맞춰요
+  function cleanOpt(o, base) {
+    const r = {}; o = o && typeof o === 'object' ? o : {}; base = base || {};
+    for (const q of OPTS) {
+      let v = Object.prototype.hasOwnProperty.call(o, q.k) ? o[q.k] : base[q.k]; const was = base[q.k] ?? q.d;
+      if (q.t === 'b') v = typeof v === 'boolean' ? v : was;
+      else { v = typeof v === 'number' && Number.isFinite(v) ? v : was; const lo = q.t === 's' ? 0 : q.min, hi = q.t === 's' ? q.v.length - 1 : q.max, st = q.step || 1; v = Math.min(hi, lo + Math.round((Math.max(lo, Math.min(hi, v)) - lo) / st) * st); v = Math.round(v * 100) / 100; }
+      r[q.k] = v;
+    }
+    return r;
+  }
+  const optText = (q, v) => (q.t === 'b' ? (v ? '켜기' : '끄기') : q.t === 's' ? q.v[v] : q.zero && !v ? q.zero : v + q.u);
+  const KILLR = [1.1, 1.6, 2.3];
+  const maxImps = (n) => (n >= 9 ? 3 : n >= 7 ? 2 : 1); // 이보다 많으면 시작하자마자 끝나 버려요
+  const impCount = (n, o) => Math.min(maxImps(n), (o && o.imps) || (n >= 7 ? 2 : 1));
+
+  // ---------- 대기실 (게임 전에 걸어 다니는 작은 교실) ----------
+  const LOB = { W: 18, H: 11, FURN: [{ r: [7, 1.2, 11, 2.3], k: 'teacher' }, ...[[3, 4.4], [7.9, 4.4], [12.8, 4.4], [3, 7.2], [7.9, 7.2], [12.8, 7.2]].map(([x, y]) => ({ r: [x, y, x + 2.2, y + 0.95], k: 'desk' }))], PC: { x: 9, y: 2.75 }, LOCK: { x: 1.3, y: 1.5 } };
+  LOB.free = (x, y) => x > 0.5 && y > 0.75 && x < LOB.W - 0.5 && y < LOB.H - 0.55 && !LOB.FURN.some(({ r }) => x > r[0] - 0.3 && x < r[2] + 0.3 && y > r[1] - 0.25 && y < r[3] + 0.2);
+  LOB.move = (x, y, dx, dy) => { let nx = x + dx, ny = y; if (!LOB.free(nx, ny)) nx = x; ny = y + dy; if (!LOB.free(nx, ny)) ny = y; return [nx, ny]; };
+  LOB.spawn = (i) => [4 + (i % 5) * 2.4, i < 5 ? 9.3 : 6.4];
+  const api = { OPTS, cleanOpt, optText, KILLR, maxImps, impCount, LOB, W, H, ROOMS, HALLS, FURN, STATIONS, VENTS, BUTTON, PANELS, RANGE, COLORS, R, grid, cell, free, move, sees, roomAt, roomName, roomById, seat, taskMinMs };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SpyMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

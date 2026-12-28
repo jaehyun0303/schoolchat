@@ -6,6 +6,7 @@ const createSpy = require('./spy');
 const createKart = require('./kart');
 const Words = require('./wordlist');
 const KartMap = require('./public/kartmap.js');
+const SpyMap = require('./public/spymap.js');
 
 const TYPES = {
   omok: { name: '오목', icon: '⚫', min: 2, max: 2 },
@@ -49,7 +50,7 @@ module.exports = function createGames(d) {
     if (g.type === 'word' && g.st) Object.assign(v, { words: g.st.words, alive: g.st.alive, turn: g.st.turn, deadline: g.st.deadline, out: g.st.out });
     if (g.type === 'survivor' && g.st) Object.assign(v, { seed: g.st.seed, startAt: g.st.startAt, endAt: g.st.endAt, stats: g.st.stats });
     // 밤의 학교는 역할이 비밀이라 공개 정보에는 단계만 넣어요 (자세한 상태는 참가자에게 따로 보내요)
-    if (g.type === 'spy' && g.st) v.phase = g.st.phase;
+    if (g.type === 'spy') { v.opt = g.opt; if (g.status === 'lobby') { v.colors = spy.pickColors(g); v.pos = g.pos; } if (g.st) v.phase = g.st.phase; }
     if (g.type === 'kart') { v.opt = g.opt; if (g.opt.team) v.teams = teamsOf(g); v.looks = g.looks; if (g.st) v.phase = g.st.phase; }
     return v;
   }
@@ -63,6 +64,13 @@ module.exports = function createGames(d) {
   const teamCount = (g) => { const n = [0, 0], t = teamsOf(g); for (const u of g.players) n[t[u]]++; return n; };
   // 방에 서 있는 모습(카트·꾸미기)과 레벨
   async function lookIn(g, uid) { try { const l = await d.kartShop.card(uid); (g.looks = g.looks || {})[uid] = l; } catch { /* 기본 모습 */ } }
+  // 밤의 학교 대기실: 모두가 걸어 다니는 자리. 바뀐 사람만 모아서 0.12초마다 보내요
+  const seatIn = (g, uid) => { g.pos[uid] = SpyMap.LOB.spawn(g.players.indexOf(uid)); };
+  function stroll(g, uid, m) {
+    const x = Math.round(Number(m.x) * 100) / 100, y = Math.round(Number(m.y) * 100) / 100; if (!SpyMap.LOB.free(x, y)) return;
+    g.pos[uid] = [x, y]; (g.moved = g.moved || new Set()).add(uid); if (g.walkT) return;
+    g.walkT = setTimeout(() => { g.walkT = null; const p = [...g.moved].filter((u) => g.players.includes(u)).map((u) => [u, ...g.pos[u]]); g.moved.clear(); if (g.status === 'lobby' && p.length) d.sendMany(g.players, { type: 'game_spywalk', id: g.id, p }); }, 120);
+  }
   const invT = new Map(); // 초대를 너무 자주 못 보내게
   async function broadcast(g) {
     const v = view(g);
@@ -117,7 +125,7 @@ module.exports = function createGames(d) {
       g.timer = setTimeout(() => survivorEnd(g).catch(() => {}), SURVIVE_MS + 3500 + 4000);
     } else if (g.type === 'spy') {
       spy.start(g);
-      await say(g, `🕵️ 밤의 학교 시작! ${g.players.length}명 중에 임포스터가 ${g.players.length >= 7 ? 2 : 1}명 숨어 있어요.`);
+      await say(g, `🕵️ 밤의 학교 시작! ${g.players.length}명 중에 임포스터가 ${g.st.imps.length}명 숨어 있어요.`);
     } else if (g.type === 'kart') {
       try { g.karts = await d.kartShop.equipped(g.players); } catch { g.karts = {}; }
       kart.start(g);
@@ -227,6 +235,7 @@ module.exports = function createGames(d) {
       const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
       if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)), ranked: !!m.ranked, team: !!m.team };
       if (m.kind === 'kart') await lookIn(g, uid);
+      if (m.kind === 'spy') { g.opt = SpyMap.cleanOpt(m.opt); g.pos = {}; seatIn(g, uid); }
       games.set(g.id, g);
       if (m.kind === 'chess' && m.ai) { await startAi(g, { level: m.ai, col: m.col }); return d.sendTo(uid, { type: 'game_open', id: g.id }); }
       await broadcast(g);
@@ -245,6 +254,7 @@ module.exports = function createGames(d) {
       if (g.players.length >= T.max) return err(uid, '자리가 다 찼어요.');
       if (g.type === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기에 참여할 수 없어요.');
       g.players.push(uid);
+      if (g.type === 'spy') seatIn(g, uid);
       if (g.type === 'kart') await lookIn(g, uid);
       if (T.min === 2 && T.max === 2) return start(g); // 1:1 게임은 두 명이 모이면 바로 시작
       return broadcast(g);
@@ -252,6 +262,25 @@ module.exports = function createGames(d) {
     if (a === 'ai') {
       if (g.type !== 'chess' || g.hostId !== uid || g.status !== 'lobby' || g.players.length !== 1) return;
       return startAi(g, m);
+    }
+    if (a === 'opt' && g.type === 'spy') { // 밤의 학교 방 설정: 방장만, 대기실에서만
+      if (g.hostId !== uid || g.status !== 'lobby') return;
+      g.opt = SpyMap.cleanOpt(m.opt, g.opt); return broadcast(g);
+    }
+    if (a === 'color') { // 대기실에서 색 고르기
+      if (g.type !== 'spy' || !me || g.status !== 'lobby' || !SpyMap.COLORS.some((c) => c.id === m.c)) return;
+      const c = spy.pickColors(g); if (c[uid] === m.c) return;
+      if (Object.values(c).includes(m.c)) return err(uid, '다른 친구가 쓰고 있는 색이에요.');
+      c[uid] = m.c; return broadcast(g);
+    }
+    if (a === 'again') { // 끝난 판의 '다시 하기': 먼저 누른 사람이 같은 설정으로 새 방을 열고, 나머지는 그 방으로 들어가요
+      if (g.type !== 'spy' || g.status !== 'done' || !me) return;
+      const n = games.get(g.next);
+      if (n && n.status === 'lobby') { if (!n.players.includes(uid)) { if (g.colors && g.colors[uid] && !Object.values(n.colors || {}).includes(g.colors[uid])) (n.colors = n.colors || {})[uid] = g.colors[uid]; await handle(uid, convId, { action: 'join', id: n.id }); } if (n.players.includes(uid)) d.sendTo(uid, { type: 'game_open', id: n.id }); return; }
+      if ([...games.values()].filter((x) => x.convId === convId && x.status !== 'done').length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
+      const q = { id: seq++, convId, type: 'spy', hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now(), opt: { ...g.opt }, pos: {}, colors: g.colors && g.colors[uid] ? { [uid]: g.colors[uid] } : {} };
+      seatIn(q, uid); g.next = q.id; games.set(q.id, q); await broadcast(q);
+      return d.sendTo(uid, { type: 'game_open', id: q.id });
     }
     if (a === 'opt') {
       if (g.type !== 'kart' || g.hostId !== uid || g.status !== 'lobby') return;
@@ -271,7 +300,7 @@ module.exports = function createGames(d) {
     }
     if (a === 'look') { if (g.type !== 'kart' || g.status !== 'lobby' || !me) return; await lookIn(g, uid); return broadcast(g); } // 방에 있는 동안 카트를 바꿨어요
     if (a === 'invite') { // 접속한 친구에게 바로 초대 보내기
-      if (g.type !== 'kart' || !me) return;
+      if ((g.type !== 'kart' && g.type !== 'spy') || !me) return;
       const to = Number(m.uid);
       if (g.status !== 'lobby') return err(uid, '이미 시작한 게임이에요.');
       if (!Number.isInteger(to) || to === uid || g.players.includes(to)) return;
@@ -282,8 +311,9 @@ module.exports = function createGames(d) {
       if (await d.isBlocked(uid, to) || await d.isBlocked(to, uid)) return err(uid, '지금은 초대할 수 없는 친구예요.');
       if (invT.size > 5000) invT.clear();
       invT.set(k, Date.now());
-      d.sendTo(to, { type: 'game_kartinv', id: g.id, convId, uid, nick: await d.nickOf(uid), opt: g.opt, n: g.players.length });
-      return d.sendTo(uid, { type: 'game_kartinvok', id: g.id, uid: to });
+      const kind = g.type === 'spy' ? 'game_spyinv' : 'game_kartinv';
+      d.sendTo(to, { type: kind, id: g.id, convId, uid, nick: await d.nickOf(uid), opt: g.opt, n: g.players.length });
+      return d.sendTo(uid, { type: kind + 'ok', id: g.id, uid: to });
     }
     if (a === 'start') {
       if (g.hostId !== uid || g.status !== 'lobby') return;
@@ -399,15 +429,16 @@ module.exports = function createGames(d) {
   // 밤의 학교·레이서 이동 메시지는 1초에 열 번 넘게 와요 — DB를 거치지 않고 게임 참가자인지만 보고 바로 처리해요
   function fast(uid, m) {
     const g = games.get(Number(m.id));
+    if (g && g.type === 'spy' && g.status === 'lobby' && g.convId === Number(m.convId) && g.players.includes(uid)) return stroll(g, uid, m);
     if (!g || (g.type !== 'spy' && g.type !== 'kart') || g.status !== 'playing' || g.convId !== Number(m.convId) || !g.players.includes(uid)) return;
     (g.type === 'spy' ? spy : kart).action(g, uid, m).catch(() => {});
   }
-  // 레이서 방에서 기다리다가 디톡을 꺼 버린 사람은 45초 뒤에 자리를 비워요 (빈 방이 목록에 남지 않게)
+  // 레이서·밤의 학교 방에서 기다리다가 디톡을 꺼 버린 사람은 45초 뒤에 자리를 비워요 (빈 방이 목록에 남지 않게)
   function offline(uid) {
-    if (![...games.values()].some((g) => g.type === 'kart' && g.status === 'lobby' && g.players.includes(uid))) return;
+    if (![...games.values()].some((g) => (g.type === 'kart' || g.type === 'spy') && g.status === 'lobby' && g.players.includes(uid))) return;
     setTimeout(() => {
       if (d.isOnline(uid)) return;
-      for (const g of [...games.values()]) if (g.type === 'kart' && g.status === 'lobby' && g.players.includes(uid)) handle(uid, g.convId, { action: 'leave', id: g.id }).catch(() => {});
+      for (const g of [...games.values()]) if ((g.type === 'kart' || g.type === 'spy') && g.status === 'lobby' && g.players.includes(uid)) handle(uid, g.convId, { action: 'leave', id: g.id }).catch(() => {});
     }, FAST ? 300 : 45000).unref();
   }
   return { handle, onLeave, offline, fast, dueum, TYPES };

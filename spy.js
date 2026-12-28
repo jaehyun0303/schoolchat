@@ -5,12 +5,11 @@ const M = require('./public/spymap.js');
 
 const SPEED = 4.7, GHOST_SPEED = 6;
 const T = {
-  intro: 5500, discuss: 15000, vote: 60000, result: 5000, eject: 6500,
-  killCd: 22000, firstKill: 12000, sabCd: 30000, boiler: 45000, btnCd: 15000
-};
+  intro: 5500, result: 5000, eject: 6500, sabCd: 30000, boiler: 45000
+}; // 토론·투표·쿨타임은 방 설정(spymap.js의 OPTS)에서 정해요
+const SEC = process.env.SPY_FAST ? 100 : 1000;
 if (process.env.SPY_FAST) for (const k of Object.keys(T)) T[k] = Math.round(T[k] / 10); // 자동 테스트용
 const VISION = { crew: 5.5, imp: 7.5, dark: 1.9 };
-const TASKS_PER = 5;
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : NaN);
@@ -18,25 +17,34 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : NaN);
 module.exports = function createSpy(d, hooks) {
   // d: { sendTo, nickOf, mutedLeft, sysMessage }, hooks: { finish(g, text), say(g, text) }
 
+  // 색: 대기실에서 고른 색을 그대로 써요. 겹치거나 없으면 남는 색으로
+  function pickColors(g) {
+    const c = g.colors || (g.colors = {}), used = new Set();
+    for (const u of Object.keys(c)) if (!g.players.includes(Number(u)) || used.has(c[u])) delete c[u]; else used.add(c[u]);
+    const left = shuffle(M.COLORS.map((x) => x.id).filter((id) => !used.has(id)));
+    for (const u of g.players) if (!c[u]) c[u] = left.pop();
+    return c;
+  }
   function start(g) {
     const now = Date.now();
     const n = g.players.length;
-    const impN = n >= 7 ? 2 : 1;
+    const o = g.opt = M.cleanOpt(g.opt);
+    const impN = M.impCount(n, o);
     const imps = shuffle(g.players.slice()).slice(0, impN);
-    const colors = shuffle(M.COLORS.slice());
+    const colors = pickColors(g);
     const P = {};
     g.players.forEach((uid, i) => {
       const [x, y] = M.seat(i, n);
-      const picks = shuffle(M.STATIONS.map((_, k) => k)).slice(0, TASKS_PER);
+      const picks = shuffle(M.STATIONS.map((_, k) => k)).slice(0, o.tasks);
       P[uid] = {
-        uid, color: colors[i].id, role: imps.includes(uid) ? 'imp' : 'crew', alive: true, left: false,
-        x, y, mvAt: now, tasks: picks.map((st) => ({ st, done: false, begun: 0 })), btn: 1, vent: -1,
-        killEnd: now + T.intro + T.firstKill
+        uid, color: colors[uid], role: imps.includes(uid) ? 'imp' : 'crew', alive: true, left: false,
+        x, y, mvAt: now, tasks: picks.map((st) => ({ st, done: false, begun: 0 })), btn: o.meetings, vent: -1,
+        killEnd: now + T.intro + Math.min(12, o.killCd) * SEC
       };
     });
     g.st = {
       phase: 'intro', sub: null, phaseEnd: now + T.intro, P, imps, bodies: [], known: new Set(), sab: null,
-      sabCdEnd: now + T.intro + T.sabCd, btnAt: now + T.intro + T.btnCd, meeting: null, eject: null, chat: [], winner: null, why: ''
+      sabCdEnd: now + T.intro + T.sabCd, btnAt: now + T.intro + o.btnCd * SEC, bar: 0, meeting: null, eject: null, chat: [], winner: null, why: ''
     };
     g.st.loop = setInterval(() => { try { tick(g); } catch (e) { console.error('밤의 학교 오류:', e); } }, 100);
     pushState(g);
@@ -49,17 +57,18 @@ module.exports = function createSpy(d, hooks) {
     for (const p of live(g)) if (p.role === 'crew') for (const t of p.tasks) { total++; if (t.done) done++; }
     return { total, done };
   }
-  const vision = (g, p) => (p.role === 'imp' ? VISION.imp : g.st.sab && g.st.sab.kind === 'lights' ? VISION.dark : VISION.crew);
+  const vision = (g, p) => (p.role === 'imp' ? VISION.imp * g.opt.impV : (g.st.sab && g.st.sab.kind === 'lights' ? VISION.dark : VISION.crew) * g.opt.crewV);
+  // 임무 막대: 항상 보이기 · 회의 때만 새로 고치기 · 안 보이기
+  const barOf = (g, end) => { const b = taskBar(g), now = b.total ? b.done / b.total : 0; return end || g.opt.bar === 0 ? now : g.opt.bar === 1 ? g.st.bar : null; };
 
   // ----- 개인별 상태 -----
   function personal(g, uid) {
     const st = g.st, me = st.P[uid], now = Date.now();
     const end = st.phase === 'end';
     const seeAll = end || !me.alive;
-    const tb = taskBar(g);
-    const mt = st.meeting;
+    const mt = st.meeting, shut = !g.opt.reveal && !end; // 역할을 안 알려 주는 방
     return {
-      phase: st.phase, sub: st.sub, endIn: Math.max(0, st.phaseEnd - now),
+      opt: g.opt, impN: st.imps.length, phase: st.phase, sub: st.sub, endIn: Math.max(0, st.phaseEnd - now),
       me: {
         role: me.role, alive: me.alive, color: me.color, btn: me.btn, vent: me.vent, x: me.x, y: me.y,
         tasks: me.tasks.map((t) => ({ st: t.st, done: t.done })),
@@ -70,16 +79,16 @@ module.exports = function createSpy(d, hooks) {
         return { id, color: p.color, left: p.left, alive: seeAll || id === uid ? p.alive : !st.known.has(id) && !p.left,
           imp: (end || me.role === 'imp') && p.role === 'imp' };
       }),
-      taskBar: tb.total ? tb.done / tb.total : 0,
+      taskBar: barOf(g, end),
       sab: st.sab ? { kind: st.sab.kind, endIn: st.sab.end ? Math.max(0, st.sab.end - now) : 0, a: !!(st.sab.hold && st.sab.hold.boilA), b: !!(st.sab.hold && st.sab.hold.boilB) } : null,
       sabIn: me.role === 'imp' ? Math.max(0, st.sabCdEnd - now) : 0,
       btnIn: Math.max(0, st.btnAt - now),
       meeting: mt && {
         caller: mt.caller, body: mt.body, bodyColor: mt.body ? st.P[mt.body].color : null,
         voted: Object.keys(mt.votes).map(Number), myVote: mt.votes[uid] ?? null,
-        tally: st.sub === 'result' || st.phase === 'eject' ? mt.votes : null
+        tally: st.sub === 'result' || st.phase === 'eject' ? (g.opt.anon ? mt.anon : mt.votes) : null
       },
-      eject: st.phase === 'eject' || end ? st.eject : null,
+      eject: (st.phase === 'eject' || end) && st.eject ? (shut ? { uid: st.eject.uid, tie: st.eject.tie, skip: st.eject.skip } : st.eject) : null,
       winner: st.winner, why: st.why,
       chat: st.chat.filter((c) => !c.dead || !me.alive || end)
     };
@@ -98,7 +107,7 @@ module.exports = function createSpy(d, hooks) {
     if (st.phase === 'end') return stop(g);
     if (st.phase === 'intro' && now >= st.phaseEnd) { st.phase = 'play'; pushState(g); }
     else if (st.phase === 'meeting' && now >= st.phaseEnd) {
-      if (st.sub === 'discuss') { st.sub = 'vote'; st.phaseEnd = now + T.vote; pushState(g); }
+      if (st.sub === 'discuss') { st.sub = 'vote'; st.phaseEnd = now + g.opt.vote * SEC; pushState(g); }
       else if (st.sub === 'vote') tally(g);
       else if (st.sub === 'result') doEject(g);
     } else if (st.phase === 'eject' && now >= st.phaseEnd) {
@@ -137,7 +146,7 @@ module.exports = function createSpy(d, hooks) {
   // ----- 회의 -----
   function meeting(g, caller, body) {
     const st = g.st, now = Date.now();
-    st.phase = 'meeting'; st.sub = 'discuss'; st.phaseEnd = now + T.discuss;
+    st.phase = 'meeting'; st.sub = 'discuss'; st.phaseEnd = now + g.opt.discuss * SEC; { const b = taskBar(g); st.bar = b.total ? b.done / b.total : 0; }
     st.meeting = { caller, body, votes: {} };
     for (const p of Object.values(st.P)) if (!p.alive) st.known.add(p.uid);
     st.bodies = [];
@@ -148,6 +157,7 @@ module.exports = function createSpy(d, hooks) {
   function tally(g) {
     const st = g.st;
     st.sub = 'result'; st.phaseEnd = Date.now() + T.result;
+    if (g.opt.anon) st.meeting.anon = Object.fromEntries(shuffle(Object.values(st.meeting.votes).slice()).map((v, i) => ['x' + i, v])); // 누가 찍었는지는 아예 안 보내요
     const cnt = {};
     for (const t of Object.values(st.meeting.votes)) cnt[t] = (cnt[t] || 0) + 1;
     let top = null, best = 0, tie = false;
@@ -173,11 +183,11 @@ module.exports = function createSpy(d, hooks) {
   function resume(g) {
     const st = g.st, now = Date.now();
     st.phase = 'play'; st.meeting = null; st.eject = null;
-    st.btnAt = now + T.btnCd;
+    st.btnAt = now + g.opt.btnCd * SEC;
     const alive = g.players.filter((id) => st.P[id].alive);
     g.players.forEach((id) => {
       const p = st.P[id];
-      if (p.role === 'imp') p.killEnd = now + T.killCd;
+      if (p.role === 'imp') p.killEnd = now + g.opt.killCd * SEC;
       if (p.alive) { const [x, y] = M.seat(alive.indexOf(id), alive.length); p.x = x; p.y = y; }
       p.mvAt = now;
       for (const t of p.tasks) t.begun = 0;
@@ -236,7 +246,7 @@ module.exports = function createSpy(d, hooks) {
       const x = num(m.x), y = num(m.y);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       const dt = Math.min(1500, Math.max(60, now - p.mvAt));
-      const maxD = ((p.alive ? SPEED : GHOST_SPEED) * dt) / 1000 * 1.4 + 0.35;
+      const maxD = ((p.alive ? SPEED : GHOST_SPEED) * g.opt.speed * dt) / 1000 * 1.4 + 0.35;
       const ok = Math.hypot(x - p.x, y - p.y) <= maxD &&
         (p.alive ? M.free(x, y) && M.sees(p.x, p.y, x, y) : x >= 0 && y >= 0 && x <= M.W && y <= M.H);
       p.mvAt = now;
@@ -261,10 +271,10 @@ module.exports = function createSpy(d, hooks) {
       if (now < p.killEnd) return err('아직 처치할 수 없어요.');
       const t = st.P[Number(m.target)];
       if (!t || !t.alive || t.left || t.role === 'imp' || t.vent >= 0) return;
-      if (dist(p, t) > M.RANGE.kill + 0.3 || !M.sees(p.x, p.y, t.x, t.y)) return err('너무 멀어요.');
+      if (dist(p, t) > M.KILLR[g.opt.killR] + 0.3 || !M.sees(p.x, p.y, t.x, t.y)) return err('너무 멀어요.');
       t.alive = false;
       st.bodies.push({ uid: t.uid, x: t.x, y: t.y });
-      p.x = t.x; p.y = t.y; p.killEnd = now + T.killCd;
+      p.x = t.x; p.y = t.y; p.killEnd = now + g.opt.killCd * SEC;
       for (const k of ['boilA', 'boilB']) if (st.sab && st.sab.hold && st.sab.hold[k] === t.uid) st.sab.hold[k] = null;
       correct(g, p);
       if (!checkWin(g)) pushState(g);
@@ -279,7 +289,7 @@ module.exports = function createSpy(d, hooks) {
     if (a === 'button') {
       if (!p.alive || p.vent >= 0) return;
       if (dist(p, M.BUTTON) > M.RANGE.use + 1.2) return err('급식실 비상벨 가까이 가야 해요.');
-      if (p.btn <= 0) return err('비상 회의는 한 사람당 한 번만 열 수 있어요.');
+      if (p.btn <= 0) return err(g.opt.meetings ? `비상 회의는 한 사람당 ${g.opt.meetings}번만 열 수 있어요.` : '이 방은 비상벨을 쓸 수 없어요.');
       if (now < st.btnAt) return err('비상벨은 잠시 뒤에 누를 수 있어요.');
       if (st.sab && st.sab.kind === 'boiler') return err('보일러가 터지기 직전이라 회의를 열 수 없어요!');
       p.btn--;
@@ -353,5 +363,5 @@ module.exports = function createSpy(d, hooks) {
     if (!checkWin(g)) pushState(g);
   }
 
-  return { start, action, leave, stop, VISION, T };
+  return { start, action, leave, stop, pickColors, VISION, T };
 };

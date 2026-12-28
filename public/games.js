@@ -56,6 +56,7 @@ function onGameEvent(d) {
     for (const [k, g] of G.list) if (g.convId === d.convId) G.list.delete(k);
     for (const g of d.games) { G.list.set(g.id, g); aiThink(g); }
   } else if (d.type === 'game_tick') return Surv.onTick(d);
+  else if (d.type === 'game_spywalk' || d.type.startsWith('game_spyinv')) return SpyLobby.on(d);
   else if (d.type.startsWith('game_spy')) return Spy.on(d);
   else if (d.type.startsWith('game_kartinv')) return KartLobby.on(d);
   else if (d.type.startsWith('game_kart')) return Kart.on(d);
@@ -63,6 +64,7 @@ function onGameEvent(d) {
   else if (d.type === 'game_open') return openStage(d.id);
   renderGameBar();
   KartLobby.changed();
+  SpyLobby.changed();
   refreshSheet();
   if (G.stage) renderStage();
 }
@@ -87,7 +89,7 @@ function openGameLobby(convId) {
     const list = gamesOf(convId);
     return [
       h('p', { class: 'seg-hint', style: 'margin:0 0 12px' }, '이 방 사람들끼리 같이 할 수 있어요. 게임을 열면 채팅방에 알림이 가요.'),
-      h('div', { class: 'g-tiles' }, Object.entries(GT).map(([k, t]) => h('button', { class: 'g-tile g-' + k, onclick: () => { closeSheet(); wsSend({ type: 'game', convId, action: 'create', kind: k }); } },
+      h('div', { class: 'g-tiles' }, Object.entries(GT).map(([k, t]) => h('button', { class: 'g-tile g-' + k, onclick: () => { closeSheet(); wsSend({ type: 'game', convId, action: 'create', kind: k, ...(k === 'spy' ? { opt: SpyLobby.saved() } : {}) }); } },
         h('span', { class: 'gt-ic' }, t.icon), h('b', null, t.name), h('i', null, t.desc), h('em', null, t.who)))),
       list.length > 0 && h('div', { class: 'lab' }, `이 방의 게임 · ${list.length}`),
       list.map((g) => h('button', { class: 'g-card', onclick: () => { closeSheet(); openStage(g.id); } },
@@ -102,6 +104,7 @@ function openGameLobby(convId) {
 
 // ---------- 디톡 레이서 로비 (kart-lobby.js) ----------
 function openRacerLobby() { KartLobby.open(); }
+function openSpyLobby() { SpyLobby.open(); }
 
 // ---------- 게임 화면(스테이지) ----------
 function openStage(id) {
@@ -139,6 +142,7 @@ function closeStage(silent) {
   G.stage.root.remove();
   G.stage = null;
   KartLobby.back();
+  SpyLobby.back();
 }
 function renderStage() {
   const st = G.stage;
@@ -153,7 +157,7 @@ function renderStage() {
   const mode = g.type + ':' + g.status;
   const first = st.mode !== mode;
   if (first) { st.mode = mode; fill(st.body); st.sel = null; st.promo = null; }
-  if (g.status === 'lobby') return g.type === 'kart' ? KartLobby.room(g, st.body) : lobbyView(g, st.body);
+  if (g.status === 'lobby') return g.type === 'kart' ? KartLobby.room(g, st.body) : g.type === 'spy' ? SpyLobby.room(g, st.body) : lobbyView(g, st.body);
   if (g.type === 'omok') omokView(g, st.body);
   else if (g.type === 'chess') chessView(g, st.body);
   else if (g.type === 'word') wordView(g, st.body, first);
@@ -183,7 +187,6 @@ function lobbyView(g, body) {
     omok: '흑이 먼저 둬요. 가로·세로·대각선으로 5개를 먼저 이으면 승리! 두 명이 모이면 바로 시작해요.',
     chess: '정식 규칙 체스예요. 말을 누르면 갈 수 있는 칸이 보여요. 친구가 들어오면 바로 시작하고, 이때 흑백은 랜덤이에요. 혼자라면 AI와 둘 수 있어요.',
     word: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 두음법칙(리→이, 력→역)을 쓸 수 있고, 한 번 나온 단어는 안 돼요. 제한 시간(15초부터 점점 짧아져요) 안에 못 이으면 탈락, 마지막까지 남으면 우승! 사전에 있는 명사만 쓸 수 있어요.',
-    spy: '밤의 학교에 크루원과 임포스터(4~6명이면 1명, 7명 이상이면 2명)가 섞여 있어요. 크루원은 학교 곳곳의 임무를 끝내거나, 회의에서 임포스터를 찾아 쫓아내면 이겨요. 임포스터는 몰래 크루원을 처치하고 환기구로 숨고, 정전·보일러 과열로 방해해요. 쓰러진 친구를 발견하면 신고, 급식실 비상벨로 회의를 열 수 있어요. 살아 있는 동안엔 회의 때만 대화할 수 있어요!',
     survivor: '방향키/WASD 또는 화면을 끌어서 움직여요. 연필은 자동으로 날아가요. 경험치를 모아 레벨업하면 능력을 골라요. 같이 들어온 친구들도 화면에 보여요. 오래 버틴 순서로 순위가 정해져요!'
   }[g.type];
   fill(body, h('div', { class: 'lobby' },

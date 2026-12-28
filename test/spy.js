@@ -62,7 +62,7 @@ const lastSpy = (ws) => ws.events.filter((e) => e.type === 'game_spy').pop()?.s;
   assert.ok(imp.s.players.find((p) => p.id === imp.id).imp, '임포스터는 자기 편을 알아요');
   assert.ok(!U[4].ws.events.some((e) => e.type === 'game_spy'), '참가하지 않은 사람은 비밀 상태를 못 받아요');
   const pub = U[4].ws.events.filter((e) => e.type === 'game' && e.game.id === gid).pop().game;
-  assert.ok(!JSON.stringify(pub).includes('imp'), '공개 정보에 역할 없음');
+  { const { opt, ...rest } = pub; assert.ok(opt && !JSON.stringify(rest).includes('imp') && !JSON.stringify(rest).includes('role'), '공개 정보에 역할 없음'); }
   assert.ok(crew[0].s.me.tasks.length === 5, '임무 5개');
 
   await sleep(700); // 소개 끝 (0.55초)
@@ -236,6 +236,20 @@ const lastSpy = (ws) => ws.events.filter((e) => e.type === 'game_spy').pop()?.s;
   await sleep(200);
   const e3 = lastSpy(cr3[2].ws);
   assert.equal(e3.phase, 'end'); assert.equal(e3.winner, 'imp', '1대1이 되면 임포스터 승리');
+
+  // 방 설정, 색, 대기실 걷기, 초대, 다시 하기
+  const last = (u, id) => u.ws.events.filter((e) => e.type === 'game' && e.game.id === id).pop().game;
+  const wild = M.cleanOpt({ imps: 99, crewV: -3, tasks: 'x', vote: 1e9, anon: 'yes', hack: 1, killCd: NaN }); assert.equal(wild.imps, 3); assert.equal(wild.crewV, 0.5); assert.equal(wild.tasks, 5); assert.equal(wild.vote, 180); assert.equal(wild.anon, false); assert.equal(wild.killCd, 22); assert.ok(!('hack' in wild), '이상한 값은 안 받아요');
+  assert.deepEqual([4, 6, 7, 9].map((n) => M.impCount(n, { imps: 3 })), [1, 1, 2, 3]); assert.deepEqual([4, 7, 10].map((n) => M.impCount(n, { imps: 0 })), [1, 2, 2], '자동은 원래 규칙');
+  send(U[0], { action: 'create', kind: 'spy', opt: { tasks: 2, reveal: false, anon: true, bar: 2, meetings: 0, imps: 3, vote: 15, discuss: 0 } }); await sleep(200);
+  const g4 = U[0].ws.events.filter((e) => e.type === 'game_open').pop().id; for (const u of U.slice(1, 4)) send(u, { action: 'join', id: g4 }); await sleep(200);
+  send(U[1], { action: 'opt', id: g4, opt: { tasks: 9 } }); await sleep(100); assert.equal(last(U[1], g4).opt.tasks, 2, '방장만 바꿔요'); send(U[0], { action: 'opt', id: g4, opt: { tasks: 3 } }); await sleep(100); assert.equal(last(U[1], g4).opt.tasks, 3); assert.equal(last(U[1], g4).opt.reveal, false, '나머지 설정은 그대로');
+  const c4 = last(U[0], g4).colors, uid = (u) => Number(Object.keys(c4)[U.indexOf(u)]); assert.equal(new Set(Object.values(c4)).size, 4, '색이 안 겹쳐요'); const free = M.COLORS.map((c) => c.id).find((c) => !Object.values(c4).includes(c)), p4 = last(U[0], g4).players;
+  send(U[1], { action: 'color', id: g4, c: free }); send(U[2], { action: 'color', id: g4, c: free }); await sleep(150); assert.equal(last(U[0], g4).colors[p4[1]], free); assert.notEqual(last(U[0], g4).colors[p4[2]], free, '남의 색은 못 골라요'); void uid;
+  send(U[1], { action: 'mv', id: g4, x: 3, y: 9 }); send(U[1], { action: 'mv', id: g4, x: 999, y: 9 }); await sleep(250); const w4 = U[2].ws.events.filter((e) => e.type === 'game_spywalk').pop(); assert.deepEqual(w4.p, [[p4[1], 3, 9]], '대기실 걸음이 보여요');
+  send(U[0], { action: 'start', id: g4 }); await sleep(800); const s4 = U.slice(0, 4).map((u) => lastSpy(u.ws)); assert.equal(s4.filter((x) => x.me.role === 'imp').length, 1, '4명이면 임포스터는 1명까지'); assert.ok(s4.every((x) => x.me.tasks.length === 3 && x.impN === 1 && x.taskBar === null && x.me.btn === 0), '설정대로 시작'); assert.equal(s4[0].players.find((x) => x.id === p4[1]).color, free, '고른 색 그대로');
+  const im4 = U[s4.findIndex((x) => x.me.role === 'imp')], cr4 = U.slice(0, 4).filter((u) => u !== im4); for (const u of cr4.slice(0, 2)) send(u, { action: 'resign', id: g4 }); await sleep(250); assert.equal(lastSpy(im4.ws).phase, 'end');
+  send(im4, { action: 'again', id: g4 }); await sleep(200); const g5 = im4.ws.events.filter((e) => e.type === 'game_open').pop().id; assert.notEqual(g5, g4); assert.equal(last(im4, g5).opt.tasks, 3, '같은 설정으로'); send(cr4[2], { action: 'again', id: g4 }); await sleep(200); assert.equal(last(im4, g5).players.length, 2, '다시 하기로 같은 방에 모여요'); send(im4, { action: 'cancel', id: g5 });
 
   console.log('밤의 학교 테스트 통과');
 })().then(() => { srv.kill(); process.exit(0); }, (e) => { console.error(e); srv.kill(); process.exit(1); });

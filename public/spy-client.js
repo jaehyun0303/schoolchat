@@ -264,7 +264,7 @@ const Spy = (() => {
   const visionR = () => {
     const st = V.st;
     if (!st.me.alive) return 99;
-    return st.me.role === 'imp' ? VIS.imp : st.sab && st.sab.kind === 'lights' ? VIS.dark : VIS.crew;
+    return st.me.role === 'imp' ? VIS.imp * st.opt.impV : (st.sab && st.sab.kind === 'lights' ? VIS.dark : VIS.crew) * st.opt.crewV;
   };
 
   function view(g, body, first) {
@@ -433,7 +433,7 @@ const Spy = (() => {
       const l = Math.hypot(mx, my);
       if (l > 1) { mx /= l; my /= l; }
       if (mx || my) {
-        const sp = (s.me.alive ? SPEED : GHOST_SPEED) * dt;
+        const sp = (s.me.alive ? SPEED : GHOST_SPEED) * s.opt.speed * dt;
         if (s.me.alive) {
           const ox = me.x, oy = me.y; [me.x, me.y] = MP.move(ox, oy, mx * sp, my * sp);
           // 문틀이나 책상 모서리에 살짝 걸리면 옆으로 비켜 줘요
@@ -570,7 +570,7 @@ const Spy = (() => {
           const pi = pInfo(id);
           if (!o.alive || !pi || pi.imp) continue;
           const dd = Math.hypot(o.x - me.x, o.y - me.y);
-          if (dd <= MP.RANGE.kill && dd < bd && MP.sees(me.x, me.y, o.x, o.y)) { bd = dd; best = id; }
+          if (dd <= MP.KILLR[s.opt.killR] && dd < bd && MP.sees(me.x, me.y, o.x, o.y)) { bd = dd; best = id; }
         }
         out.kill = best;
         out.vent = MP.VENTS.findIndex((v) => near(me, v, MP.RANGE.vent));
@@ -587,10 +587,10 @@ const Spy = (() => {
     if (n.task) return openTask(n.task);
     if (n.button) {
       const s = V.st;
-      if (s.me.btn <= 0) return toast('비상 회의는 한 번만 열 수 있어요.');
+      if (s.me.btn <= 0) return toast(s.opt.meetings ? '비상 회의를 다 썼어요.' : '이 방은 비상벨을 쓸 수 없어요.');
       if (Date.now() < s.btnAt) return toast(`비상벨은 ${Math.ceil((s.btnAt - Date.now()) / 1000)}초 뒤에 누를 수 있어요.`);
       V.task = { bell: true, at: { x: V.me.x, y: V.me.y } };
-      taskShell('🚨 비상 회의를 열까요?', '한 판에 한 번만 열 수 있어요.', h('div', { class: 'g-row' }, h('button', { type: 'button', class: 'btn-sm danger', onclick: () => { closeTask(); gsend(V.g, { action: 'button' }); } }, '🚨 회의 열기'), h('button', { type: 'button', class: 'btn-sm ghost', onclick: closeTask }, '취소')));
+      taskShell('🚨 비상 회의를 열까요?', `이번 판에 ${s.me.btn}번 더 열 수 있어요.`, h('div', { class: 'g-row' }, h('button', { type: 'button', class: 'btn-sm danger', onclick: () => { closeTask(); gsend(V.g, { action: 'button' }); } }, '🚨 회의 열기'), h('button', { type: 'button', class: 'btn-sm ghost', onclick: closeTask }, '취소')));
     }
   }
   function doReport() { const n = nearby(); if (n.body) gsend(V.g, { action: 'report', body: n.body.uid }); }
@@ -614,7 +614,7 @@ const Spy = (() => {
     const mates = imp ? s.players.filter((p) => p.imp && p.id !== S.me.id) : [];
     const key = [s.taskBar, imp, s.me.alive, mates.map((p) => p.id), s.me.tasks.map((t) => +t.done), V.pin, V.fold].join(); if (V.tkKey === key) return; V.tkKey = key;
     fill(V.el.tasks,
-      h('button', { type: 'button', class: 'spy-bar', 'aria-label': '임무 목록 접기', onclick: () => { V.fold = !V.fold; renderTasks(); } }, h('b', null, '전체 임무'), h('span', null, h('i', { style: `width:${Math.round(s.taskBar * 100)}%` })), h('em', null, `${Math.round(s.taskBar * 100)}%`), V.fold ? '▾' : '▴'),
+      h('button', { type: 'button', class: 'spy-bar', 'aria-label': '임무 목록 접기', onclick: () => { V.fold = !V.fold; renderTasks(); } }, h('b', null, s.taskBar == null ? '내 임무' : '전체 임무'), s.taskBar != null && h('span', null, h('i', { style: `width:${Math.round(s.taskBar * 100)}%` })), h('em', null, s.taskBar == null ? `${s.me.tasks.filter((t) => t.done).length}/${s.me.tasks.length}` : `${Math.round(s.taskBar * 100)}%`), V.fold ? '▾' : '▴'),
       !V.fold && h('div', { class: 'spy-tl' },
         imp ? h('p', { class: 'imp' }, '🔪 임포스터', mates.length ? ` · 동료: ${mates.map((p) => user(p.id).nickname).join(', ')}` : '') : !s.me.alive && h('p', { class: 'ghost' }, '👻 유령이 되었어요 · 임무는 계속 할 수 있어요'),
         imp && h('p', { class: 'fake' }, '가짜 임무 (하는 척만 하세요)'),
@@ -885,7 +885,7 @@ const Spy = (() => {
       h('p', { class: 'spy-kick' }, '당신은'),
       h('h2', null, imp ? '임포스터' : '크루원'),
       h('p', null, imp ? '들키지 말고 크루원을 몰래 처치하세요. 환기구로 숨고, 사보타주로 방해할 수 있어요.'
-        : `우리 중에 임포스터가 ${s.players.length >= 7 ? 2 : 1}명 숨어 있어요. 임무를 끝내거나 회의에서 임포스터를 찾아내세요!`),
+        : `우리 중에 임포스터가 ${s.impN}명 숨어 있어요. 임무를 끝내거나 회의에서 임포스터를 찾아내세요!`),
       h('div', { class: 'spy-line' }, who.map((p) => h('div', { class: 'spy-pl' }, mascotEl(p.color, 72), h('b', null, p.id === S.me.id ? '나' : user(p.id).nickname))))));
   }
   function meetingView(ov, s) {
@@ -907,7 +907,7 @@ const Spy = (() => {
         h('div', { class: 'spy-vn' }, h('b', { class: p.imp ? 'imp' : '' }, p.id === S.me.id ? '나' : user(p.id).nickname),
           h('i', null, p.left ? '나갔어요' : dead ? '💀 죽었어요' : m.voted.includes(p.id) && !result ? '✔ 투표함' : (COL[p.color] || {}).name || '')),
         m.caller === p.id && h('span', { class: 'spy-meg', title: '회의를 연 사람' }, '📣'),
-        result && h('div', { class: 'spy-dots' }, votersFor(p.id).map((v) => { const d = h('span'); d.style.cssText = 'background:' + (COL[pInfo(v)?.color] || {}).c; return d; })),
+        result && h('div', { class: 'spy-dots' }, votersFor(p.id).map((v) => { const d = h('span'); d.style.cssText = 'background:' + ((COL[pInfo(v)?.color] || {}).c || '#9AA3C7'); return d; })),
         isSel && h('div', { class: 'spy-yn' },
           h('button', { type: 'button', class: 'yes', onclick: (e) => { e.stopPropagation(); V.sel = null; gsend(V.g, { action: 'vote', target: p.id }); } }, '✔ 투표'),
           h('button', { type: 'button', class: 'no', onclick: (e) => { e.stopPropagation(); V.sel = null; renderOverlay(); } }, '✕')));
@@ -920,12 +920,12 @@ const Spy = (() => {
       V.ovKey = key; const put = (sel, ...c) => fill(ov.querySelector(sel), ...c);
       put('.spy-mh', h('b', null, head),
           h('span', { class: 'spy-ph' }, voting ? '투표 마감 ' : result ? '결과 ' : '토론 시간 ', h('em', { class: 'spy-timer' }, '')));
-      put('.spy-mhint', result ? '투표 결과예요.' : voting ? (meAlive ? (m.myVote != null ? '투표했어요. 다른 친구들을 기다리는 중…' : '임포스터 같은 친구를 누르고 ✔ 투표! 모르겠으면 건너뛰기') : '유령은 투표할 수 없어요.') : '누가 수상한지 이야기해 보세요. 곧 투표가 시작돼요.');
+      put('.spy-mhint', result ? (s.opt.anon ? '투표 결과예요. 익명 투표라 누가 찍었는지는 안 보여요.' : '투표 결과예요.') : voting ? (meAlive ? (m.myVote != null ? '투표했어요. 다른 친구들을 기다리는 중…' : '임포스터 같은 친구를 누르고 ✔ 투표! 모르겠으면 건너뛰기') : '유령은 투표할 수 없어요.') : '누가 수상한지 이야기해 보세요. 곧 투표가 시작돼요.');
       put('.spy-vgrid', s.players.map(card));
       put('.spy-skip',
           voting && meAlive && m.myVote == null && h('button', { type: 'button', class: 'btn-sm ghost', onclick: () => gsend(V.g, { action: 'vote', target: 'skip' }) }, '⏭️ 건너뛰기'),
           m.myVote === 'skip' && h('span', null, '건너뛰기에 투표했어요'),
-          result && h('div', { class: 'spy-skipr' }, '건너뛰기: ', h('div', { class: 'spy-dots' }, votersFor('skip').map((v) => { const d = h('span'); d.style.cssText = 'background:' + (COL[pInfo(v)?.color] || {}).c; return d; }))));
+          result && h('div', { class: 'spy-skipr' }, '건너뛰기: ', h('div', { class: 'spy-dots' }, votersFor('skip').map((v) => { const d = h('span'); d.style.cssText = 'background:' + ((COL[pInfo(v)?.color] || {}).c || '#9AA3C7'); return d; }))));
     }
     renderChats();
   }
@@ -933,7 +933,8 @@ const Spy = (() => {
     const e = s.eject || {};
     bgArt(ov, 'eject.png');
     let text;
-    if (e.uid) text = `${e.uid === S.me.id ? '나' : user(e.uid).nickname}(${colorName(e.uid)})${e.uid === S.me.id ? '는' : ' 님은'} 임포스터${e.wasImp ? '였어요.' : '가 아니었어요.'}`;
+    if (e.uid && e.wasImp == null) text = `${e.uid === S.me.id ? '나' : user(e.uid).nickname}(${colorName(e.uid)})${e.uid === S.me.id ? '는' : ' 님은'} 학교 밖으로 쫓겨났어요.`;
+    else if (e.uid) text = `${e.uid === S.me.id ? '나' : user(e.uid).nickname}(${colorName(e.uid)})${e.uid === S.me.id ? '는' : ' 님은'} 임포스터${e.wasImp ? '였어요.' : '가 아니었어요.'}`;
     else text = e.tie ? '동점이라 아무도 쫓겨나지 않았어요.' : '투표를 건너뛰었어요. 아무도 쫓겨나지 않았어요.';
     const key = 'eject:' + (e.uid || 0);
     if (V.ovKey === key) return;
@@ -943,7 +944,7 @@ const Spy = (() => {
       h('div', { class: 'spy-stars' }),
       pi && h('div', { class: 'spy-fly' }, mascotEl(pi.color, 90)),
       h('h2', { class: 'spy-type' }, text),
-      e.uid && h('p', null, `임포스터가 ${e.impsLeft}명 남았어요.`)));
+      e.uid && h('p', null, e.wasImp == null ? '이 방은 역할을 알려 주지 않아요. 누구였을까요?' : `임포스터가 ${e.impsLeft}명 남았어요.`)));
   }
   function endView(ov, s) {
     const win = (s.winner === 'imp') === (s.me.role === 'imp');
@@ -958,8 +959,8 @@ const Spy = (() => {
       h('div', { class: 'spy-line' }, side.map((p) => h('div', { class: 'spy-pl' }, mascotEl(p.color, 72, { ghost: !p.alive }), h('b', null, p.id === S.me.id ? '나' : user(p.id).nickname)))),
       h('p', null, '임포스터: ' + s.players.filter((p) => p.imp).map((p) => user(p.id).nickname + `(${(COL[p.color] || {}).name})`).join(', ')),
       h('div', { class: 'g-row' },
-        h('button', { class: 'btn-sm', onclick: () => { const g = V.g; closeStage(true); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: 'spy' }); } }, '한 판 더 열기'),
-        h('button', { class: 'btn-sm ghost', onclick: () => closeStage(true) }, '채팅으로'))));
+        h('button', { class: 'btn-sm', onclick: () => gsend(V.g, { action: 'again' }) }, '다시 하기'),
+        h('button', { class: 'btn-sm ghost', onclick: () => closeStage(true) }, SpyLobby.isOpen() ? '로비로' : '채팅으로'))));
   }
 
   // ---------- 채팅 (회의 / 유령) ----------
@@ -985,5 +986,5 @@ const Spy = (() => {
     }
   }
 
-  return { debug: () => V, view, stop, on, alive: () => !!(V && V.st && V.st.phase !== 'end' && V.g.status === 'playing'), drawMascot, mascotEl };
+  return { COL, SPEED, debug: () => V, view, stop, on, alive: () => !!(V && V.st && V.st.phase !== 'end' && V.g.status === 'playing'), drawMascot, mascotEl };
 })();

@@ -341,6 +341,7 @@ function buildApp() {
     chatBtn, railBtn('friends', '친구', IC.friends), railBtn('settings', '설정', IC.settings),
     h('button', { class: 'rail-b rail-racer', 'aria-label': '디톡 레이서 로비로 가기', title: '디톡 레이서 로비로 가기', onclick: openRacerLobby }, h('span', { style: 'font-size:22px' }, '🏎️')),
     h('button', { class: 'rail-b rail-rr', 'aria-label': '디톡 레이서 R 열기', title: '디톡 레이서 R (리얼 드리프트)', onclick: () => RR.open() }, h('span', { class: 'rr-railic' }, 'R')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '밤의 학교 로비로 가기', title: '밤의 학교 (임포스터 찾기)', onclick: openSpyLobby }, h('span', { style: 'font-size:22px' }, '🕵️')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 하늘섬 열기', title: '디톡 하늘섬 (캐고 쌓고 모험)', onclick: () => Sky.open() }, h('span', { style: 'font-size:22px' }, '🏝️')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 팡팡 열기', title: '디톡 팡팡 (3대3 난투)', onclick: () => Pop.open() }, h('span', { style: 'font-size:22px' }, '💥')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 일레븐 열기', title: '디톡 일레븐 (11대11 축구)', onclick: () => FC.open() }, h('span', { style: 'font-size:22px' }, '⚽')),
@@ -361,7 +362,7 @@ function buildApp() {
   el.banner = h('div', { class: 'online-banner' });
   // 게임은 작은 칸으로 모아서 채팅방 목록이 가려지지 않게 해요. 접으면 한 줄만 남아요
   const fold = () => { try { return localStorage.getItem('games-fold') === '1'; } catch { return false; } };
-  const G8 = [['🏎️', '레이서', 'kart', openRacerLobby, '디톡 레이서 로비로 가기'], ['💥', '팡팡', 'pop', () => Pop.open(), '디톡 팡팡: 3대3 난투'], ['🏝️', '하늘섬', 'sky', () => Sky.open(), '디톡 하늘섬: 캐고 쌓고 모험'], ['🏁', '레이서 R', 'rr', () => RR.open(), '디톡 레이서 R: 고개 타임어택'], ['⚽', '일레븐', 'fc', () => FC.open(), '디톡 일레븐: 11대11 축구'], ['♟️', '전략전', 'tac', () => Tactic.open(), '디톡 전략전: 자동 전투'], ['🧱', '테트리스', 'tet', openTetris, '테트리스 (새 창)'], ['📈', '주식', 'stk', () => Stock.open(), '주식 시장 보기']];
+  const G8 = [['🏎️', '레이서', 'kart', openRacerLobby, '디톡 레이서 로비로 가기'], ['💥', '팡팡', 'pop', () => Pop.open(), '디톡 팡팡: 3대3 난투'], ['🕵️', '밤의 학교', 'spy', openSpyLobby, '밤의 학교: 임포스터 찾기'], ['🏝️', '하늘섬', 'sky', () => Sky.open(), '디톡 하늘섬: 캐고 쌓고 모험'], ['🏁', '레이서 R', 'rr', () => RR.open(), '디톡 레이서 R: 고개 타임어택'], ['⚽', '일레븐', 'fc', () => FC.open(), '디톡 일레븐: 11대11 축구'], ['♟️', '전략전', 'tac', () => Tactic.open(), '디톡 전략전: 자동 전투'], ['🧱', '테트리스', 'tet', openTetris, '테트리스 (새 창)'], ['📈', '주식', 'stk', () => Stock.open(), '주식 시장 보기']];
   const grid = h('div', { class: 'gm-grid', id: 'gm-grid' }, G8.map(([ic, name, k, go, tip]) => h('button', { type: 'button', class: 'gm-b gm-' + k, title: tip, 'aria-label': tip, onclick: () => go() }, h('span', null, ic), h('b', null, name))));
   const foldBtn = h('button', { type: 'button', class: 'gm-h', 'aria-controls': 'gm-grid', onclick: () => { try { localStorage.setItem('games-fold', fold() ? '0' : '1'); } catch { grid.hidden = !grid.hidden; return; } drawFold(); } });
   const drawFold = () => { const f = fold(); grid.hidden = f; foldBtn.setAttribute('aria-expanded', String(!f)); fill(foldBtn, h('span', null, '🎮 게임·주식'), h('i', null, f ? '펼치기 ▾' : '접기 ▴')); };
@@ -1053,6 +1054,7 @@ async function logout() {
   Stock.close();
   DLock.clear();
   KartLobby.reset();
+  SpyLobby.reset();
   await dropPushOnLogout();
   try { await api('/api/logout', {}); } catch { /* 무시 */ }
   S.ws && (S.ws.onclose = null, S.ws.close());
@@ -1570,7 +1572,7 @@ function onMessage(m) {
   const list = S.msgs.get(m.convId);
   if (list && !list.some((x) => x.id === m.id)) list.push(m);
   c.last = m;
-  const viewing = (S.active === m.convId || KartLobby.watching(m.convId)) && !document.hidden;
+  const viewing = (S.active === m.convId || KartLobby.watching(m.convId) || SpyLobby.watching(m.convId)) && !document.hidden;
   if (m.userId !== S.me.id && !viewing) {
     c.unread++;
     if ((m.mentions || []).includes(S.me.id)) c.mention = (c.mention || 0) + 1;
