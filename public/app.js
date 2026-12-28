@@ -345,7 +345,7 @@ function buildApp() {
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 팡팡 열기', title: '디톡 팡팡 (3대3 난투)', onclick: () => Pop.open() }, h('span', { style: 'font-size:22px' }, '💥')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 일레븐 열기', title: '디톡 일레븐 (11대11 축구)', onclick: () => FC.open() }, h('span', { style: 'font-size:22px' }, '⚽')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 전략전 열기', title: '디톡 전략전 (자동 전투)', onclick: () => Tactic.open() }, h('span', { style: 'font-size:22px' }, '♟️')),
-    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 주식 놀이터 열기', title: '디톡 주식 놀이터 (가짜 돈)', onclick: () => Stock.open() }, h('span', { style: 'font-size:22px' }, '📈')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '주식 시장 보기', title: '주식 시장 보기', onclick: () => Stock.open() }, h('span', { style: 'font-size:22px' }, '📈')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
     h('div', { style: 'flex:1' }),
@@ -371,7 +371,7 @@ function buildApp() {
   el.tac = h('button', { type: 'button', class: 'racer-go tac-go-card', onclick: () => Tactic.open() }, h('span', { class: 'rg-ic' }, '♟️'),
     h('span', { class: 'rg-t' }, h('b', null, '디톡 전략전'), h('i', null, '팡이를 모아 세우는 자동 전투')), h('span', { class: 'rg-ar' }, '›'));
   el.stk = h('button', { type: 'button', class: 'racer-go stk-go-card', onclick: () => Stock.open() }, h('span', { class: 'rg-ic' }, '📈'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 주식 놀이터'), h('i', null, '가짜 돈 100만원을 불려 봐요')), h('span', { class: 'rg-ar' }, '›'));
+    h('span', { class: 'rg-t' }, h('b', null, '주식 시장'), h('i', null, '한국·미국 주식과 환율을 봐요')), h('span', { class: 'rg-ar' }, '›'));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
@@ -1518,7 +1518,6 @@ function connectWs() {
     if (d.type === 'pop') return Pop.on(d);
     if (d.type === 'fc') return FC.on(d);
     if (d.type === 'tac') return Tactic.on(d);
-    if (d.type === 'stk') return Stock.on(d);
     if (d.type === 'rr') return RR.on(d);
     if (d.type === 'signup') { S.me.signups = d.n; if (d.nick) toast(`🙋 ${d.nick} 님이 가입 허락을 기다려요. 설정에서 볼 수 있어요.`); if (S.nav === 'settings') renderSide(); return; }
     if (d.type === 'notice') return showNotice(d.notice);

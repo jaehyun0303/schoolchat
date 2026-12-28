@@ -54,7 +54,7 @@ const racerR = createRacerR({ client, get, run, all, sendTo: (...a) => sendTo(..
 const pop = createPop({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
 const fc = createFc({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
 const tactic = createTactic({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isOnline: (id) => isOnline(id) });
-const stock = createStock({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
+const stock = createStock({ get });
 const skyIsle = createSkyIsle({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
 
 const SCHEMA = `
@@ -160,7 +160,6 @@ async function initDb() {
   await pop.init();
   await fc.init();
   await tactic.init();
-  await stock.init();
   await fixNicks();
 }
 
@@ -486,7 +485,7 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy',
     "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: blob: data:" + CDN + "; " +
-    "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" + CDN + "; frame-src https://www.youtube-nocookie.com https://www.instagram.com; media-src 'self' blob:");
+    "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" + CDN + "; frame-src https://www.youtube-nocookie.com https://www.instagram.com https://www.tradingview-widget.com; media-src 'self' blob:");
   next();
 });
 // 3D 라이브러리(three.js) — 디톡 레이서 화면을 열 때만 내려받아요.
@@ -1384,7 +1383,6 @@ async function handleWs(uid, m) {
   if (m.type === 'pop') return pop.ws(uid, m);
   if (m.type === 'fc') return fc.ws(uid, m);
   if (m.type === 'tac') return tactic.ws(uid, m);
-  if (m.type === 'stk') return stock.ws(uid, m);
   if (m.type === 'rr') return racerR.ws(uid, m);
   const convId = Number(m.convId);
   if (!convId || !(await isMember(convId, uid))) return;
@@ -1481,7 +1479,6 @@ wss.on('connection', (ws) => {
       pop.drop(uid);
       fc.drop(uid);
       tactic.drop(uid);
-      stock.drop(uid);
       games.offline(uid);
       const now = Date.now();
       run('UPDATE users SET last_seen = ? WHERE id = ?', [now, uid]).catch(() => {});
