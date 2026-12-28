@@ -367,6 +367,9 @@ function buildApp() {
   const foldBtn = h('button', { type: 'button', class: 'gm-h', 'aria-controls': 'gm-grid', onclick: () => { try { localStorage.setItem('games-fold', fold() ? '0' : '1'); } catch { grid.hidden = !grid.hidden; return; } drawFold(); } });
   const drawFold = () => { const f = fold(); grid.hidden = f; foldBtn.setAttribute('aria-expanded', String(!f)); fill(foldBtn, h('span', null, '🎮 게임·주식'), h('i', null, f ? '펼치기 ▾' : '접기 ▴')); };
   drawFold(); el.games = h('div', { class: 'gm' }, foldBtn, grid);
+  // 전략전 홍보 배너: 한 번 열거나 닫으면 다시 안 나와요
+  const seenTac = () => { try { return localStorage.getItem('promo-tac') === '2'; } catch { return false; } }, endTac = () => { try { localStorage.setItem('promo-tac', '2'); } catch { /* 이번에만 닫아요 */ } const b = el.games.querySelector('.gm-ad'); if (b) b.remove(); };
+  if (!seenTac()) el.games.prepend(h('div', { class: 'gm-ad' }, h('button', { type: 'button', class: 'go', onclick: () => { endTac(); Tactic.open(); } }, h('b', null, '전략전이 새로워졌어요'), h('i', null, '회전초밥, 증강, 도구 합치기'), h('span', null, '해 보기')), h('button', { type: 'button', class: 'x', 'aria-label': '배너 닫기', onclick: endTac }, '✕')));
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
