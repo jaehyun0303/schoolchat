@@ -359,27 +359,18 @@ function buildApp() {
   el.search.addEventListener('input', () => { S.q = el.search.value.trim().toLowerCase(); renderSide(); });
   el.tabs = h('div', { class: 'tabs' });
   el.banner = h('div', { class: 'online-banner' });
-  el.racer = h('button', { type: 'button', class: 'racer-go', onclick: openRacerLobby }, h('span', { class: 'rg-ic' }, '🏎️'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 레이서 로비로 가기'), h('i', null, '친구들과 바로 레이스 한 판!')), h('span', { class: 'rg-ar' }, '›'));
-  el.rr = h('button', { type: 'button', class: 'racer-go rr-go-card', onclick: () => RR.open() }, h('span', { class: 'rg-ic' }, '🏁'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 레이서 R'), h('i', null, '진짜 차처럼 달리는 고개 타임어택')), h('span', { class: 'rg-ar' }, '›'));
-  el.sky = h('button', { type: 'button', class: 'racer-go sky-go-card', onclick: () => Sky.open() }, h('span', { class: 'rg-ic' }, '🏝️'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 하늘섬'), h('i', null, '친구들과 캐고 쌓고 모험해요')), h('span', { class: 'rg-ar' }, '›'));
-  el.pop = h('button', { type: 'button', class: 'racer-go pop-go-card', onclick: () => Pop.open() }, h('span', { class: 'rg-ic' }, '💥'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 팡팡'), h('i', null, '3대3 난투! 상자에서 새 팡이를 뽑아요')), h('span', { class: 'rg-ar' }, '›'));
-  el.fc = h('button', { type: 'button', class: 'racer-go fc-go-card', onclick: () => FC.open() }, h('span', { class: 'rg-ic' }, '⚽'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 일레븐'), h('i', null, '내 구단으로 뛰는 11대11 축구')), h('span', { class: 'rg-ar' }, '›'));
-  el.tac = h('button', { type: 'button', class: 'racer-go tac-go-card', onclick: () => Tactic.open() }, h('span', { class: 'rg-ic' }, '♟️'),
-    h('span', { class: 'rg-t' }, h('b', null, '디톡 전략전'), h('i', null, '팡이를 모아 세우는 자동 전투')), h('span', { class: 'rg-ar' }, '›'));
-  el.tet = h('button', { type: 'button', class: 'racer-go tet-go-card', onclick: openTetris }, h('span', { class: 'rg-ic' }, '🧱'),
-    h('span', { class: 'rg-t' }, h('b', null, '테트리스'), h('i', null, '혼자 하거나 온라인으로 겨뤄요')), h('span', { class: 'rg-ar' }, '›'));
-  el.stk = h('button', { type: 'button', class: 'racer-go stk-go-card', onclick: () => Stock.open() }, h('span', { class: 'rg-ic' }, '📈'),
-    h('span', { class: 'rg-t' }, h('b', null, '주식 시장'), h('i', null, '한국·미국 주식과 환율을 봐요')), h('span', { class: 'rg-ar' }, '›'));
+  // 게임은 작은 칸으로 모아서 채팅방 목록이 가려지지 않게 해요. 접으면 한 줄만 남아요
+  const fold = () => { try { return localStorage.getItem('games-fold') === '1'; } catch { return false; } };
+  const G8 = [['🏎️', '레이서', 'kart', openRacerLobby, '디톡 레이서 로비로 가기'], ['💥', '팡팡', 'pop', () => Pop.open(), '디톡 팡팡: 3대3 난투'], ['🏝️', '하늘섬', 'sky', () => Sky.open(), '디톡 하늘섬: 캐고 쌓고 모험'], ['🏁', '레이서 R', 'rr', () => RR.open(), '디톡 레이서 R: 고개 타임어택'], ['⚽', '일레븐', 'fc', () => FC.open(), '디톡 일레븐: 11대11 축구'], ['♟️', '전략전', 'tac', () => Tactic.open(), '디톡 전략전: 자동 전투'], ['🧱', '테트리스', 'tet', openTetris, '테트리스 (새 창)'], ['📈', '주식', 'stk', () => Stock.open(), '주식 시장 보기']];
+  const grid = h('div', { class: 'gm-grid', id: 'gm-grid' }, G8.map(([ic, name, k, go, tip]) => h('button', { type: 'button', class: 'gm-b gm-' + k, title: tip, 'aria-label': tip, onclick: () => go() }, h('span', null, ic), h('b', null, name))));
+  const foldBtn = h('button', { type: 'button', class: 'gm-h', 'aria-controls': 'gm-grid', onclick: () => { try { localStorage.setItem('games-fold', fold() ? '0' : '1'); } catch { grid.hidden = !grid.hidden; return; } drawFold(); } });
+  const drawFold = () => { const f = fold(); grid.hidden = f; foldBtn.setAttribute('aria-expanded', String(!f)); fill(foldBtn, h('span', null, '🎮 게임·주식'), h('i', null, f ? '펼치기 ▾' : '접기 ▴')); };
+  drawFold(); el.games = h('div', { class: 'gm' }, foldBtn, grid);
   el.list = h('div', { class: 'list' });
   el.side = h('aside', { class: 'side' },
     h('div', { class: 'side-h' }, el.sideTitle, el.newBtn),
     h('div', { class: 'search' }, svg(IC.search, 18, '#5B6172', 2), h('label', { class: 'sr', for: 'q' }, '채팅방, 친구 검색'), el.search),
-    el.tabs, el.banner, el.racer, el.rr, el.sky, el.pop, el.fc, el.tac, el.tet, el.stk, el.list);
+    el.tabs, el.banner, el.games, el.list);
 
   el.chatH = h('header', { class: 'chat-h' });
   el.findBar = h('div', { class: 'find' });
@@ -472,11 +463,7 @@ function renderSide() {
   const q = S.q;
   const onlineCount = [...S.users.values()].filter((u) => u.online && u.id !== S.me.id).length;
   el.banner.hidden = S.nav === 'settings';
-  el.racer.hidden = S.nav !== 'chats';
-  el.rr.hidden = S.nav !== 'chats';
-  el.sky.hidden = S.nav !== 'chats';
-  el.pop.hidden = S.nav !== 'chats';
-  el.fc.hidden = S.nav !== 'chats';
+  el.games.hidden = S.nav !== 'chats';
   el.banner.replaceChildren(h('i'), `지금 온라인인 친구 ${onlineCount}명`);
 
   if (S.nav === 'settings') {

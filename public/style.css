@@ -72,7 +72,8 @@ svg{flex:none}
 
 /* ===== 메인 ===== */
 .app{display:flex;height:100%;min-height:560px;background:#F5F6FA;overflow:hidden;position:relative}
-.rail{width:72px;flex:none;background:#171A26;display:flex;flex-direction:column;align-items:center;padding:20px 0;gap:10px}
+.rail{width:72px;flex:none;background:#171A26;display:flex;flex-direction:column;align-items:center;padding:20px 0;gap:10px;overflow-y:auto;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}.rail>*{flex-shrink:0}
 .rail .logo-mark{margin-bottom:14px}
 .rail-b{width:48px;height:48px;border-radius:14px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;position:relative}
 .rail-b svg{stroke:#B4BACB}
@@ -954,14 +955,16 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .pn-i li+li{margin-top:4px}
 .btn-notes{width:100%;height:46px;margin-top:10px;font-size:15px}
 /* 디톡 레이서 로비 바로가기 */
-.racer-go{display:flex;align-items:center;gap:12px;margin:4px 16px 8px;padding:12px 14px;border:0;border-radius:16px;background:linear-gradient(120deg,#E5484D,#F97316 55%,#F5C518);color:#fff;text-align:left;box-shadow:0 6px 18px rgba(229,72,77,.25);cursor:pointer}
-.racer-go[hidden]{display:none}
-.racer-go .rg-ic{font-size:28px;line-height:1}
-.racer-go .rg-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
-.racer-go .rg-t b{font-size:15px}
-.racer-go .rg-t i{font-style:normal;font-size:12px;opacity:.9}
-.racer-go .rg-ar{font-size:24px;opacity:.9}
-.racer-go:hover{filter:brightness(1.05)}
+.gm{flex:none;margin:2px 16px 8px}
+.gm[hidden],.gm-grid[hidden]{display:none}
+.gm-h{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:30px;padding:2px 4px;border:0;background:none;color:#4A5062;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.gm-h i{font-style:normal;font-weight:500}
+.gm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.gm-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;height:50px;padding:4px 2px;border:0;border-radius:12px;color:#22263A;font:inherit;cursor:pointer;background:#EEF0F7}
+.gm-b span{font-size:20px;line-height:24px}
+.gm-b b{font-size:11px;font-weight:700;white-space:nowrap}
+.gm-b:hover{filter:brightness(.96)}
+.gm-kart{background:#FFE3D3}.gm-pop{background:#FFE0E5}.gm-sky{background:#D8F3F0}.gm-rr{background:#E4E6EE}.gm-fc{background:#DDF3DF}.gm-tac{background:#E8E2FB}.gm-tet{background:#DDE6FC}.gm-stk{background:#DFF2EC}
 /* 디톡 레이서: 꾸미기 · 펫 */
 .kt-pv{height:190px;margin:10px 0;border-radius:16px;background:linear-gradient(180deg,#F4F6FC,#DDE2F0);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .kt-pv canvas{width:100%;height:100%;display:block}
@@ -1004,7 +1007,6 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .kt-ed .kt-pad.txt{font-size:calc(12px * var(--ps) * var(--k,.45))}
 
 /* ===== 디톡 레이서 R ===== */
-.rr-go-card{background:linear-gradient(120deg,#11151f,#2b3550 60%,#d63a2d);box-shadow:0 6px 18px rgba(17,21,31,.3)}
 .rail-rr .rr-railic{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#d63a2d,#11151f);color:#fff;font:900 italic 15px/1 system-ui,sans-serif}
 .rr{position:fixed;inset:0;z-index:40;background:#0d1017;color:#eef1f7;font-family:inherit;overflow:hidden;-webkit-user-select:none;user-select:none}
 .rr button{font:inherit;color:inherit;cursor:pointer}
@@ -1128,7 +1130,6 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 @media (max-width:760px){.rr-rpm i{width:5px}.rr-game:has(.rr-touch) .rr-map{top:calc(max(96px,env(safe-area-inset-top) + 84px) + 66px)}.rr-game:has(.rr-touch) .rr-dash{bottom:max(222px,calc(env(safe-area-inset-bottom) + 212px))}.rr-drift{top:160px}.rr-note{top:max(96px,calc(env(safe-area-inset-top) + 84px))}}
 
 /* ===== 디톡 하늘섬 ===== */
-.sky-go-card{background:linear-gradient(120deg,#6f7bf0,#5fc4d6 60%,#7edcc0);box-shadow:0 6px 18px rgba(95,150,214,.3)}
 .sky{position:fixed;inset:0;z-index:40;background:#b9e6f7;color:#30225c;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .sky button{font:inherit;color:inherit;cursor:pointer;border:0}
 .sky button:focus-visible{outline:3px solid #7b5bd6;outline-offset:2px}
@@ -1242,8 +1243,6 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .sky-cmds button{padding:6px 10px;border-radius:10px;background:#e6e1f7;font-family:ui-monospace,monospace;font-size:13px;text-align:left}
 
 /* ===== 디톡 팡팡 ===== */
-.fc-go-card{background:linear-gradient(120deg,#0b2a6b,#14733a 60%,#3fae4e);box-shadow:0 6px 18px rgba(20,115,58,.3)}
-.pop-go-card{background:linear-gradient(120deg,#ff5470,#ff8a3c 60%,#ffc531);box-shadow:0 6px 18px rgba(255,100,90,.3)}
 .pop{position:fixed;inset:0;z-index:40;overflow:hidden;color:#33244f;background:#ffb74d;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pop button{font:inherit;color:inherit;border:0;cursor:pointer}
 .pop button:disabled{cursor:default}
