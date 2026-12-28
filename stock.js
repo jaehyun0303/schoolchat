@@ -24,7 +24,16 @@ module.exports = function createStock({ get }) {
   }
   async function market() { if (Date.now() - at > FRESH && Date.now() - bad > 60000) { busy = busy || load().then(() => { at = Date.now(); }, (e) => { bad = Date.now(); console.error('주식 시세를 못 받았어요:', String(e.message).slice(0, 120)); }).finally(() => { busy = null; }); if (!now) await busy; } return now; }
   async function history(c) { if (hist.has(c)) return hist.get(c); if (!wait.has(c)) wait.set(c, ask(PX, { srtnCd: c, beginBasDt: day(400), numOfRows: '400' }).then((r) => { const v = sort(r.l.map(bar)); hist.set(c, v); if (hist.size > 300) hist.delete(hist.keys().next().value); return v; }).finally(() => wait.delete(c))); return wait.get(c); }
+  // 환율: 유럽중앙은행이 평일마다 정하는 기준값이에요. 서버가 받아 오니까 와이파이가 시세 사이트를 막아도 보여요
+  let fx = null, fxAt = 0, fxBusy = null, fxBad = 0; const FX = [['USD', '미국 1달러', 1], ['JPY', '일본 100엔', 100], ['EUR', '유럽 1유로', 1], ['CNY', '중국 1위안', 1]];
+  async function loadFx() {
+    const r = await fetch(`${process.env.FX_BASE || 'https://api.frankfurter.dev/v1'}/${new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)}..?base=EUR&symbols=KRW,USD,JPY,CNY`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const l = Object.entries((await r.json()).rates).filter(([, v]) => v.KRW > 0).sort((a, b) => (a[0] < b[0] ? -1 : 1)); if (l.length < 2) throw new Error('환율이 비어 있어요');
+    fx = FX.map(([c, n, k]) => ({ c, n, bars: l.filter(([, v]) => c === 'EUR' || v[c] > 0).map(([d, v]) => [d.replace(/-/g, ''), Math.round(v.KRW / (c === 'EUR' ? 1 : v[c]) * k * 100) / 100]) }));
+  }
+  async function rates() { if (Date.now() - fxAt > FRESH && Date.now() - fxBad > 60000) { fxBusy = fxBusy || loadFx().then(() => { fxAt = Date.now(); }, (e) => { fxBad = Date.now(); console.error('환율을 못 받았어요:', String(e.message).slice(0, 120)); }).finally(() => { fxBusy = null; }); if (!fx) await fxBusy; } return fx; }
   function routes(app, auth, wrap, bad2) {
+    app.get('/api/stk/fx', auth, wrap(async (req, res) => { const r = await rates(); if (!r) return bad2(res, '지금은 환율을 못 받아 왔어요. 조금 뒤에 다시 해 주세요.', 503); res.json({ l: r }); }));
     app.get('/api/stk', auth, wrap(async (req, res) => { if (!key()) return res.json({ off: 1 }); const m = await market(); if (!m) return bad2(res, '지금은 한국 주식 시세를 못 받아 왔어요. 조금 뒤에 다시 해 주세요.', 503); res.json(m); }));
     app.get('/api/stk/:code', auth, wrap(async (req, res) => { const c = String(req.params.code); if (!key() || !/^[0-9A-Z]{6,7}$/.test(c)) return bad2(res, '없는 종목이에요.', 404); const m = await market(); if (!m || !m.l.some((x) => x[0] === c)) return bad2(res, '없는 종목이에요.', 404); try { res.json({ bars: await history(c) }); } catch { bad2(res, '차트를 못 받아 왔어요. 조금 뒤에 다시 해 주세요.', 503); } }));
   }
