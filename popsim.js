@@ -417,7 +417,7 @@ class Match {
           if (s.ghost && this.cell(s.x, s.y) !== undefined) { if (!s.inw) { s.inw = true; this.ev.push(['q', f2(s.x), f2(s.y), f2(Math.atan2(s.vy, s.vx))]); } continue; }
           if (a.brk && this.cell(s.x, s.y) === '#') { this.ev.push(['K', u.id, f2(s.x), f2(s.y)]); this.smash(s.x, s.y, 0.7); if (!a.pierce) s.left -= 1; continue; }
           if (s.bn > 0) { s.bn--; if (this.wall(s.x, py)) s.vx *= -1; else s.vy *= -1; if (this.wall(px, s.y) && this.wall(s.x, py)) s.vy *= -1; s.x = px; s.y = py; this.ev.push(['m', s.id, f2(s.x), f2(s.y), f2(s.vx), f2(s.vy)]); continue; }
-          if (a.boom) { s.back = true; s.hit.clear(); break; } end = true; break;
+          if (a.boom) { if (a.k === 'toss') { this.ev.push(['wb', s.id, f2(px), f2(py), f2(Math.atan2(s.vy, s.vx))]); s.x = px; s.y = py; } s.back = true; s.hit.clear(); break; } end = true; break;
         }
         if (s.inw) { s.inw = false; this.ev.push(['q', f2(s.x), f2(s.y), f2(Math.atan2(s.vy, s.vx))]); }
         if (this.safes) { const z = this.safes[1 - u.team]; if (Math.hypot(s.x - z.x, s.y - z.y) < 1.4 && !s.hit.has('z')) { s.hit.add('z'); this.hitSafe(z, s.dmg, u); if (!a.pierce) { end = true; break; } } }
