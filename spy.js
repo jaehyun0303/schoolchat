@@ -3,7 +3,7 @@
 // 역할은 본인(과 같은 편 임포스터)에게만 보내고, 위치도 시야 근처의 사람만 보내요.
 const M = require('./public/spymap.js');
 
-const SPEED = 4.2, GHOST_SPEED = 5.4;
+const SPEED = 4.7, GHOST_SPEED = 6;
 const T = {
   intro: 5500, discuss: 15000, vote: 60000, result: 5000, eject: 6500,
   killCd: 22000, firstKill: 12000, sabCd: 30000, boiler: 45000, btnCd: 15000
