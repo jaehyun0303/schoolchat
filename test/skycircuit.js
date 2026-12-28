@@ -1,15 +1,15 @@
 'use strict';
 // ⚡ 반디 회로와 명령 블록 규칙 테스트 (서버 없이 바로 돌려요)
 const assert = require('node:assert/strict');
-const M = require('../public/skymap.js'), make = require('../skycircuit.js');
+const M = require('../public/skymap.js'), make = require('../skycircuit.js'), WILD = require('../public/skywild.js');
 const idx = M.idx, out = [];
-const D = { data: new Uint8Array(M.SIZE), edits: new Map(), mobs: new Map(), circ: new Set(), timer: new Map(), slow: new Map(), flip: new Map(), pw: new Set(), wake: true };
+const sp = WILD.blank(), D = { data: sp, edits: sp.edits, mobs: new Map(), circ: new Set(), timer: new Map(), slow: new Map(), flip: new Map(), pw: new Set(), wake: true };
 const w = { t: 100, cmds: {}, cmdLast: {}, tones: {}, players: new Map(), flags: {} };
-const put = (w2, d, i, b) => { if (D.data[i] === b) return; D.data[i] = b; D.edits.set(i, b); C.reg(D, i, b); };
+const put = (w2, d, i, b) => { if (D.data.get(i) === b) return; D.data.set(i, b); C.reg(D, i, b); };
 const C = make({ put, dimOf: () => D, cast: (a, b, o) => out.push(o), S: (u, o) => out.push({ u, ...o }), give: (u, items) => out.push({ u, a: 'give', items }), add: (a, b, k) => D.mobs.set(D.mobs.size + 1, { k, x: 0, y: 0, z: 0 }), DAY: 600, MAX_EDITS: 1e5 });
 let ps = [];
 const run = (s) => { for (let k = 0; k < s * 5; k++) { w.t += 0.2; C.step(w, 0, D, ps); } };
-const at = (x, y, z) => D.data[idx(x, y, z)], set = (x, y, z, b) => put(w, 0, idx(x, y, z), b);
+const at = (x, y, z) => D.data.at(x, y, z), set = (x, y, z, b) => put(w, 0, idx(x, y, z), b);
 // 스위치 → 긴 줄 → 등·문·사라짐 블록
 set(10, 10, 10, 52); for (let x = 11; x < 60; x++) set(x, 10, 10, 50); set(60, 10, 10, 58); set(59, 10, 11, 36); set(59, 10, 9, 64);
 run(1); assert.equal(at(60, 10, 10), 58);

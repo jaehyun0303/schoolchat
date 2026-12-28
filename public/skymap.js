@@ -2,9 +2,12 @@
 /* ☁️ 디톡 하늘섬 — 서버와 화면이 같이 쓰는 규칙: 블록, 아이템, 만들기, 섬 생성.
    같은 seed면 어디서나 똑같은 세계가 나와요. 바뀐 블록만 따로 저장해요. */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.SkyMap = make(); })(this, () => {
-  const W = 160, HT = 64, SIZE = W * W * HT;
-  const idx = (x, y, z) => x + z * W + y * W * W;
+  // 칸 번호: 세계는 4096×4096, 높이 96이에요. 처음 버전(160×160×64)에서 저장한 번호는 up()으로 바꿔요
+  const W = 4096, HT = 96;
+  const idx = (x, y, z) => x + z * 4096 + y * 16777216;
   const inside = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < W && z < W && y < HT;
+  const W0 = 160, H0 = 64, SIZE0 = W0 * W0 * H0, idx0 = (x, y, z) => x + z * W0 + y * W0 * W0, in0 = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < W0 && z < W0 && y < H0;
+  const up = (i) => idx(i % W0, Math.floor(i / W0 / W0), Math.floor(i / W0) % W0);
 
   // ----- 블록 -----
   // hard: 맨손으로 캐는 시간(초) · tool: 0 곡괭이 1 도끼 2 삽 · tier: 이 등급 이상 곡괭이여야 얻어요 · shape: cube/cross/water/lamp/low
@@ -69,7 +72,38 @@
   def(66, '소리 블록', { hard: 1, tool: 1, use: 'tone' }); def(67, '명령 블록', { hard: 3, use: 'cmd' });
   for (let d = 0; d < 5; d++) { def(68 + d, '밀대', { hard: 1.5, tool: 0, drop: 68, place: !d }); def(73 + d, '뻗은 밀대', { hard: 1.5, tool: 0, drop: 68, place: false }); }
   def(78, '밀대 팔', { opaque: false, hard: Infinity, place: false, shape: 'arm' });
+  // 야생의 블록
+  def(79, '바닥돌', { hard: Infinity, place: false });
+  def(80, '노을사암', { hard: 1.8, tool: 0, tier: 0 });
+  def(81, '녹은빛', { solid: false, opaque: false, shape: 'water', hard: 0, drop: 0, light: 15, place: false });
+  def(82, '가시기둥', { opaque: false, hard: 0.6, shape: 'post' });
+  def(83, '참나무', { hard: 2, tool: 1 });
+  def(84, '참나무잎', { opaque: false, hard: 0.35, drop: 0 });
+  def(85, '솔잎', { opaque: false, hard: 0.35, drop: 0 });
+  def(86, '얼음', { opaque: false, hard: 0.5 });
+  def(87, '들풀', { ...soft, drop: 0, place: false });
+  def(88, '깊은돌', { hard: 3.2, tool: 0, tier: 0 });
+  def(89, '들꽃', { ...soft });
+  def(90, '신전돌', { hard: 4, tool: 0, tier: 1 });
+  def(91, '빈 별문 틀', { hard: Infinity, place: false, use: 'gate' });
+  def(92, '별눈 박힌 별문 틀', { hard: Infinity, place: false, light: 9 });
+  def(93, '별문', { solid: false, opaque: false, shape: 'flat', hard: Infinity, place: false, light: 14 });
+  def(94, '밤유리', { hard: 9, tool: 0, tier: 3 });
+  def(95, '그늘 둥지', { opaque: false, hard: 3, tool: 0, drop: 101, light: 4, place: false });
+  def(96, '밀짚', { hard: 0.6 });
+  def(97, '흙길', { hard: 0.7, tool: 2, drop: 2 });
+  def(98, '용알', { opaque: false, hard: 1, light: 9, shape: 'egg' });
+  def(99, '참나무 묘목', { ...soft, crop: 83 });
+  def(160, '사다리', { solid: false, opaque: false, hard: 0.4, tool: 1, shape: 'ladder' });
+  def(161, '펑펑 상자', { hard: 0.3, use: 'bomb' });
+  def(162, '책장', { hard: 1.4, tool: 1 });
+  def(163, '호박', { hard: 0.9, tool: 1 }); def(164, '호박등', { hard: 0.9, tool: 1, light: 15 });
+  def(165, '히드라 제단', { hard: 3, tool: 0, light: 10, use: 'hydra' });
+  def(166, '초록쇠 블록', { hard: 4, tool: 0, tier: 1 }); def(167, '별조각 블록', { hard: 5, tool: 0, tier: 2, light: 6 });
 
+  def(168, '불꽃돌', { hard: 1, tool: 0, tier: 0 }); def(169, '불꽃벽돌', { hard: 2.6, tool: 0, tier: 0 });
+  // 자유 모드에서 고를 수 있는 블록: 다른 블록의 '켜진 모습' 같은 것만 빼고 모두
+  const pickable = (b) => !!B[b] && !(b === 78 || (b > 68 && b < 78)) && (B[b].place || B[b].drop === undefined || B[b].drop === 0 || B[b].drop === b || B[b].drop >= 100 || [2].includes(B[b].drop));
   // ----- 아이템 (100번부터) -----
   const I = {};
   const item = (id, name, o) => { I[id] = { id, name, max: 64, ...o }; };
@@ -101,6 +135,13 @@
   const runesFor = (id) => { const t = I[id]; return !t ? [] : t.armor ? [5] : t.kind === 3 ? [4, 3] : t.kind === 0 ? [1, 2, 3] : t.kind != null ? [1, 3] : t.dur ? [3] : []; };
   const runeLv = (u, k) => (Math.floor((u || 0) / 10) === k ? u % 10 : 0);
   const runeCost = (lv) => (lv === 3 ? [[112, 3], [104, 2]] : [[104, lv], [101, lv * 2]]);
+  // 야생의 물건
+  item(116, '말랑살', { emo: '🥩', food: 2 }); item(117, '노릇구이', { emo: '🍖', food: 11 });
+  item(118, '별눈', { emo: '🧿' }); item(119, '화살', { emo: '➶' });
+  item(145, '참나무 활', { max: 1, emo: '🏹', dur: 380 }); item(146, '사과', { emo: '🍎', food: 4 });
+  item(147, '용날개', { max: 1, emo: '🐲' }); item(148, '용비늘 갑옷', { max: 1, emo: '🛡️', armor: 0.72 }); item(170, '빈 양동이', { max: 16, emo: '🪣' }); item(171, '물 양동이', { max: 1, emo: '💧' }); item(172, '녹은빛 양동이', { max: 1, emo: '🌋' });
+  item(173, '조각배', { max: 1, emo: '🛶' }); item(174, '깜빡구슬', { max: 16, emo: '🔮' }); item(175, '히드라의 심장', { max: 1, emo: '💚' }); item(176, '방패', { max: 1, emo: '🛡️' }); item(177, '실', { emo: '🧵' }); item(178, '말캉볼', { emo: '🟢' });
+  item(149, '뼛조각', { emo: '🦴' }); item(156, '용비늘', { emo: '🐉' });
   item(140, '바람날개', { max: 1, emo: '🪁' });
   item(141, '초록쇠 갑옷', { max: 1, emo: '🦺', armor: 0.35 });
   item(142, '별 갑옷', { max: 1, emo: '👘', armor: 0.6 });
@@ -133,6 +174,11 @@
   rec(58, 1, [[50, 2], [16, 1]], 13); rec(61, 1, [[50, 1], [101, 1]], 13); rec(62, 1, [[50, 2], [8, 1]], 13); rec(64, 2, [[50, 1], [9, 2]], 13);
   rec(66, 1, [[50, 1], [7, 4]], 13); rec(68, 1, [[50, 2], [103, 1], [3, 4]], 13);
 
+  rec(160, 4, [[100, 5]]); rec(161, 1, [[8, 4], [101, 5]], 13); rec(162, 1, [[7, 6], [106, 3]], 13); rec(164, 1, [[163, 1], [16, 1]]); rec(165, 1, [[90, 4], [104, 6], [110, 8]], 13);
+  rec(169, 2, [[168, 4]], 13); rec(166, 1, [[103, 9]]); rec(103, 9, [[166, 1]]); rec(167, 1, [[104, 9]]); rec(104, 9, [[167, 1]]); rec(170, 1, [[103, 3]], 13); rec(173, 1, [[7, 5]], 13); rec(176, 1, [[7, 6], [103, 1]], 13); rec(118, 1, [[174, 1], [101, 1]]); rec(109, 1, [[177, 2]]); rec(20, 2, [[178, 2]]);
+  rec(7, 4, [[83, 1]]); rec(117, 1, [[116, 1]], 14); rec(145, 1, [[100, 3], [109, 3]], 13); rec(119, 6, [[100, 1], [3, 1]]); rec(119, 8, [[100, 1], [149, 1]]);
+  rec(118, 2, [[110, 2], [112, 1]], 13); rec(148, 1, [[156, 8]], 13); rec(96, 2, [[106, 2]]); rec(90, 4, [[21, 4], [110, 1]], 13);
+
   const canGet = (b, held) => { const d = B[b], t = I[held]; return d.tier < 0 || !!(t && t.kind === 0 && t.tier >= d.tier); };
   function digTime(b, held, u) {
     const d = B[b], t = I[held];
@@ -143,6 +189,10 @@
     const luck = [10, 11, 12, 41].includes(b) && rnd() < runeLv(u, 2) * 0.33 ? 1 : 0;
     if (!B[b] || !canGet(b, held)) return [];
     if (b === 6 || b === 34) return rnd() < 0.14 ? [[108, 1]] : rnd() < 0.12 ? [[38, 1]] : [];
+    if (b === 84) return rnd() < 0.1 ? [[146, 1]] : rnd() < 0.12 ? [[99, 1]] : [];
+    if (b === 85) return rnd() < 0.1 ? [[108, 1]] : [];
+    if (b === 87) return rnd() < 0.3 ? [[105, 1]] : [];
+    if (b === 95) return [[101, 3], [104, 1]];
     if (b === 1 || b === 33) return rnd() < 0.15 ? [[2, 1], [105, 1]] : [[2, 1]];
     if (b === 30) return [[106, 2], [105, 1 + (rnd() < 0.5 ? 1 : 0)]];
     if (b === 10) return [[101, 1 + luck + (rnd() < 0.4 ? 1 : 0)]];
@@ -162,7 +212,7 @@
     const r = mulberry(seed ^ 0x51f15e), out = [{ x: 80, z: 80, y: 30, r: 32, kind: 'coral', home: true }];
     const kinds = ['coral', 'sand', 'frost'];
     for (let t = 0; t < 600 && out.length < 16; t++) {
-      const rr = 8 + r() * 11, x = rr + 4 + r() * (W - 2 * rr - 8), z = rr + 4 + r() * (W - 2 * rr - 8);
+      const rr = 8 + r() * 11, x = rr + 4 + r() * (W0 - 2 * rr - 8), z = rr + 4 + r() * (W0 - 2 * rr - 8);
       if (out.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + rr + 4)) continue;
       out.push({ x, z, y: Math.round(22 + r() * 20), r: rr, kind: kinds[out.length % 3] });
     }
@@ -170,12 +220,12 @@
     out.slice(1).sort((a, b) => Math.hypot(b.x - 80, b.z - 80) - Math.hypot(a.x - 80, a.z - 80)).slice(0, 3).forEach((o) => { o.ruin = true; });
     return out;
   }
-  function tree(D, x, y, z, s, frost) { // 우산처럼 넓게 퍼지는 산호나무
+  function tree(at, set, x, y, z, s, frost, top = H0) { // 우산처럼 넓게 퍼지는 산호나무
     const ht = 4 + Math.floor(hash(s, x, 1, z) * 3), leaf = frost ? 34 : 6;
-    if (y + ht + 2 >= HT) return;
+    if (y + ht + 2 >= top) return;
     let cx = x, cz = z;
     const bx = hash(s, x, 2, z) < 0.5 ? 1 : -1, ax = hash(s, x, 3, z) < 0.5;
-    const put = (a, b, c, v, only) => { if (inside(a, b, c) && (!only || !D[idx(a, b, c)])) D[idx(a, b, c)] = v; };
+    const put = (a, b, c, v, only) => { if (!only || !at(a, b, c)) set(a, b, c, v); };
     for (let i = 0; i < ht; i++) { if (i === ht - 2) { put(cx, y + i, cz, 5); if (ax) cx += bx; else cz += bx; } put(cx, y + i, cz, 5); }
     for (const [dy, r] of [[-1, 2.6], [0, 3.3], [1, 1.9]]) for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) {
       const d = Math.hypot(a, c);
@@ -185,48 +235,48 @@
   }
   // 울림골: 노래하는 수정이 자라는 커다란 동굴. 중력이 약해요
   function genEcho(seed) {
-    const D = new Uint8Array(SIZE), c = 80;
-    for (let y = 0; y < HT; y++) for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
-      const edge = x < 3 || z < 3 || x > W - 4 || z > W - 4 || y < 3 || y > HT - 4;
+    const D = new Uint8Array(SIZE0), c = 80;
+    for (let y = 0; y < H0; y++) for (let z = 0; z < W0; z++) for (let x = 0; x < W0; x++) {
+      const edge = x < 3 || z < 3 || x > W0 - 4 || z > W0 - 4 || y < 3 || y > H0 - 4;
       const room = Math.hypot(x - c, (y - 30) * 1.6, z - c) < 11;
       const n = noise(seed + 21, x / 19, y / 12, z / 19) + (noise(seed + 22, x / 7, y / 7, z / 7) - 0.5) * 0.22;
       if (!edge && (room || n > 0.53)) continue;
-      D[idx(x, y, z)] = !edge && hash(seed + 23, x, y, z) > 0.992 ? 41 : 39;
+      D[idx0(x, y, z)] = !edge && hash(seed + 23, x, y, z) > 0.992 ? 41 : 39;
     }
-    for (let y = 3; y < HT - 4; y++) for (let z = 3; z < W - 3; z++) for (let x = 3; x < W - 3; x++) {
-      const i = idx(x, y, z); if (D[i] !== 39) continue;
+    for (let y = 3; y < H0 - 4; y++) for (let z = 3; z < W0 - 3; z++) for (let x = 3; x < W0 - 3; x++) {
+      const i = idx0(x, y, z); if (D[i] !== 39) continue;
       const h = hash(seed + 24, x, y, z);
-      if (!D[i + W * W]) { D[i] = 42; if (h < 0.012 && Math.hypot(x - c, z - c) > 4) { const n = 1 + Math.floor(h * 300); for (let k = 1; k <= n; k++) if (!D[i + W * W * k]) D[i + W * W * k] = 40; else break; } }
-      else if (!D[i - W * W] && h < 0.01) for (let k = 1; k <= 2; k++) if (!D[i - W * W * k]) D[i - W * W * k] = 40;
+      if (!D[i + W0 * W0]) { D[i] = 42; if (h < 0.012 && Math.hypot(x - c, z - c) > 4) { const n = 1 + Math.floor(h * 300); for (let k = 1; k <= n; k++) if (!D[i + W0 * W0 * k]) D[i + W0 * W0 * k] = 40; else break; } }
+      else if (!D[i - W0 * W0] && h < 0.01) for (let k = 1; k <= 2; k++) if (!D[i - W0 * W0 * k]) D[i - W0 * W0 * k] = 40;
     }
-    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { D[idx(c + a, 24, c + b)] = 39; for (let y = 25; y < 30; y++) D[idx(c + a, y, c + b)] = 0; }
-    D[idx(c + 2, 25, c + 2)] = 46;
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { D[idx0(c + a, 24, c + b)] = 39; for (let y = 25; y < 30; y++) D[idx0(c + a, y, c + b)] = 0; }
+    D[idx0(c + 2, 25, c + 2)] = 46;
     return { data: D, islands: [], loot: [], spawn: [80.5, 25, 80.5] };
   }
   // 별바다: 별 사이에 뜬 둥근 무대. 별등 3개를 켜면 밤고래가 내려와요
-  const LAMPS = [0, 1, 2].map((k) => idx(80 + Math.round(Math.sin(k * 2.094) * 19), 32, 80 + Math.round(Math.cos(k * 2.094) * 19)));
+  const LAMPS = [0, 1, 2].map((k) => idx0(80 + Math.round(Math.sin(k * 2.094) * 19), 32, 80 + Math.round(Math.cos(k * 2.094) * 19)));
   function genStar(seed) {
-    const D = new Uint8Array(SIZE), c = 80;
+    const D = new Uint8Array(SIZE0), c = 80;
     for (let z = 45; z < 116; z++) for (let x = 45; x < 116; x++) {
       const d = Math.hypot(x - c, z - c) + (noise(seed + 31, x / 6, 0, z / 6) - 0.5) * 6;
       if (d > 30) continue;
-      for (let y = 30 - Math.floor((30 - d) * 0.5); y <= 30; y++) D[idx(x, y, z)] = 43;
+      for (let y = 30 - Math.floor((30 - d) * 0.5); y <= 30; y++) D[idx0(x, y, z)] = 43;
     }
-    for (let k = 0; k < 9; k++) { const x = c + Math.round(Math.sin(k * 0.698 + 0.3) * 12), z = c + Math.round(Math.cos(k * 0.698 + 0.3) * 12); for (let q = 1; q <= 2 + (k % 3); q++) D[idx(x, 30 + q, z)] = 43; }
-    for (const i of LAMPS) { D[i - W * W] = 43; D[i] = 44; }
-    D[idx(c + 2, 31, c + 2)] = 47;
+    for (let k = 0; k < 9; k++) { const x = c + Math.round(Math.sin(k * 0.698 + 0.3) * 12), z = c + Math.round(Math.cos(k * 0.698 + 0.3) * 12); for (let q = 1; q <= 2 + (k % 3); q++) D[idx0(x, 30 + q, z)] = 43; }
+    for (const i of LAMPS) { D[i - W0 * W0] = 43; D[i] = 44; }
+    D[idx0(c + 2, 31, c + 2)] = 47;
     return { data: D, islands: [], loot: [], spawn: [80.5, 31, 80.5] };
   }
   function generate(seed, dim = 0) {
     seed |= 0;
     if (dim === 1) return genEcho(seed);
     if (dim === 2) return genStar(seed);
-    const D = new Uint8Array(SIZE), isl = islandsOf(seed), loot = [];
-    const topAt = new Int16Array(W * W).fill(-1);
+    const D = new Uint8Array(SIZE0), isl = islandsOf(seed), loot = [];
+    const topAt = new Int16Array(W0 * W0).fill(-1);
     for (const o of isl) {
       const pond = o.home ? { x: Math.round(o.x + 13), z: Math.round(o.z - 8), r: 5 } : null;
       const [skin, under] = o.kind === 'sand' ? [8, 8] : o.kind === 'frost' ? [33, 2] : [1, 2];
-      for (let z = Math.max(0, Math.floor(o.z - o.r * 1.2)); z < Math.min(W, o.z + o.r * 1.2); z++) for (let x = Math.max(0, Math.floor(o.x - o.r * 1.2)); x < Math.min(W, o.x + o.r * 1.2); x++) {
+      for (let z = Math.max(0, Math.floor(o.z - o.r * 1.2)); z < Math.min(W0, o.z + o.r * 1.2); z++) for (let x = Math.max(0, Math.floor(o.x - o.r * 1.2)); x < Math.min(W0, o.x + o.r * 1.2); x++) {
         const d = Math.hypot(x - o.x, z - o.z) / o.r + (noise(seed, x / 9, 0, z / 9) - 0.5) * 0.4;
         if (d >= 1) continue;
         const e = 1 - d;
@@ -244,30 +294,30 @@
             else if (v < 0.25 && h < 0.6 && y < top - 5) b = 11;
             else if (y < top - (o.home ? 14 : 7) && h > 0.975) b = 12;
           }
-          D[idx(x, y, z)] = b;
+          D[idx0(x, y, z)] = b;
         }
-        if (pd < pond?.r) { D[idx(x, top, z)] = 4; D[idx(x, top - 1, z)] = pd < pond.r - 1.5 ? 4 : 8; D[idx(x, top - 2, z)] = 8; }
-        topAt[x + z * W] = top;
+        if (pd < pond?.r) { D[idx0(x, top, z)] = 4; D[idx0(x, top - 1, z)] = pd < pond.r - 1.5 ? 4 : 8; D[idx0(x, top - 2, z)] = 8; }
+        topAt[x + z * W0] = top;
       }
       // 풀·꽃·나무·동굴 버섯
-      for (let z = Math.max(4, Math.floor(o.z - o.r)); z < Math.min(W - 4, o.z + o.r); z++) for (let x = Math.max(4, Math.floor(o.x - o.r)); x < Math.min(W - 4, o.x + o.r); x++) {
-        const t = topAt[x + z * W]; if (t < 0) continue;
+      for (let z = Math.max(4, Math.floor(o.z - o.r)); z < Math.min(W0 - 4, o.z + o.r); z++) for (let x = Math.max(4, Math.floor(o.x - o.r)); x < Math.min(W0 - 4, o.x + o.r); x++) {
+        const t = topAt[x + z * W0]; if (t < 0) continue;
         const h = hash(seed + 6, x, 0, z), sp = Math.hypot(x - o.x, z - o.z);
-        if (D[idx(x, t, z)] === skin && !D[idx(x, t + 1, z)] && !(o.home && sp < 5) && !(o.ruin && sp < 6)) {
-          if (skin !== 8 && h < 0.022 && sp < o.r - 4) tree(D, x, t + 1, z, seed + 7, o.kind === 'frost');
-          else if (skin !== 8 && h > 0.97) D[idx(x, t + 1, z)] = 31;
+        if (D[idx0(x, t, z)] === skin && !D[idx0(x, t + 1, z)] && !(o.home && sp < 5) && !(o.ruin && sp < 6)) {
+          if (skin !== 8 && h < 0.022 && sp < o.r - 4) tree((a, b, c) => (in0(a, b, c) ? D[idx0(a, b, c)] : 1), (a, b, c, v) => { if (in0(a, b, c)) D[idx0(a, b, c)] = v; }, x, t + 1, z, seed + 7, o.kind === 'frost');
+          else if (skin !== 8 && h > 0.97) D[idx0(x, t + 1, z)] = 31;
         }
-        for (let y = 3; y < t - 4; y++) if (D[idx(x, y, z)] === 3 && !D[idx(x, y + 1, z)] && hash(seed + 8, x, y, z) < 0.05) D[idx(x, y + 1, z)] = 32;
+        for (let y = 3; y < t - 4; y++) if (D[idx0(x, y, z)] === 3 && !D[idx0(x, y + 1, z)] && hash(seed + 8, x, y, z) < 0.05) D[idx0(x, y + 1, z)] = 32;
       }
       const cx = Math.round(o.x), cz = Math.round(o.z);
       if (o.ruin) { // 유적: 둥근 바닥, 기둥 6개, 보물 보관함
-        const y = topAt[cx + cz * W];
-        for (let a = -5; a <= 5; a++) for (let c = -5; c <= 5; c++) if (Math.hypot(a, c) < 5.4) { D[idx(cx + a, y, cz + c)] = 35; for (let k = 1; k < 8; k++) if (y + k < HT) D[idx(cx + a, y + k, cz + c)] = 0; }
-        for (let k = 0; k < 6; k++) { const a = Math.round(Math.sin(k * 1.047) * 4), c = Math.round(Math.cos(k * 1.047) * 4), n = 2 + Math.floor(hash(seed, k, cx, cz) * 4); for (let q = 1; q <= n; q++) D[idx(cx + a, y + q, cz + c)] = q === n ? 19 : 35; }
-        D[idx(cx, y + 1, cz)] = 15; loot.push(idx(cx, y + 1, cz));
+        const y = topAt[cx + cz * W0];
+        for (let a = -5; a <= 5; a++) for (let c = -5; c <= 5; c++) if (Math.hypot(a, c) < 5.4) { D[idx0(cx + a, y, cz + c)] = 35; for (let k = 1; k < 8; k++) if (y + k < H0) D[idx0(cx + a, y + k, cz + c)] = 0; }
+        for (let k = 0; k < 6; k++) { const a = Math.round(Math.sin(k * 1.047) * 4), c = Math.round(Math.cos(k * 1.047) * 4), n = 2 + Math.floor(hash(seed, k, cx, cz) * 4); for (let q = 1; q <= n; q++) D[idx0(cx + a, y + q, cz + c)] = q === n ? 19 : 35; }
+        D[idx0(cx, y + 1, cz)] = 15; loot.push(idx0(cx, y + 1, cz));
       }
       if (o.home) for (const a of [0.6, 2.7, 4.8]) { // 섬 끝의 바람꽃 돌
-        for (let d = o.r; d > 10; d--) { const x = Math.round(o.x + Math.sin(a) * d), z = Math.round(o.z + Math.cos(a) * d), t = topAt[x + z * W]; if (t > 0 && D[idx(x, t, z)] === 1) { D[idx(x, t, z)] = 19; for (let k = 1; k < 14 && t + k < HT; k++) D[idx(x, t + k, z)] = 0; break; } }
+        for (let d = o.r; d > 10; d--) { const x = Math.round(o.x + Math.sin(a) * d), z = Math.round(o.z + Math.cos(a) * d), t = topAt[x + z * W0]; if (t > 0 && D[idx0(x, t, z)] === 1) { D[idx0(x, t, z)] = 19; for (let k = 1; k < 14 && t + k < H0; k++) D[idx0(x, t + k, z)] = 0; break; } }
       }
     }
     return { data: D, islands: isl, loot, spawn: [80.5, 32, 80.5] };
@@ -288,6 +338,5 @@
     ['별종을 만들어 별바다로 가요', (g) => g.dim === 2], ['별등 3개를 켜고 내려온 밤고래를 물리쳐요', (g) => g.has(113)]
   ];
   const isBlock = (b) => b === 0 || !!B[b];
-  const growTree = (D, x, y, z, seed) => { const before = D.slice(idx(0, y, 0), Math.min(SIZE, idx(0, y + 9, 0))); const off = idx(0, y, 0); D[idx(x, y, z)] = 0; tree(D, x, y, z, seed, D[idx(x, y - 1, z)] === 33); const ch = []; for (let i = 0; i < before.length; i++) if (before[i] !== D[off + i]) ch.push([off + i, D[off + i]]); return ch; };
-  return { W, HT, SIZE, idx, inside, B, I, R, RUNES, runesFor, runeLv, runeCost, QUESTS, canGet, digTime, dropOf, generate, lootOf, LAMPS, isBlock, growTree, mulberry };
+  return { pickable, W, HT, W0, H0, idx, inside, up, idx0, hash, noise, tree, B, I, R, RUNES, runesFor, runeLv, runeCost, QUESTS, canGet, digTime, dropOf, generate, lootOf, LAMPS: LAMPS.map(up), isBlock, mulberry };
 });
