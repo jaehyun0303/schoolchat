@@ -97,29 +97,34 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     if (queues.size && ++beat % 5 === 0) pair();
     for (const m of matches) {
       try { m.step(); } catch (e) { console.error('팡팡 오류:', e); m.over = { win: -1, rank: [...new Set(m.u.map((u) => u.team))], broken: 1 }; }
-      for (const u of m.u) if (u.uid && !u.gone && !u.done) S(u.uid, { a: 't', ...m.view(u) });
-      for (const uid of m.watch.keys()) { const f = m.watch.get(uid); if (f.dead && !f.back && !m.over) look(m, uid, 0); const u = m.watch.get(uid); S(uid, { a: 't', ...m.view(u, true), you: u.id }); }
+      try { for (const u of m.u) if (u.uid && !u.gone && !u.done) S(u.uid, { a: 't', ...m.view(u) });
+      for (const uid of m.watch.keys()) { const f = m.watch.get(uid); if (f.dead && !f.back && !m.over) look(m, uid, 0); const u = m.watch.get(uid); S(uid, { a: 't', ...m.view(u, true), you: u.id }); } } catch (e) { console.error('팡팡 화면 오류:', e); m.over = m.over || { win: -1, rank: [...new Set(m.u.map((u) => u.team))], broken: 1 }; } // 한 판이 잘못돼도 다른 판은 멈추지 않아요
       if (m.M.surv && !m.over && m.rank.length) for (const u of m.u) if (u.uid && !u.done && m.rank.includes(u.team)) settle(m, u).catch((e) => console.error('팡팡 저장 오류:', e.message)); // 탈락하면 바로 결과
       if (m.over) { matches.delete(m); end(m).catch((e) => console.error('팡팡 저장 오류:', e.message)); }
     }
   }
-  let beat = 0, last = Date.now(), acc = 0; // 늦어져도 실제 시간에 맞춰 따라가요
-  const timer = setInterval(() => { const n = Date.now(), all = acc + (n - last) / 1000 * speed; acc = Math.min(0.25 * speed, all); last = n; const lost = (all - acc) / DT; if (lost > 0.01) for (const m of matches) for (const u of m.u) if (u.inq) u.bank = Math.min(14, (u.bank ?? 6) + lost); // 서버가 잠깐 멈췄던 만큼은 밀린 걸음을 따라잡게 해 줘요
+  let beat = 0, last = performance.now(), acc = 0; // 서버 시계가 고쳐져도 안 멈추는 시계를 써요. 늦어져도 실제 시간에 맞춰 따라가요
+  const timer = setInterval(() => { const n = performance.now(), all = acc + (n - last) / 1000 * speed; acc = Math.min(0.25 * speed, all); last = n; const lost = (all - acc) / DT; if (lost > 0.01) for (const m of matches) for (const u of m.u) if (u.inq) u.bank = Math.min(14, (u.bank ?? 6) + lost); // 서버가 잠깐 멈췄던 만큼은 밀린 걸음을 따라잡게 해 줘요
     while (acc >= DT) { acc -= DT; tick(); } }, 25); timer.unref();
 
   // ---------- 결과 ----------
   async function end(m) {
     const Md = m.M, best = Md.surv ? null : m.u.filter((u) => (Md.raid ? !u.team : m.over.win < 0 || u.team === m.over.win)).sort((a, b) => b.dealt + b.kills * 1500 - a.dealt - a.kills * 1500)[0];
-    for (const u of m.u) if (u.uid && !u.done) await settle(m, u, best);
+    await Promise.all(m.u.filter((u) => u.uid && !u.done).map((u) => settle(m, u, best)));
     if (m.watch.size) { const w = Md.surv ? m.over.rank[0] : m.over.win, st = m.u.map((v) => ({ id: v.id, k: v.kills, d: v.deaths, n: Math.round(v.dealt) })); for (const uid of [...m.watch.keys()]) { unwatch(uid); S(uid, { a: 'end', spec: 1, vs: true, mode: m.mode, res: 1, win: w, names: Md.surv ? m.u.filter((u) => u.team === w).map((u) => u.nick) : null, team: Md.surv ? w : 0, best: best ? best.id : -1, st }); } }
     const room = m.room && rooms.get(m.room); if (room) { room.on = false; showRoom(room); }
   }
+  // 저장이 느리거나 안 돼도 화면은 바로 '경기 끝'을 알고, 결과는 꼭 받아요. 안 그러면 끝난 경기장에서 혼자 걸어 다니게 돼요
+  const fin = new Map(); // uid → 방금 끝난 경기 { c: 화면 번호, r: 결과(저장 중이면 null), t }
+  const again3 = async (fn) => { for (let k = 0; ; k++) try { return await fn(); } catch (e) { if (k >= 2) throw e; await new Promise((r) => setTimeout(r, 500 * (k + 1))); } };
+  const within = (ms, p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('저장이 너무 오래 걸려요')), ms); })]).finally(() => clearTimeout(t)); };
   async function settle(m, u, best) {
       const Md = m.M; u.done = true; u.bot = true; if (live.get(u.uid) === m) live.delete(u.uid);
       const teams = new Set(m.u.map((v) => v.team)).size, rank = Md.surv ? teams - m.rank.indexOf(u.team) : 0, res = Md.surv ? (rank <= teams / 2 ? 1 : -1) : m.over.win < 0 ? 0 : m.over.win === u.team ? 1 : -1;
       const r = { a: 'end', mode: m.mode, res, rank, teams, score: Md.surv ? null : m.safes ? m.safes.map((z) => z.hp) : m.score.map((v) => Math.floor(v)), team: u.team, best: best ? best.id : -1, f: u.f, st: m.u.map((v) => ({ id: v.id, k: v.kills, d: v.deaths, n: Math.round(v.dealt) })), tr: 0, tok: 0, coins: 0, star: 0, vs: m.vs, room: m.room };
-      if (!m.vs && !(m.over && m.over.broken)) await lock(u.uid, async () => {
-        const p = await load(u.uid), o = p.f[u.f]; if (!o) return; const before = o.tr;
+      const F = { c: u.cid || 0, r: null, t: Date.now() }; if (fin.size > 500) for (const [k, v] of fin) if (Date.now() - v.t > 60000) fin.delete(k); if (!u.gone || u.lost) fin.set(u.uid, F); if (!u.gone) S(u.uid, { a: 'over' });
+      if (!m.vs && !(m.over && m.over.broken)) await within(9000, lock(u.uid, async () => {
+        const p = await again3(() => load(u.uid)), o = p.f[u.f]; if (!o) return; const before = o.tr;
         if (!Md.raid) o.tr = Math.max(0, o.tr + (u.gone ? -Math.max(2, Math.abs(P.teamTr(-1, o.tr))) : u.acts < 15 ? Math.min(0, Md.surv ? P.survTr(rank, Md.teams, o.tr) : P.teamTr(res, o.tr)) : Md.surv ? P.survTr(rank, Md.teams, o.tr) : P.teamTr(res, o.tr))); r.tr = o.tr - before;
         if (!u.gone && u.acts >= 15) { // 가만히 있으면 보상이 없어요
           if (p.day !== day()) { p.day = day(); p.dayTok = 0; }
@@ -129,9 +134,9 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
           r.ev = E.count(p, evNow(), { mode: m.mode, win: res > 0 && (!Md.surv || rank <= Md.teams / 2), kills: u.kills, deaths: u.deaths, dealt: u.dealt, sup: u.nS || 0, gad: u.nG || 0, best: best === u, rank, f: u.f, party: m.u.some((v) => v !== u && v.uid && v.team === u.team) && !!m.room, score: Md.surv || m.safes ? null : [m.score[u.team], m.score[1 - u.team]].map(Math.floor), safe: m.safes ? m.safes[u.team].hp / m.safes[u.team].max : 0 });
         }
         else r.idle = 1;
-        p.plays++; await save(u.uid, p); r.me = show(p);
-      });
-      if (!u.gone) S(u.uid, r); else if (u.lost) outRoom(u.uid);
+        p.plays++; await again3(() => save(u.uid, p)); r.me = show(p);
+      })).catch((e) => { console.error('팡팡 저장 오류:', e.message); Object.assign(r, { fail: 1, tr: 0, tok: 0, coins: 0, star: 0, box: 0, big: 0, ev: undefined }); });
+      F.r = r; if (!u.gone) S(u.uid, r); else if (u.lost) outRoom(u.uid);
   }
 
   // ---------- 실시간 ----------
@@ -143,7 +148,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const [vx, vy] = vec(m.x, m.y); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, vx, vy)))) { u.acts += 2; if (m.a === 'g') u.nG = (u.nG || 0) + 1; } return; }
     if (m.a === 'say') return say(uid, m.t); // 경기 중에도 관전 중에도 돼요
     if (watch.has(uid)) { const w = watch.get(uid); if (m.a === 'hi') spec(uid, w); else if (m.a === 'sp') look(w, uid, m.d < 0 ? -1 : 1); else if (m.a === 'quit') unwatch(uid); else if (m.a === 'out') { unwatch(uid); outRoom(uid); S(uid, { a: 'idle' }); } return; }
-    if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; if ((m.c | 0) === (u.cid || 0)) { u.inq = null; u.seq = 0; u.cid = undefined; } S(uid, { a: 'start', ...M.intro(u), vs: M.vs, to: m.c | 0 || -1 }); } else if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); else S(uid, { a: 'idle' }); { const r = rooms.get(inRoom.get(uid)); if (r && r.chat) S(uid, { a: 'say', l: r.chat }); } return; }
+    if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; if ((m.c | 0) === (u.cid || 0)) { u.inq = null; u.seq = 0; u.cid = undefined; } S(uid, { a: 'start', ...M.intro(u), vs: M.vs, to: m.c | 0 || -1 }); } else { const F = fin.get(uid); if (F && m.c && F.c === (m.c | 0) && Date.now() - F.t < 60000) { S(uid, F.r || { a: 'over' }); return; } /* 끊긴 사이에 경기가 끝났으면 결과를 다시 보내요 */ if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); if (!rooms.has(inRoom.get(uid)) || m.c) S(uid, { a: rooms.has(inRoom.get(uid)) ? 'left' : 'idle' }); } { const r = rooms.get(inRoom.get(uid)); if (r && r.chat) S(uid, { a: 'say', l: r.chat }); } return; }
     if (m.a === 'quit') { if (u) quit(uid); return; }
     if (m.a === 'cancel') return unqueue(uid);
     if (m.a === 'emo') { if (u && Date.now() - (u.emoT || 0) > 1500) { u.emoT = Date.now(); const k = Math.max(0, Math.min(5, m.k | 0)); for (const o of M.u) if (o.uid && !o.gone && (o.team === u.team || M.sees(o.team, u))) S(o.uid, { a: 'emo', id: u.id, k }); } return; }

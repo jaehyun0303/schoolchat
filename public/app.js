@@ -1561,6 +1561,9 @@ function connectWs() {
   };
 }
 
+// 연결된 척하지만 아무 소식도 안 오는 연결은 버리고 새로 이어요
+S.rewire = () => { const w = S.ws; if (!S.me || !w) return; w.onclose = w.onmessage = null; try { w.close(); } catch { /* 이미 닫힘 */ } S.retry = Math.max(1, S.retry || 0); connectWs(); };
+
 function onMessage(m) {
   const c = S.convs.get(m.convId);
   if (!c) { refreshState().then(() => S.convs.has(m.convId) && onMessage(m)); return; }

@@ -453,7 +453,7 @@ const Pop = (() => {
   function on(d) {
     if (d.a === 'inv') return invited(d); if (d.a === 'clan') { if (root && !G && tab === 'clan') clanDo(''); else { CL = null; clanNew = true; if (root && !G && tab === 'home') draw(); } return; }
     if (!root) return; if (d.a === 'ok') return toast(d.t);
-    if (d.a === 't') { if (G && G.ready) snap(d); return; }
+    if (d.a === 't') { if (G && G.ready) { G.at = performance.now(); if (G.cut) { G.cut.remove(); G.cut = null; } snap(d); } return; } if (d.a === 'over') { if (G && !G.done) { G.fin = performance.now(); say('경기 끝!', 1500); } return; }
     if (d.a === 'start') { if (d.to && G && !G.done && d.to !== G.cid) return; return start(d); } // 다른 기기가 다시 연결한 소식은 넘겨요
     if (d.a === 'q') { const w = !!wait; wait = { ...d, until: Date.now() + d.left * 1000 }; if (!w) { const t = setInterval(() => { if (!wait || !root) return clearInterval(t); if (tab === 'home') draw(); }, 1000); } if (tab === 'home') draw(); return; }
     if (d.a === 'say') return PopChat.on(d);
@@ -463,14 +463,14 @@ const Pop = (() => {
     if (d.a === 'mine') { toast(d.t); api('/api/pop/me').then((r) => { if (!root) return; me = r; if (!G) { root.querySelectorAll('.pop-modal').forEach((m) => m.remove()); draw(); } }).catch(() => {}); return; }
     if (d.a === 'no') return toast(d.t);
     if (d.a === 'emo' && G) { const o = G.u.get(d.id); if (o) { fill(o.emo, EMO[d.k]); o.emoT = performance.now() + 2200; } return; }
-    if (d.a === 'end') { if (d.me) me = d.me; if (!G) return draw(); G.done = d; const g = G; setTimeout(() => { if (G === g) result(d); }, d.rank > 1 ? 900 : 1600); }
+    if (d.a === 'end') { if (d.me) me = d.me; if (!G) return draw(); if (G.done) return; if (G.cut) G.cut.remove(); G.done = d; if (d.fail) toast('저장이 늦어지고 있어요. 트로피와 보상은 조금 뒤에 확인해 주세요.'); const g = G; setTimeout(() => { if (G === g) result(d); }, d.rank > 1 ? 900 : 1600); }
   }
 
   // =========================================================  경기장
   const Tx = (x) => (G.flip ? G.W - x : x), Ty = (y) => (G.flip ? G.H - y : y), Ta = (a) => (G.flip ? a + Math.PI : a);
   function start(d) {
     wait = null; stop(); unstage(); if (invEl) invEl.remove(); root.querySelectorAll('.pop-modal,.pop-open').forEach((m) => m.remove()); const M = MODES[d.mode], wrap = h('div', { class: 'pop-game' }); fill(root, wrap);
-    const g = G = { wrap, M, W: d.W, H: d.H, g: d.g.map((l) => [...l]), you: d.you, team: d.team, spec: !!d.spec, vs: !!d.vs, flip: !M.surv && d.team === 1, u: new Map(), shots: new Map(), lobs: [], ponds: [], bolts: [], vfx: {}, f3d: {}, f3: [], pool: new Map(), spr: [], seen: {}, areas: [], fx: [], items: new Map(), turs: new Map(), bars: new Map(), off: [], keys: {}, ak: {}, mv: [0, 0], n: 0, cid: 1 + Math.floor(Math.random() * 1e9), ia: 0, ix: 0, iy: 0, pend: [], lite: false, fps: null, alt: {}, sp: null, gap: [0, 0], mp: null, ammo: 3, sup: 0, v: 3, t: 0, ready: false, aim: null, last: performance.now() };
+    const g = G = { wrap, M, W: d.W, H: d.H, g: d.g.map((l) => [...l]), you: d.you, team: d.team, spec: !!d.spec, vs: !!d.vs, flip: !M.surv && d.team === 1, u: new Map(), shots: new Map(), lobs: [], ponds: [], bolts: [], vfx: {}, f3d: {}, f3: [], pool: new Map(), spr: [], seen: {}, areas: [], fx: [], items: new Map(), turs: new Map(), bars: new Map(), off: [], keys: {}, ak: {}, mv: [0, 0], n: 0, cid: 1 + Math.floor(Math.random() * 1e9), ia: 0, ix: 0, iy: 0, pend: [], lite: false, fps: null, alt: {}, sp: null, gap: [0, 0], mp: null, ammo: 3, sup: 0, v: 3, t: 0, ready: false, aim: null, last: performance.now(), at: performance.now() };
     if (room) PopChat.set(room, true); try { scene(d); } catch (ex) { console.error(ex); stop(); tx({ a: 'quit' }); draw(); return toast('이 기기에서는 3D 화면을 쓸 수 없어요.'); }
     hud(d); input(); audio(); load3d('', d); for (const id of Object.keys(SHEETS)) if (d.ps.some((p) => p.f === id)) load3d(id, d).then(() => G === g && loadVfx(id)); for (const id of ['scarlet', 'doom', 'book', 'tick', 'comet', 'curls', 'silent', 'namu', 'tteok']) if (d.ps.some((p) => p.f === id)) load3d(id, d); g.ready = true; if (!g.spec && !isTouch() && !CFG.walk && (CFG.kh || 0) < 5) { CFG.kh = (CFG.kh || 0) + 1; saveCfg(); g.kh = 1; } g.sock = S.ws;
     const loop = () => { if (G !== g) return; g.raf = requestAnimationFrame(loop); if (CFG.low && performance.now() - g.last < 10) return; frame(); }; /* 120Hz 폰은 60장이면 충분해요. 더 그리면 뜨거워져서 느려져요 */ g.raf = requestAnimationFrame(loop);
@@ -671,8 +671,15 @@ const Pop = (() => {
   const go2 = (o, x, y, n, v) => { const R = G.st.st.rage, q = R && (G.u.get(G.you).rage || 0); if (q) [x, y] = P.sway(x, y, n, q, R.sway); P.move(G.g, o, x * v, y * v); }; // 분노하면 서버와 똑같이 휘청거려요
   const ahead = () => { const o = { ...G.sp }; if (!G.force && G.ia) go2(o, G.ix, G.iy, G.n + 1, G.v); return o; };
   function settle() { const p = ahead(), x = G.mp.x - p.x, y = G.mp.y - p.y; G.gap = Math.hypot(x, y) > 5 ? [0, 0] : [x, y]; }
+  // 서버 소식이 끊기면: 혼자 걸어 다니지 않게 멈추고, 알려 주고, 저절로 다시 이어요
+  function alive(g) {
+    const now = performance.now(), nap = now - (g.beat || now) > 1600; g.beat = now; if (nap) g.at = now; const q = now - g.at; if (g.done || q < 1800) return;
+    if (g.fin) { if (now - g.fin > 12000 && now - (g.hiT || 0) > 5000) { g.hiT = now; tx({ a: 'hi', c: g.cid }); } return; }
+    if (!g.cut) g.wrap.append(g.cut = h('div', { class: 'pop-cut' }, '📡 연결이 잠깐 끊겼어요. 다시 잇는 중…'));
+    if (q > 4000 && now - (g.hiT || -1e9) > 9000) { g.hiT = now; if (S.ws && S.ws.readyState === 1) S.rewire(); }
+  }
   function walk(real, s) {
-    const idle = G.cnt || !(G.t > 0) || G.dead || G.done, out = []; let left = Math.min(0.6, real);
+    const idle = G.fin || G.last - G.at > 1200 || G.cnt || !(G.t > 0) || G.dead || G.done, out = []; let left = Math.min(0.6, real);
     while (left > 1e-6) { const q = Math.min(left, STEP - G.ia); left -= q; G.ia += q; if (!idle) { G.ix += G.mv[0] * s * q; G.iy += G.mv[1] * s * q; } if (G.ia < STEP - 1e-6) break;
       const x = +(G.ix / STEP).toFixed(3), y = +(G.iy / STEP).toFixed(3); G.ia = G.ix = G.iy = 0; out.push([x, y]); G.pend.push({ n: ++G.n, x, y }); if (G.sp && !G.force) go2(G.sp, x, y, G.n, G.v * STEP); }
     if (G.pend.length > 60) G.pend.splice(0, G.pend.length - 60); if (out.length && !G.done) tx({ a: 'in', n: G.n, c: G.cid, l: out });
@@ -926,12 +933,12 @@ const Pop = (() => {
   }
   window.addEventListener('dt-touch', () => { if (G && G.supS && !CFG.touch) controls(); });
   function input() {
-    if (G.spec) { const g = G; g.sender = setInterval(() => { if (G === g && !g.done && S.ws !== g.sock && S.ws && S.ws.readyState === 1) { g.sock = S.ws; tx({ a: 'hi', c: g.cid }); } }, 500); listen(window, 'keydown', (e) => { if (/^(ArrowLeft|KeyA)$/.test(e.code)) tx({ a: 'sp', d: -1 }); if (/^(ArrowRight|KeyD)$/.test(e.code)) tx({ a: 'sp', d: 1 }); }); return; }
+    if (G.spec) { const g = G; g.sender = setInterval(() => { if (G === g) alive(g); if (G === g && !g.done && S.ws !== g.sock && S.ws && S.ws.readyState === 1) { g.sock = S.ws; tx({ a: 'hi', c: g.cid }); } }, 500); listen(window, 'keydown', (e) => { if (/^(ArrowLeft|KeyA)$/.test(e.code)) tx({ a: 'sp', d: -1 }); if (/^(ArrowRight|KeyD)$/.test(e.code)) tx({ a: 'sp', d: 1 }); }); return; }
     const cv = G.view, K = { KeyW: 'u', KeyS: 'd', KeyA: 'l', KeyD: 'r' }, AR = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' }; if (CFG.walk) Object.assign(K, AR);
     const press = (e) => { const a = !K[e.code] && AR[e.code]; if (!a && e.code !== 'KeyQ') return; e.preventDefault(); if (e.repeat || isTouch()) { if (!e.repeat) fire(0, 0, false, true); return; } G.kb = true; if (G.pre && a) { if (G.pre.keep) { G.ak = {}; G.pre.keep = 0; } G.ak[a] = true; return; } if (!held()) { G.kbAt = performance.now(); G.kbN = 0; } if (a) G.ak[a] = true; else G.auto = true; if (!a && !hose()) keyShot(); };
     const lift = (e) => { const a = AR[e.code]; if (e.code === 'KeyQ') G.auto = false; if (!a || !G.ak[a]) return; if (G.pre) { if (Object.values(G.ak).filter(Boolean).length > 1) G.ak[a] = false; else G.pre.keep = 1; return; } /* 필살기를 겨누는 동안은 마지막 방향을 기억해요 */ if (!G.kbN && !hose()) keyShot(); G.ak[a] = false; }; // 톡 눌렀다 떼도 한 발은 나가요
     listen(window, 'keydown', (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; wake(); if (K[e.code]) { G.keys[K[e.code]] = true; e.preventDefault(); } press(e); if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); ready(true, e.code); } if (e.code === 'KeyE') ready('g', e.code); if (e.code === 'Escape') G.pre = null; if (e.code === 'KeyR') hyper(); }); listen(window, 'keyup', (e) => { if (K[e.code]) G.keys[K[e.code]] = false; lift(e); let_(e.code); }); listen(window, 'blur', () => { G.keys = {}; G.ak = {}; G.pre = null; G.auto = G.down = false; });
-    const g = G; g.sender = setInterval(() => { if (G !== g || g.done) return; if (S.ws !== g.sock && S.ws && S.ws.readyState === 1) { g.sock = S.ws; tx({ a: 'hi', c: g.cid }); } }, 250);
+    const g = G; g.sender = setInterval(() => { if (G !== g || g.done) return; alive(g); if (S.ws !== g.sock && S.ws && S.ws.readyState === 1) { g.sock = S.ws; tx({ a: 'hi', c: g.cid }); } }, 250);
     const pt = (e) => { const b = cv.getBoundingClientRect(); G.ms = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; }; listen(cv, 'mousemove', (e) => { if (!isTouch()) pt(e); }); listen(cv, 'mousedown', (e) => { if (isTouch()) return; wake(); pt(e); G.kb = false; if (e.button === 2) ready(true, 'mouse'); else { G.down = true; if (hose()) G.dT = 0; else shoot(false); } }); listen(window, 'mouseup', (e) => { if (e.button === 2) let_('mouse'); else G.down = false; });
     // 화면 스틱: 왼쪽은 어디든 눌러 걷기, 오른쪽은 끌어서 겨누고 놓으면 쏴요. 톡 누르면 자동 조준
     // 누른 자리가 곧 스틱 한가운데예요. 손가락이 원 밖으로 나가면 스틱이 따라와서, 어디서든 살짝만 움직여도 방향이 바뀌어요
@@ -1134,7 +1141,7 @@ const Pop = (() => {
     const back = (again) => { stop(); tab = 'home'; draw(); if (again && !room) tx({ a: 'q', mode, f: me.sel }); };
     G.wrap.append(h('div', { class: 'pop-res ' + (win ? 'win' : 'lose') }, h('div', { class: 'pop-win' }, h('h2', null, T), h('p', { class: 'pop-how' }, `${M.ic} ${M.name}`),
       d.vs ? h('p', { class: 'pop-how' }, '친선 경기라 트로피는 그대로예요') : h('div', { class: 'pop-rew' }, !M.raid && h('span', null, '🏆 ', h('b', null, (d.tr > 0 ? '+' : '') + d.tr)), h('span', null, '🎟️ 토큰 ', h('b', null, '+' + d.tok)), h('span', null, '🪙 ', h('b', null, '+' + d.coins)), d.star > 0 && h('span', null, '⭐ 첫 승리 별 토큰!')),
-      !d.vs && !d.idle && (() => { const T = P.BOX.s.tok, S0 = P.BOX.b.star, from = me.tok - d.tok + (d.box || 0) * T, bar = h('s', { style: `width:${clamp(from / T, 0, 1) * 100}%` }), cnt = h('b', null, `${from} / ${T}`), row = h('div', { class: 'bx-end' }, h('div', { class: d.box ? 'full' : '' }, h('span', null, '📦'), h('div', { class: 'bx-bar' }, bar, cnt), h('i', null, d.box ? `팡 상자 ${d.box}개!` : me.today >= P.DAYTOK ? '오늘 토큰 끝' : `${T - me.tok}개 남음`)), h('div', { class: d.big ? 'full' : '' }, h('span', null, '🎁'), starRow(d.big ? S0 : me.stars, d.star ? 1 : 0), h('i', null, d.big ? `큰 상자 ${d.big}개!` : `별 ${Math.max(0, S0 - me.stars)}개 남음`)));
+      !d.vs && !d.idle && !d.fail && (() => { const T = P.BOX.s.tok, S0 = P.BOX.b.star, from = me.tok - d.tok + (d.box || 0) * T, bar = h('s', { style: `width:${clamp(from / T, 0, 1) * 100}%` }), cnt = h('b', null, `${from} / ${T}`), row = h('div', { class: 'bx-end' }, h('div', { class: d.box ? 'full' : '' }, h('span', null, '📦'), h('div', { class: 'bx-bar' }, bar, cnt), h('i', null, d.box ? `팡 상자 ${d.box}개!` : me.today >= P.DAYTOK ? '오늘 토큰 끝' : `${T - me.tok}개 남음`)), h('div', { class: d.big ? 'full' : '' }, h('span', null, '🎁'), starRow(d.big ? S0 : me.stars, d.star ? 1 : 0), h('i', null, d.big ? `큰 상자 ${d.big}개!` : `별 ${Math.max(0, S0 - me.stars)}개 남음`)));
         setTimeout(() => { bar.style.width = (d.box ? 100 : clamp(me.tok / T, 0, 1) * 100) + '%'; cnt.textContent = `${me.tok} / ${T}`; if (d.box) setTimeout(() => { if (!bar.isConnected) return; sfx('get'); bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = clamp(me.tok / T, 0, 1) * 100 + '%'; }, 900); }, 500); return row; })(),
       !d.vs && !M.raid && me.f[d.f] && (() => { const t = me.f[d.f].tr, r = P.rankOf(t), a = P.RANKS[r - 1], b = P.RANKS[r], up = r > P.rankOf(Math.max(0, t - d.tr)); return h('div', { class: 'pl-rk' }, h('b', null, up ? `랭크 ${r} 달성!` : `랭크 ${r}`), h('u', null, h('s', { style: `width:${b ? (t - a) / (b - a) * 100 : 100}%` })), h('i', null, b ? `🏆 ${t}/${b}` : `🏆 ${t}`)); })(),
       d.ev && d.ev.got.length > 0 && h('div', { class: 'ev-res' }, d.ev.got.map((x) => h('p', null, '✅ ' + x.t, h('em', null, bead(), '+' + x.b)))),

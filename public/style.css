@@ -1340,6 +1340,7 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .pop-card .rk{position:absolute;left:6px;top:6px;min-width:24px;height:24px;border-radius:50%;background:#33244f;color:#ffd23f;font-size:12px;font-weight:900;line-height:24px;text-align:center}
 .pop-menu,.pl{height:100%;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 46px,transparent 46px 92px),radial-gradient(circle at 50% 42%,#4a7dff,#2b3fb8 55%,#1d2272)}
 .pop-menu{display:flex;flex-direction:column;color:#fff}
+.pop-cut{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:30;padding:10px 18px;border-radius:999px;background:rgba(16,14,48,.88);color:#fff;font-weight:800;font-size:15px;white-space:nowrap;pointer-events:none}
 .pop-top{display:flex;align-items:center;gap:12px;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));background:rgba(16,14,48,.45)}
 .pop-logo,.pl-top b,.pl-side b,.pl-bot b,.pl-who b,.pl-who i,.pl-add b,.pl-modes b{color:#fff;font-weight:900;text-shadow:-1px -1px 0 #14122e,1px -1px 0 #14122e,-1px 1px 0 #14122e,1px 1px 0 #14122e,0 3px 0 #14122e}
 .pop-logo{font-size:24px;letter-spacing:-1px}
