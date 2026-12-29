@@ -13,6 +13,7 @@
 <div id="scope"><canvas></canvas></div>
 <div class="hud" id="hud" hidden>
   <div id="marks"></div><div id="score"><div class="pips" id="pA"></div><b id="sA">0</b><span id="clock">0:00</span><b id="sB">0</b><div class="pips" id="pB"></div></div><canvas id="map" width="280" height="280"></canvas><div id="compass"></div><div id="deg"></div>
+  <div id="brb"><div id="cnt"><span><b id="live">16</b>생존</span><span><b id="mykill">0</b>처치</span></div><div id="zinfo"><b id="ztime"></b><span id="zfar"></span></div><div id="high"></div><div id="got"></div></div>
   <div id="cross"><b></b><b></b><b></b><b></b><u></u></div><div id="block">✕</div>
   <div id="hit"><b></b><b></b><b></b><b></b></div>
   <div id="num"></div><div id="dirs"></div>
@@ -21,21 +22,22 @@
   <div id="bottom"><div id="ammo"></div><div id="gun"></div><div id="nade"></div><div id="hp"><i></i></div></div>
   <div id="keys">Tab 총과 부착물 · G 던지기 · V 시점 · F1 설정</div>
 </div>
-<div id="hurt"></div>
+<div id="hurt"></div><div id="zone"></div>
 <div id="touch"><div id="stick"><i></i></div></div>
 <button id="use" hidden></button>
+<div id="big" hidden><div><canvas id="bigC" aria-label="큰 지도"></canvas><button id="bigX" aria-label="지도 닫기">✕</button><p>노란 네모는 자동차, 하얀 원은 다음 안전한 곳이에요. 누르면 표시가 생겨요</p></div></div>
 <div id="top" hidden><button id="bGear">부착물</button><button id="bSet">설정</button></div>
 <div class="sheet on" id="start"><div>
   <span class="beta">테스트 모드</span><h1>디톡 FPS</h1>
-  <p>배그식 조작으로 하는 5대5 폭탄전이에요. 봇 네 명과 한 팀이 되어 다섯 라운드를 먼저 이기세요. 아직 만드는 중이라 기록은 남지 않아요.</p>
+  <p>배그식 조작으로 하는 총 게임이에요. 섬에 뛰어내려 마지막까지 살아남거나, 봇 네 명과 한 팀으로 5대5 폭탄전을 하세요. 아직 만드는 중이라 기록은 남지 않아요.</p>
   <p id="lvT">상대 봇 실력</p><div id="lv"></div>
   <div class="sw" id="hands" hidden><button data-h="2">2핑거 조작</button><button data-h="3">3핑거 조작</button></div>
-  <button class="go" id="go5" disabled>불러오는 중</button><button class="go alt" id="go" disabled>불러오는 중</button>
+  <button class="go" id="goBR" disabled>불러오는 중</button><button class="go alt" id="go5" disabled>불러오는 중</button><button class="go alt" id="go" disabled>불러오는 중</button>
   <a class="exit" href="/">디톡으로 돌아가기</a><table id="help"></table>
 </div></div>
 <div class="sheet" id="gear"><div class="panel"><header><h2>총과 부착물</h2><button data-x aria-label="닫기">✕</button></header><p id="gearN"></p><div class="guns" id="guns"></div><div id="fits"></div></div></div>
 <div class="sheet" id="set"><div class="panel"><header><h2>설정</h2><button data-x aria-label="닫기">✕</button></header><div id="rows"></div><p id="rec"></p><div class="sw" id="sw"></div><a class="exit" href="/">디톡으로 돌아가기</a></div></div>
-<div class="sheet" id="end"><div><h1 id="endT"></h1><p id="endS"></p><div id="endB"></div><div class="acts"><button class="go" id="again">한 판 더</button><button class="go alt" id="toHome">처음으로</button></div></div></div>
+<div class="sheet" id="end"><div><h1 id="endT"></h1><p id="endS"></p><div id="endB"></div><div class="acts"><button class="go" id="again">한 판 더</button><button class="go alt" id="watch" hidden>구경하기</button><button class="go alt" id="toHome">처음으로</button></div></div></div>
 <div id="turn"><span>휴대폰을 옆으로 돌려 주세요</span><a class="exit" href="/">디톡으로 돌아가기</a></div>
 <script type="module" src="main.js"></script>
 </body>
