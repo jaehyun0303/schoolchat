@@ -674,7 +674,7 @@ class Match {
   }
   teamHp(t) { return this.u.filter((u) => u.team === t && !u.dead).reduce((a, u) => a + u.hp, 0); }
 
-  // ----- 보스: 먹구름 대왕 -----
+  // ----- 보스: 닥터둠 -----
   mark(u, x, y, r, t, dmg, knock) { // 빨간 동그라미로 먼저 알려 주고, 잠시 뒤에 떨어져요
     this.marks.push({ x, y, r, at: this.t + t }); this.ev.push(['tg', f2(x), f2(y), r, t]);
     this.later.push({ at: this.t + t, f: () => { if (u.dead) return; this.ev.push(['tb', f2(x), f2(y), r]); this.boom(u, { dmg, r, knock }, x, y, true); } });
@@ -682,13 +682,14 @@ class Match {
   king(u) {
     const A = u.ai, t = this.t, L = this.u.filter((o) => !o.team && !o.dead); if (this.marks.length) this.marks = this.marks.filter((q) => q.at > t); if (!L.length) { u.dx = u.dy = 0; return; }
     const near = [...L].sort((p, q) => dist(p, u) - dist(q, u))[0]; if (!A.T || A.T.dead || t > A.Tt) { A.T = this.rnd() < 0.6 ? near : L[Math.floor(this.rnd() * L.length)]; A.Tt = t + 4; }
-    const T = A.T, hp = u.hp / u.max, mad = hp < 0.5, B = P.BY.storm.atk; if (mad && !A.mad) { A.mad = true; this.ev.push(['rg', u.id]); A.at = t + 1; }
+    const T = A.T, hp = u.hp / u.max, mad = hp < 0.5, D = P.BY.storm, B = D.atk; if (mad && !A.mad) { A.mad = true; this.ev.push(['rg', u.id]); A.at = t + 1; A.inc = t + 1; }
+    if (A.inc && t >= A.inc) { A.inc = t + 24; A.stop = t + D.inc.t; A.at = t + D.inc.t + 0.8; this.marks.push({ x: u.x, y: u.y, r: D.inc.r, at: t + D.inc.t }); return this.incursion(u, D.inc); } // 화가 나면 지구를 떨어뜨려요. 24초마다 다시
     if (hp < [0.72, 0.36][A.call || 0]) { A.call = (A.call || 0) + 1; this.ev.push(['cl']); this.u.filter((o) => o.team && !o.big && o.dead).forEach((o, k) => { const an = k * 2.094 + this.rnd(); o.x = u.x + Math.cos(an) * 1.8; o.y = u.y + Math.sin(an) * 1.8; if (!P.free(this.g, o.x, o.y)) this.unstick(o); o.dead = false; o.hp = o.max; o.ammo = 1; o.kx = o.ky = 0; o.hist = []; o.fx = { safe: t + 1 }; this.ev.push(['n', o.id, f2(o.x), f2(o.y)]); }); }
     if (t < (A.stop || 0)) u.dx = u.dy = 0; else { if (++A.n % 3 === 0) this.steer(u, this.walkTo(u, T.x, T.y, 2.2)); if (u.dx || u.dy) this.smash(u.x + u.dx * 0.8, u.y + u.dy * 0.8, 0.9); } // 벽은 부수고 지나가요
     if (t < (A.at ||= 2.5)) return; const fan = (n, sp) => { if (u.dead) return; const an = Math.atan2(T.y - u.y, T.x - u.x); u.ang = an; u.seen = t; this.ev.push(['s', u.id, 'atk', f2(an)]); for (let k = 0; k < n; k++) { const q = an + (k / (n - (sp > 6 ? 0 : 1)) - 0.5) * sp; this.bullet(u, B, u.x + Math.cos(q) * 0.9, u.y + Math.sin(q) * 0.9, q, true); } };
-    const bolt = () => { for (const o of L) if (!o.dead) this.mark(u, o.x + (o.mx || 0) * 0.45, o.y + (o.my || 0) * 0.45, 1.6, 1.1, 800); };
-    let k = ['fan', 'bolt', 'slam', 'ring', 'bolt'][A.k = ((A.k ?? -1) + 1) % 5]; if (k === 'slam' && dist(near, u) > 3.4) k = 'fan'; A.at = t + (mad ? 1.6 : 2.2);
-    if (k === 'fan') fan(mad ? 7 : 5, mad ? 1.2 : 0.9); else if (k === 'ring') { A.stop = t + 0.5; fan(mad ? 18 : 14, 6.2832); } else if (k === 'slam') { A.stop = t + 1.3; this.mark(u, u.x, u.y, 3.6, 1.2, 1300, 1.6); } else { A.stop = t + 0.6; bolt(); if (mad) this.later.push({ at: t + 0.6, f: () => { if (!u.dead) bolt(); } }); }
+    const bolt = () => { for (const o of L) if (!o.dead) this.mark(u, o.x + (o.mx || 0) * 0.45, o.y + (o.my || 0) * 0.45, D.erupt.r, D.erupt.t, D.erupt.dmg); };
+    let k = ['fan', 'bolt', 'slam', 'ring', 'spirit', 'bolt'][A.k = ((A.k ?? -1) + 1) % 6]; if (k === 'slam' && dist(near, u) > 3.4) k = 'fan'; A.at = t + (mad ? 1.6 : 2.2);
+    if (k === 'fan') fan(mad ? 7 : 5, mad ? 1.2 : 0.9); else if (k === 'ring') { A.stop = t + 0.5; fan(mad ? 18 : 14, 6.2832); } else if (k === 'slam') { A.stop = t + 1.3; this.mark(u, u.x, u.y, D.slam.r, D.slam.t, D.slam.dmg, D.slam.knock); } else if (k === 'spirit') { const an = Math.atan2(T.y - u.y, T.x - u.x); A.stop = t + 0.4; u.ang = an; this.ev.push(['s', u.id, 'atk', f2(an)]); for (let q = 0; q < D.spirit.n; q++) { const w = an + (q - 1) * 0.6; this.bullet(u, D.spirit, u.x + Math.cos(w), u.y + Math.sin(w), w, true); } } else { A.stop = t + 0.6; bolt(); if (mad) this.later.push({ at: t + 0.6, f: () => { if (!u.dead) bolt(); } }); }
   }
 
   // ----- 로봇 -----

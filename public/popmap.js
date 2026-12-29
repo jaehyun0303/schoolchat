@@ -55,8 +55,9 @@
   const BY = Object.create(null); [...F, ...ADM, ...SOON].forEach((x, i) => { x.i = i; BY[x.id] = x; });
   // 보스 레이드에 나오는 상대. 사람이 고를 수는 없어요 (hp는 1레벨 셋이 싸울 때 기준)
   const CREW = [
-    { id: 'storm', name: '먹구름 대왕', rar: 4, role: '보스', say: '천둥을 몰고 다니는 구름 나라 심술쟁이', boss: 1, big: 1.1, hp: 130000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
-    { id: 'stormling', name: '꼬마 번개구름', rar: 0, role: '보스', say: '대왕을 졸졸 따라다녀요', hp: 1700, spd: 2.6, rel: 2.2, atk: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, need: 1e9, sup: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, gad: [], stars: [] }
+    // 보스 레이드의 보스(storm)는 닥터둠, 부하(stormling)는 마녀예요. 관리자의 닥터둠(doom)과는 숫자가 달라요
+    { id: 'storm', name: '닥터둠', rar: 5, role: '보스', say: '지구까지 끌어당기는 초록 마법의 지배자', boss: 1, erupt: { r: 1.6, t: 1.1, dmg: 800 }, slam: { r: 3.6, t: 1.2, dmg: 1300, knock: 1.6 }, inc: { r: 6, t: 2.6, dmg: 1800 }, spirit: { k: 'spirits', n: 3, dmg: 150, sp: 6, range: 10, r: 0.34, home: 5, thru: 1, mk: 3, curse: { t: 3, dps: 100 } }, big: 1.1, hp: 140000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
+    { id: 'stormling', name: '마녀', rar: 0, role: '보스', say: '닥터둠이 부르면 나타나요', hp: 1700, spd: 2.6, rel: 2.2, atk: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, need: 1e9, sup: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, gad: [], stars: [] }
   ]; for (const x of CREW) BY[x.id] = x;
   // 안개 공격: 멀리 겨눌수록 길고 좁은 부채꼴 [거리, 절반 각도(라디안), k]. flour_vfx3d.js의 FAN(k)와 같은 식이에요. k는 다섯 단계 (화면이 미리 만들어 둘 수 있게)
   const mist = (a, len) => { const k = Math.round(Math.max(0, Math.min(1, (len - a.near) / (a.range - a.near))) * 4) / 4; return [a.near + (a.range - a.near) * k, a.h + (a.h2 - a.h) * k, k]; };
@@ -187,7 +188,7 @@
   };
   for (const k in MODES) { MODES[k].id = k; MODES[k].teams = MODES[k].teams || 2; MODES[k].n = MODES[k].team * MODES[k].teams; MODES[k].surv = MODES[k].team < 3; }
   // 보스 레이드는 서로 싸우는 모드가 아니라서 모드 목록(퀘스트, 친선 전투)을 훑을 때는 안 나와요
-  Object.defineProperty(MODES, 'raid', { value: { id: 'raid', raid: 1, name: '보스 레이드', ic: '⛈️', team: 3, teams: 1, n: 3, surv: false, time: 180, th: 3, how: '셋이 먹구름 대왕을 쓰러뜨려요. 빨간 동그라미는 피해요! 셋이 한꺼번에 쓰러지면 져요' } });
+  Object.defineProperty(MODES, 'raid', { value: { id: 'raid', raid: 1, name: '보스 레이드', ic: '🦹', team: 3, teams: 1, n: 3, surv: false, time: 180, th: 3, how: '셋이 닥터둠을 쓰러뜨려요. 빨간 동그라미는 피하고, 지구가 떨어지면 멀리 도망가요! 셋이 한꺼번에 쓰러지면 져요' } });
 
   // ----- 맵: '.' 바닥 '#' 벽 'B' 안 부서지는 벽 '"' 풀숲 '~' 물 'x' 힘 상자 -----
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
