@@ -105,10 +105,10 @@ const Pop = (() => {
       await Promise.all(SKN.LIST.filter((x) => x.f === id && !x.glb).map(async (x) => { try { const t = await new THREE.TextureLoader().loadAsync(`/pop/${c.file.replace('.glb', '')}${x.id.slice(id.length)}.jpg`); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; MD[id].skins[x.id] = new THREE.MeshLambertMaterial({ map: t }); } catch { console.warn('스킨 그림을 못 불러왔어요', x.id); } }));
     }));
   })().catch((e) => { console.warn('팡이 모델을 못 불러왔어요', e); mdJob = null; }));
-  function buildModel(d, sk) {
+  function buildModel(d, sk, lite) {
     const g = new THREE.Group(), inner = new THREE.Group(), o = SKEL.clone(d.scene), mix = new THREE.AnimationMixer(o); o.scale.setScalar(d.size); inner.add(o); g.add(inner);
     const act = (c) => { const a = mix.clipAction(c); a.play(); return a; }, idle = act(d.idle), run = act(d.run), bone = (n, m) => o.getObjectByName('mixamorig' + n) || o.getObjectByName(m) || (d.names && o.getObjectByName(d.names[n])); run.setEffectiveWeight(0); idle.time = Math.random() * d.idle.duration;
-    const D = { inner, feet: [], hands: [], face: d.face, eye: d.eye, mix, idle, run, w: 0, sw: 9, o, toss: d.toss, arm: bone('RightArm', 'R_Upperarm'), fore: bone('RightForeArm', 'R_Forearm'), hand: bone('RightHand', 'R_Hand'), spine: bone('Spine1', 'Spine01') }; if (d.strike) { D.strike = d.strike; D.bones = {}; o.traverse((x) => { if (x.isBone) D.bones[x.name] = x; if (x.name === 'by_cup') D.cup = x; if (x.name === 'by_bow') D.bow = x; }); if (d.wake) d.wake(THREE, D); } if (d.skins[sk]) { o.traverse((x) => { if (x.isSkinnedMesh) x.material = d.skins[sk]; }); props(o, { head: bone('Head', 'Head'), body: D.spine }, PROPS[sk] || []); } if (d.bomb) bombHead(D, bone('Head'), d.bomb); g.userData = D; animate(D, 0, 0); return g;
+    const D = { inner, low: !!(lite || CFG.low || (G && G.lite)), feet: [], hands: [], face: d.face, eye: d.eye, mix, idle, run, w: 0, sw: 9, o, toss: d.toss, arm: bone('RightArm', 'R_Upperarm'), fore: bone('RightForeArm', 'R_Forearm'), hand: bone('RightHand', 'R_Hand'), spine: bone('Spine1', 'Spine01') }; if (d.strike) { D.strike = d.strike; D.bones = {}; o.traverse((x) => { if (x.isBone) D.bones[x.name] = x; if (x.name === 'by_cup') D.cup = x; if (x.name === 'by_bow') D.bow = x; }); if (d.wake) d.wake(THREE, D); } if (d.skins[sk]) { o.traverse((x) => { if (x.isSkinnedMesh) x.material = d.skins[sk]; }); props(o, { head: bone('Head', 'Head'), body: D.spine }, PROPS[sk] || []); } if (d.bomb) bombHead(D, bone('Head'), d.bomb); g.userData = D; animate(D, 0, 0); return g;
   }
   // 변신하면 머리만 폭탄으로 바뀌어요: 머리뼈를 아주 작게 줄여 원래 머리를 숨기고, 같은 자리에 폭탄을 붙여요
   function bombHead(D, head, at) {
@@ -143,7 +143,7 @@ const Pop = (() => {
     for (const [b, c] of [[D.arm, D.fore], [D.fore, D.hand]]) { const wq = b.getWorldQuaternion(new Q()), dir = c.getWorldPosition(new V()).sub(b.getWorldPosition(new V())).normalize(), turn = new Q().slerp(new Q().setFromUnitVectors(dir, to), k); b.quaternion.copy(b.parent.getWorldQuaternion(new Q()).invert().multiply(turn.multiply(wq))); b.updateWorldMatrix(false, true); }
   }
   function build(id, sk, lite) {
-    if (MD[sk] || MD[id]) return buildModel(MD[sk] || MD[id], sk);
+    if (MD[sk] || MD[id]) return buildModel(MD[sk] || MD[id], sk, lite);
     const g = new THREE.Group(), G2 = lite ? { ...shapes(), s: shapesLow().s } : shapes(), inner = new THREE.Group(); g.add(inner);
     const put = (q, to = inner) => { const m = new THREE.Mesh(G2[q[0]], mat(q[1], q[11])); m.position.set(q[2], q[3], q[4]); m.scale.set(q[5], q[6], q[7]); if (q[8] || q[9] || q[10]) m.rotation.set(q[8] || 0, q[9] || 0, q[10] || 0); m.castShadow = true; to.add(m); return m; };
     LOOK[id].forEach((q) => put(q)); const [y, z] = EYE[id], dm = id === 'doom' || id === 'storm', dk = id === 'shadow' || dm;

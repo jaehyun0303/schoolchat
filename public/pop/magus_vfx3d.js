@@ -13,6 +13,7 @@
 //   mgs_bolt    { r:1 }                 [반복] 되돌려 쏘는 룬 탄환. 위치와 방향은 게임이 움직임
 //   mgs_rune    { r:1.25, delay:1.1 }   1스타파워. 평타 끝자리에 남았다가 delay초 뒤 폭발
 //   mgs_orbit   { count:1~3 }           [반복] 2스타파워. 몸 주위를 도는 룬. 개수가 바뀌면 다시 만들기
+//   mgs_hand    { r:0.3 }               [반복] 손바닥 앞 마법진. 손에 붙이기. fx.flare(0~1)로 기술을 쓸 때 커지고 밝아짐
 //   mgs_guard                           룬 하나가 깨지며 피해를 막는 순간
 // ───────── 공통 도구 (외부 파일, 조명, 후처리 없음. 무늬는 코드로 만든 노이즈 한 장) ─────────
 let _tex = null, _ref = 0;
@@ -396,6 +397,17 @@ export const EFFECTS = {
       bills(K, many(K.n(10, 5), () => ({ k: 'spark', p: pol(R() * 6.283, 0.85, 0.6 + 0.7 * R()), d: [0, 0.5, 0], s: 0.026, t: R(), l: 0.5, b: R() < 0.5 })), { loop: 1, g: 0 });
     });
     return fin(K, [], true);
+  },
+  // 손바닥 앞에 늘 떠 있는 작은 마법진. 원점 = 손바닥, 앞 = +Z. 세 겹이 따로 돌고 룬과 불똥이 흘러나온다
+  mgs_hand: (THREE, opt) => {
+    const K = make(THREE, opt, { r: 0.3, seed: 23 }, GD, CY), r = K.o.r, R = K.rnd, FL = { value: 0 };
+    solo(K, 1, () => {
+      circ(K, { r, c: [0, 0, 0], tilt: 0, gap: r * 0.16, dz: r * 0.07, thick: 2, spin: 1.3, sc: `1.+.03*sin(uT*2.6)+.32*uF`, hot: `.22+.12*sin(uT*3.1)+.75*uF`, order: 9 });
+      glyphs(K, many(K.n(5, 2), (i) => { const a = (i + R() * 0.5) / 5 * 6.283; return { p: [Math.cos(a) * r * 0.75, Math.sin(a) * r * 0.75, r * 0.2], d: [Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 + r * 0.5, r * 0.7], s: r * 0.17, t: i * 0.36, l: 1.8, b: i % 2 }; }), { loop: 1 });
+      bills(K, many(K.n(8, 3), () => { const a = R() * 6.283; return { k: 'spark', p: [Math.cos(a) * r, Math.sin(a) * r, 0], d: [-Math.sin(a) * r * 0.7, Math.cos(a) * r * 0.7 + r * 0.4, r * 0.3], s: r * 0.045, t: R(), l: 0.7, b: R() < 0.35 }; }), { loop: 1, g: 0 });
+    });
+    for (const m of K.group.children) { m.material.uniforms.uF = FL; m.material.vertexShader = 'uniform float uF;' + m.material.vertexShader; m.material.fragmentShader = 'uniform float uF;' + m.material.fragmentShader; }
+    const e = fin(K, [], true); e.flare = (v) => { FL.value = v; }; return e;
   },
   // 수호 룬 하나가 깨지며 막아 줄 때 (몸 위치)
   mgs_guard: (THREE, opt) => {

@@ -1,6 +1,7 @@
 // 가디언 소서러 모델: 뒤틀린 나무 지팡이를 든 수염 난 마법사. 모양, 뼈대, 동작을 모두 여기서 만들어요 (모델 파일 없음)
 // 앞 = +z, 왼쪽 = +x. 지팡이는 왼손(+x), 마법은 오른손(-x)으로 써요. 처음 자세에서 뼈가 돌아가 있지 않아서 동작은 각도(라디안)만 적으면 돼요
 import { Bag, pack } from './captain.js';
+import { EFFECTS } from './magus_vfx3d.js';
 const JOINT = { // 이름: [부모, x, y, z]
   Hip: [null, 0, 0.78, 0], Torso: ['Hip', 0, 0.88, 0], Head: ['Torso', 0, 1.33, 0.02], Cape: ['Torso', 0, 1.3, -0.15], Cloth: ['Hip', 0, 0.86, 0.19], Skirt_L: ['Hip', 0.1, 0.86, 0], Skirt_R: ['Hip', -0.1, 0.86, 0],
   Arm_L: ['Torso', 0.35, 1.23, 0], Fore_L: ['Arm_L', 0.47, 0.98, 0], Staff: ['Fore_L', 0.5, 0.7, 0.03], Arm_R: ['Torso', -0.35, 1.23, 0], Fore_R: ['Arm_R', -0.47, 0.98, 0], Hand_R: ['Fore_R', -0.49, 0.76, 0.01],
@@ -36,14 +37,12 @@ function staff(THREE, B, m) {
   B.put(new THREE.TorusGeometry(0.032, 0.012, 6, 12), C.gold, [0.01, -0.37, 0], undefined, [Math.PI / 2, 0, 0], { ...o, line: 0.005 });
   B.put(new THREE.ConeGeometry(1, 1, 5, 1).rotateX(Math.PI), 0x6fdcff, [0.012, -0.61, 0], [0.036, 0.48, 0.022], undefined, { ...o, line: 0.007, glow: 0.85, tone: (v) => (v.y < 0 ? 0xf0feff : 0x6fdcff) }); B.put(new THREE.OctahedronGeometry(1), 0xb8f6ff, [-0.02, -0.42, 0.01], [0.026, 0.07, 0.02], [0, 0, 0.35], { ...o, line: 0.004, glow: 0.8 });
 }
-// ----- 손 앞에 떠 있는 금빛 마법진. 앞 = -z -----
-function circle(THREE, B, at) {
-  const m = new THREE.Matrix4().makeTranslation(...at), o = { m, line: 0, glow: 1 }, ring = (r, w, c) => B.put(new THREE.TorusGeometry(r, w, 4, 40), c, undefined, [1, 1, 0.6], undefined, o), b = new THREE.BoxGeometry(1, 1, 1);
-  ring(0.27, 0.0075, C.gold); ring(0.222, 0.005, C.pale); ring(0.125, 0.005, C.ice); ring(0.06, 0.006, C.ice);
-  for (const s of [0, Math.PI]) for (let i = 0; i < 3; i++) { const a = s + Math.PI / 2 + i * 2.0944, c = a + 2.0944, x = Math.cos(a) * 0.222, y = Math.sin(a) * 0.222, x2 = Math.cos(c) * 0.222, y2 = Math.sin(c) * 0.222; B.put(b, C.pale, [(x + x2) / 2, (y + y2) / 2, 0], [0.007, Math.hypot(x2 - x, y2 - y), 0.007], [0, 0, Math.atan2(y2 - y, x2 - x) - Math.PI / 2], o); }
-  for (let i = 0; i < 12; i++) { const a = i * 0.5236; rune(THREE, B, i, [Math.cos(a) * 0.246, Math.sin(a) * 0.246, 0], 0.03, [0, 0, a - Math.PI / 2], C.gold, o); }
+// ----- 손 앞에 떠 있는 금빛 마법진: 모형이 아니라 이펙트예요. 사람마다 하나씩 붙이고, 기술을 쓰면 커지면서 밝게 타올라요 -----
+export function wake(THREE, D) {
+  const hand = D.bones.Hand_R, fx = EFFECTS.mgs_hand(THREE, { r: 0.27, low: D.low }), o = fx.object, off = Math.random() * 9; o.position.set(0, -0.09, -0.12); o.rotation.y = Math.PI; hand.add(o); let was = 0, t = off, k = 0;
+  const tick = () => { const now = performance.now(), dt = Math.min(0.1, was ? (now - was) / 1000 : 0); if (was && dt < 0.002) return; was = now; k += ((D.mv ? 1 : 0) - k) * (1 - Math.exp(-dt * (D.mv ? 22 : 5))); t += dt * (1 + k * 2.5); fx.flare(k); fx.update(t); };
+  o.children[0].onBeforeRender = tick; fx.update(t);
 }
-
 function sculpt(THREE) {
   const P = {}; for (const n of NAMES) P[n] = new Bag(THREE); const ball = new THREE.SphereGeometry(1, 14, 9), low = new THREE.SphereGeometry(1, 9, 6), box = new THREE.BoxGeometry(1, 1, 1), V = (a) => new THREE.Vector3(...a), Y = V([0, 1, 0]);
   const tube = (B, a, b, ra, rb, col, o = {}, seg = 10) => { const d = V(b).sub(V(a)), L = d.length(), g = new THREE.CylinderGeometry(rb, ra, L, seg, 1, !!o.open), q = new THREE.Quaternion().setFromUnitVectors(Y, d.normalize()), m = new THREE.Matrix4().compose(V(a).add(V(b)).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, o.flat || 1)); B.put(g, col, undefined, undefined, undefined, { ...o, m }); };
@@ -114,7 +113,7 @@ function sculpt(THREE) {
     const at = (u, v, t) => { const w = 0.27 + v * 0.26, L = v > 0.99 ? Math.cos(u * 9) * 0.035 - Math.abs(u) ** 3 * 0.07 : 0; return [u * w, 1.33 - v * 0.98 + L - (1 - u * u) * 0.03 * v, -0.15 - v * 0.19 - (1 - u * u) * 0.06 + Math.sin(u * 9.5) * 0.032 * v + Math.abs(u) ** 3 * 0.09 + t]; };
     cloth(THREE, P.Cape, at, rim(0.1, 12), [...steps(0, 0.9, 7), 1], (u, v) => (v > 0.9 || Math.abs(u) > 0.9 ? C.gold : v > 0.62 ? 0x55307f : C.purple), 0x331a55, 0.014); let k = 0; for (const u of [-0.7, -0.35, 0, 0.35, 0.7]) { const p = at(u, 0.8, -0.012); rune(THREE, P.Cape, k++, p, 0.1, [0.19, Math.PI, 0], C.gold); } for (const s of [1, -1]) for (const v of [0.3, 0.5]) { const p = at(s * 0.76, v, -0.012); rune(THREE, P.Cape, k++, p, 0.075, [0.19, Math.PI, 0], C.gold); }
   }
-  staff(THREE, P.Staff, new THREE.Matrix4().makeTranslation(...JOINT.Staff.slice(1))); circle(THREE, P.Hand_R, [-0.49, 0.67, -0.12]); return P;
+  staff(THREE, P.Staff, new THREE.Matrix4().makeTranslation(...JOINT.Staff.slice(1))); return P;
 }
 
 function skin(THREE) { // 눈, 가슴 무늬, 구슬, 마법진은 스스로 빛나요
@@ -125,7 +124,7 @@ function skin(THREE) { // 눈, 가슴 무늬, 구슬, 마법진은 스스로 빛
 export function prep(THREE) {
   const P = sculpt(THREE), S = new THREE.Group(), B = {}, M = skin(THREE);
   for (const n of NAMES) { const [pa, x, y, z] = JOINT[n], b = B[n] = new THREE.Bone(), q = pa ? JOINT[pa] : [0, 0, 0, 0]; b.name = n; b.position.set(x - q[1], y - q[2], z - q[3]); (pa ? B[pa] : S).add(b); const m = new THREE.Mesh(pack(THREE, P[n], [x, y, z]), M); m.castShadow = true; m.frustumCulled = false; b.add(m); }
-  return { scene: S, idle: clip(THREE, 'idle', 2.8, 16, idle), run: clip(THREE, 'run', 0.72, 16, run), strike };
+  return { scene: S, idle: clip(THREE, 'idle', 2.8, 16, idle), run: clip(THREE, 'run', 0.72, 16, run), strike, wake };
 }
 
 // ----- 동작 -----
