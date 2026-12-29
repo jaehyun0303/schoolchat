@@ -486,3 +486,5 @@ export const EFFECTS = {
     return fin(K, [], true);
   },
 };
+// 다른 이펙트 파일(cyborg_vfx3d.js)도 같이 쓰는 도구
+export const TOOLS = { C, make, stage, fin, bills, boom, ring, floor, debris, fling, rockGeo, ribbon, plasma, toy, parts, rod, rbox, many, f3, pol, pop, addF, SCORCH };

@@ -22,7 +22,9 @@
   f('tteok', '감마거인', 2, '탱커', '운석에서 깨어난 바위 거인! 두 팔로 쿵쿵쿵 내려찍어요', 7500, 3.25, 1.3, { k: 'slam', dmg: 440 / 1.4, burst: 3, gap: 0.26, wait: 0.16, range: 2.6, ang: 85 }, 5600, { k: 'jump', name: '운석 낙하', dmg: 1000, range: 7.5, r: 2.6, t: 0.95, brk: 1, knock: 1.1, roar: { wait: 0.4, dmg: 500, r: 3.8, slow: 0.35 } }, { t: '긴 팔: 평타가 더 멀리 닿고, 체력이 40%보다 적으면 빨라져요', rng: 1.25, quick: [0.4, 1.3] });
   f('horn', '나팔이', 2, '돌격', '뿌우— 소리로 밀어내고 벽 뒤까지 울려요', 4500, 3.15, 1.65, { k: 'arc', dmg: 880, range: 4, ang: 55, knock: 0.7 }, 5600, { k: 'aura', name: '응원가', r: 5.5, heal: 700, spd: 1.35, shield: 0.25, t: 4.5 }, { t: '긴 숨: 소리가 더 멀리 가요', rng: 1.15 });
   f('stapler', '호치', 2, '사수', '철침을 촤르르 — 많이 맞힐수록 아파요', 3600, 2.65, 1.38, { k: 'shot', dmg: 142, burst: 7, gap: 0.06, spread: 6, sp: 13, range: 7.8, r: 0.17 }, 5000, { k: 'turret', name: '꼬마 호치키스', hp: 3200, dmg: 180, rate: 0.35, range: 6.5 }, { t: '철침 상자: 더 빨리 다시 쏴요', rel: 0.86 });
-  f('magnet', '자석이', 3, '탱커', '쇠구슬을 굴리고, 필살기로 모두 끌어당겨요', 6600, 2.3, 2.1, { k: 'shot', dmg: 1150, sp: 8, range: 5.5, r: 0.45 }, 5800, { k: 'pull', name: '찰싹!', dmg: 700, r: 5.5 }, { t: '튼튼한 쇠: 체력이 늘어요', hp: 1.12 });
+// 사이보그맨: 자석이 자리(magnet)를 이어받았어요. 숫자는 최고 레벨 기준 ÷ 1.4
+  //   수트(모드) 네 벌은 아래 BY.magnet.modes에 있어요. 필살기와 가젯 1은 다른 수트 가운데 하나로 갈아입어요(무작위). sup.dmg = 벗은 수트가 하는 일의 세기(배)
+  f('magnet', '사이보그맨', 4, '변신', '수트 네 벌을 갈아입으며 싸우는 조종사! 벗어 둔 수트도 끝까지 싸워요', 7400 / 1.4, 3.0, 1.6, { k: 'shot', dmg: 1550 / 1.4, sp: 22, range: 6.5, r: 0.26, pierce: 1, mk: 20 }, 4700, { k: 'swap', name: '수트 체인지', dmg: 1, r: 3 }, { t: '튼튼한 프레임: 체력이 늘어요', hp: 1.08 });
   f('cotton', '솜사', 3, '지원', '솜사탕 구름이 적을 느리게, 친구를 튼튼하게', 4100, 2.9, 1.6, { k: 'shot', dmg: 860, sp: 8.5, range: 7, r: 0.45, slow: 0.3, heal: 700 }, 4800, { k: 'turret', name: '솜사탕 기계', hp: 3400, healr: 380, rate: 1, range: 4 }, { t: '달콤해: 필살기가 빨리 차요', sup: 1.25 });
   f('compa', '콤파', 3, '암살', '한 발로 빙글 돌며 주위를 모두 베어요', 5000, 3.45, 1.28, { k: 'arc', dmg: 860, range: 2.4, ang: 360 }, 5600, { k: 'spin', name: '끝없는 동그라미', t: 3, r: 2.4, dps: 1250, spd: 1.3 }, { t: '매끈한 바늘: 더 빨라져요', spd: 1.07 });
   f('froggy', '플라즈마 프로기', 3, '사수', '플라즈마 구체를 쏴요. 세 번째 공격마다 적들이 전기로 이어져서 함께 감전돼요', 5600, 3.3, 1.6, { k: 'shot', dmg: 820, sp: 11, range: 6.8, r: 0.36, link: 1 }, 5800, { k: 'pond', name: '개구리 연못', range: 4.5, r: 3.2, t: 6, atk: { k: 'dash', dmg: 700, range: 3.4, sp: 15, r: 0.75, link: 1 } }, { t: '고압 전류: 감전이 더 아파요', shock: 1.3 });
@@ -83,7 +85,7 @@
     tteok: [{ t: '붙잡아 쿵!: 돌진해서 부딪힌 적을 붙잡아 내려찍어요', k: 'seize', aim: 1, range: 5, sp: 15, r: 0.6, s: 0.6, dmg: 800 }, { t: '벽 뽑아 던지기: 둘레의 벽을 3개까지 뽑아 던져요', k: 'hurl', aim: 1, range: 6.5, n: 3, near: 2.8, dmg: 400, r: 1.3, up: 0.35, fly: 0.6 }, { t: '끓는 분노: 때리거나 맞으면 분노가 차서 세지지만, 조종하기 어려워져요', rage: { dmg: 0.4, brk: 0.6, cool: 0.2, sway: 0.75, miss: 0.45 } }, '감마 대폭발'],
     horn: [O('빵!: 둘레를 크게 밀어내요', 3, 350, { knock: 2.2 }), V('행진곡: 3초 동안 빨라져요', 3, 1.35), { t: '우렁차게: 공격이 세져요', dmg: 1.08 }, '오케스트라'],
     stapler: [L('철침 갈기: 총알을 바로 모두 채워요'), Q('찰칵 구르기: 짧게 굴러가요', 3.2, 300), { t: '긴 철침: 사거리가 길어져요', rng: 1.1 }, '왕 호치키스'],
-    magnet: [U('살짝 당기기: 가까운 상대를 끌어당겨요', 3.6), D('자석 방패: 2.5초 동안 덜 아파요', 2.5, 0.5), { t: '쇳가루: 상대를 쓰러뜨리면 체력 1500 회복', kill: 1500 }, '초강력 자석'],
+    magnet: [{ t: '긴급 환복: 바로 다른 수트로 갈아입어요. 벗은 수트의 효과도 그대로 나와요', k: 'swap', dmg: 1 }, { t: '꼬마 수트: 레이저를 쏘는 작은 수트를 불러요. 12초 동안 따라다녀요 (체력 2500, 공격 450, 최고 레벨 기준)', k: 'drone', hp: 2500 / 1.4, dmg: 450 / 1.4, rate: 0.9, range: 6, spd: 3.4, s: 12 }, { t: '보조 배터리: 필살기가 빨리 차요', sup: 1.2 }, '오버클럭'],
     cotton: [H('솜사탕 한 입: 체력 1200 회복', 1200), Z('구름 깔기: 겨눈 바닥에 구름을 깔아 상대를 느리게 해요 (톡 누르면 발밑)', 2.8, 4, 100, 0.45), { t: '폭신폭신: 체력이 늘어요', hp: 1.12 }, '무지개 솜사탕'],
     compa: [Q('콕 돌진: 벽을 지나 돌진해요', 3.6, 500), D('둥근 방패: 2초 동안 덜 아파요', 2, 0.5), { t: '돌고 돌기: 때리면 체력을 조금 채워요', leech: 0.1 }, '원의 달인'],
     froggy: [Q('폴짝: 벽을 넘어 뛰어요', 3.6, 400), W('과충전: 4초 동안 공격이 세져요', 4, 1.25), { t: '미끌미끌: 필살기를 쓰면 체력 1200 회복', supHeal: 1200 }, '천둥 연못'],
@@ -100,6 +102,14 @@
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
   };
   BY.shadow.meter = 5200 / 1.4;
+  // 사이보그맨의 수트. atk 그 수트의 공격(rel 다시 채우는 시간) · out 그 수트를 벗을 때 · use 로봇이 갈아입는 거리
+  //   cleave 앞으로 곧게 내려베기(w 너비) · hammer 앞쪽 at칸을 내려찍기 · out.k: blast 남은 수트가 터져요, rain 로켓이 쏟아져요, burst 둘레로 에너지, ram 벗은 수트가 달려들어 싸워요
+  BY.magnet.modes = [
+    { name: '레이저 모드', ic: '🔷', hp: 7400 / 1.4, atk: BY.magnet.atk, use: 3, out: { k: 'blast', dmg: 2600 / 1.4, r: 3, wait: 0.7, knock: 1, brk: 1 } },
+    { name: '로켓 모드', ic: '🚀', hp: 5600 / 1.4, atk: { k: 'shot', own: 1, dmg: 0, sp: 12, range: 9.8, r: 0.3, rel: 2.8, mk: 21, blast: { dmg: 2000 / 1.4, r: 1.6 } }, use: 5, out: { k: 'rain', dmg: 800 / 1.4, r: 1.5, n: 12, wait: 0.55, gap: 0.12, far: 5, fly: 0.6 } },
+    { name: '에너지 블레이드 모드', ic: '⚔️', hp: 6500 / 1.4, atk: { k: 'cleave', own: 1, dmg: 1700 / 1.4, range: 5.2, w: 1.5, wait: 0.22, rel: 1.2 }, use: 3.4, out: { k: 'burst', dmg: 1800 / 1.4, r: 4, wait: 0.3, knock: 1.2 } },
+    { name: '해머 모드', ic: '🔨', hp: 8000 / 1.4, atk: { k: 'hammer', own: 1, dmg: 1800 / 1.4, range: 3.3, at: 1.9, r: 1.4, wait: 0.42, rest: 0.45, rel: 1.75, stun: 0.5 }, use: 7, out: { k: 'ram', hp: 4000 / 1.4, dmg: 800 / 1.4, rate: 0.7, range: 1.5, spd: 4.6, s: 6 } }
+  ];
   for (const x of [...F, ...SOON]) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
   Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.95 }] });
   Object.assign(BY.doom, { stars: [BY.doom.star, { t: '생명 흡수: 공격이 맞을 때마다 준 피해의 25%만큼 체력을 빼앗아요', leech: 0.25 }], hyper: '둠의 심판', gad: [
@@ -236,7 +246,7 @@
   // ----- 움직임 (서버와 화면이 똑같이 써요) -----
   const HALF = 0.36;
   // 오토에임: 거리 안에서 제일 가까운 상대. g(맵)를 주면 벽에 안 가린 상대를 먼저 골라요. 서버와 화면이 같이 써서 표시와 실제가 같아요
-  const straight = (a) => (a.k === 'shot' && !a.bounce && !a.brk) || a.k === 'slash' || (a.k === 'dash' && !a.brk) || a.k === 'hose';
+  const straight = (a) => (a.k === 'shot' && !a.bounce && !a.brk) || a.k === 'slash' || a.k === 'cleave' || a.k === 'hammer' || (a.k === 'dash' && !a.brk) || a.k === 'hose';
   const clear = (g, a, b) => { const n = Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) / 0.3); for (let i = 1; i < n; i++) { const c = (g[Math.floor(a.y + (b.y - a.y) * i / n)] || [])[Math.floor(a.x + (b.x - a.x) * i / n)]; if (c !== '~' && c !== 'S' && solid(c)) return false; } return true; };
   const nearest = (me, list, rg, g) => { let best = null, bs = 1e9; for (const o of list) { const d = Math.hypot(o.x - me.x, o.y - me.y); if (d >= rg) continue; const s = d + (g && !clear(g, me, o) ? 100 : 0); if (s < bs) { bs = s; best = o; } } return best; };
   // 겨눠서 놓는 것(포탑, 장판, 고목)은 이만큼 멀리까지

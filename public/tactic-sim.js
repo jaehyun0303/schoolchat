@@ -24,7 +24,7 @@
     ['quill', '피터퀼', 2, 'gun', ['space', 'gun'], '은하 난사', { k: 'volley', n: 6, p: 0.38 }, '적 6명에게 마구 쏴요'],
     ['horn', '나팔이', 2, 'brute', ['make', 'rush'], '응원가', { k: 'cheer', as: 0.3, t: 4, p: 0.5 }, '우리 편 모두의 공격이 빨라져요'],
     ['stapler', '호치', 2, 'gun', ['pen', 'gun'], '꼬마 호치키스', { k: 'staple', n: 9, p: 0.6, as: 0.5, t: 3 }, '철심 9발을 다다다 박고, 3초 동안 빨리 쏴요'],
-    ['magnet', '자석이', 3, 'tank', ['make', 'tank'], '찰싹!', { k: 'pull', p: 0.7, stun: 1.3 }, '가장 먼 적을 끌어와 기절시켜요'],
+    ['magnet', '사이보그맨', 3, 'tank', ['make', 'tank'], '해머 내려찍기', { k: 'stamp', r: 1, p: 0.8, stun: 1.3, shield: 0.2, at: 0.42 }, '해머 수트로 앞을 내려찍어 적들을 기절시키고 보호막을 얻어요'],
     ['cotton', '솜사', 3, 'help', ['snack', 'help'], '솜사탕 기계', { k: 'heal', n: 4, p: 0.9, shield: 1 }, '우리 편 4명을 치료하고 보호막을 줘요'],
     ['tteok', '감마거인', 3, 'tank', ['space', 'tank'], '운석 낙하', { k: 'leap', r: 1, p: 0.85, stun: 1.2 }, '적이 모인 곳에 뛰어내려 기절시켜요'],
     ['compa', '콤파', 3, 'sneak', ['pen', 'sneak'], '끝없는 동그라미', { k: 'sweep', r: 1, p: 1.15 }, '빙글 돌며 둘레의 적을 베어요'],
@@ -48,7 +48,7 @@
   // public/pop/ditok_vfx3d.js의 fx.hits와 똑같아요 (test/tactic.js가 둘을 맞대 봐요). d는 화면 거리, i는 몇 번째
   const HIT = {
     pencil: (d, i) => i * 0.12 + 0.05 + Math.min(0.22, 0.06 + d * 0.03), stapler: (d, i) => i * 0.065 + 0.04 + Math.min(0.16, 0.05 + d * 0.02),
-    bulb: (d, i) => 0.12 + i * 0.12 + 0.07, cotton: (d, i) => 0.1 + i * 0.07 + 0.5, splash: (d, i) => 0.05 + i * 0.05 + 0.26, horn: () => 0.45, shadow: () => 0.86, blink: () => 0.62, magnet: () => 0.78, pull: () => 0.28,
+    bulb: (d, i) => 0.12 + i * 0.12 + 0.07, cotton: (d, i) => 0.1 + i * 0.07 + 0.5, splash: (d, i) => 0.05 + i * 0.05 + 0.26, horn: () => 0.45, shadow: () => 0.86, blink: () => 0.62,
     compa: (b) => { const k = b / 6.283185307179586; return 0.22 + 0.56 * (k < 0.5 ? Math.sqrt(k / 2) : 1 - Math.sqrt((1 - k) / 2)); } // b: 바늘이 도는 각도. 선이 지나가는 순간 맞아요
   };
 
@@ -193,7 +193,6 @@
       else if (s.k === 'chain') { const L = [t]; while (L.length < s.n) { const z = L.at(-1), nx = F.filter((e) => !L.includes(e)).sort((a, b) => dist(z, a) - dist(z, b))[0]; if (!nx) break; L.push(nx); } go(t, L.map((e) => e.i)); L.forEach((e, i) => this.on(HIT.bulb(0, i), () => M(e))); }
       else if (s.k === 'heal') { const L = this.pals(u).sort((a, b) => a.hp / a.max - b.hp / b.max).slice(0, s.n); const h = HIT[u.id]; go(u, L.map((e) => e.i)); if (h) L.forEach((e, i) => this.on(h(0, i), () => { this.heal(e, p, u); if (s.shield && !e.dead) e.sh += p * 0.5; })); else this.at(0.3, () => { for (const e of L) this.heal(e, p, u); if (s.hurt) for (const e of this.foes(u)) this.hurt(e, u.pw * s.hurt, u, 0, 1); }); }
       else if (s.k === 'cheer') { go(u, this.pals(u).map((e) => e.i)); this.on(HIT.horn(), () => { for (const e of this.pals(u)) { e.cheer = this.t + s.t; e.cas = s.as * STARS[u.star]; } if (!u.dead) area(u, 1); }); }
-      else if (s.k === 'pull') { const e = F.reduce((a, b) => (dist(u, b) > dist(u, a) ? b : a)); go(e, [e.i]); u.wait = 0.85; let on = false; this.on(HIT.pull(), () => { if (e.dead || u.dead) return; on = true; const f = this.spot(u, ...xy(e)); if (f) { this.put(e, f); this.ev.push(['lp', e.i, f.c, f.r, 2]); } e.stun = Math.max(e.stun, this.t + 0.5); u.tgt = e; }); this.on(HIT.magnet(), () => { if (on) M(e); }); } // 끌려오는 0.5초 동안은 못 움직여요
       else if (s.k === 'leap') { const c = this.crowd(u, s.r), f = near(c.c, c.r).find((q) => !this.occ.has(key(q))) || u; this.put(u, f); this.ev.push(['lp', u.i, f.c, f.r, 1]); go(f); u.tgt = c; if (s.rage) { u.rage = this.t + 5; u.ras = s.rage; } this.at(0.5, () => { if (!u.dead) area(u, s.r); }); }
       else if (s.k === 'roots') { go(u, F.map((e) => e.i)); this.at(0.45, () => { for (const e of this.foes(u)) M(e); for (const e of this.pals(u)) this.heal(e, e.max * s.heal, u); }); }
     }
