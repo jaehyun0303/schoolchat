@@ -28,6 +28,9 @@ for (const x of U) { const A = [u(x.id, 3, x.role === 'gun' ? 7 : 4, 3, ['clock'
 { // 8명 로봇 판이 끝까지 가고, 등수가 겹치지 않고, 팡이 수가 맞아요
   for (let s = 1; s < 5; s++) { const g = new Game(s, { humans: [] }), sum = () => Object.values(g.pool).reduce((a, b) => a + b, 0) + (g.car ? 9 : 0) + g.live().reduce((a, q) => a + q.shop.filter(Boolean).length + g.all(q).reduce((b, x) => b + 3 ** (x.star - 1), 0), 0), full = U.reduce((a, x) => a + T.COPIES[x.cost], 0); let n = 0; while (!g.over && n++ < 60) { if (g.kind === 'car') { for (const p of g.live()) g.grab(p, g.fancy(p)); g.clear(); continue; } g.start(); for (const p of g.live()) assert.ok(p.board.length <= g.cap(p) && g.fightOf(p)); g.finish(); if (!g.over) assert.equal(sum(), full, '팡이가 늘거나 사라지지 않아요 라운드 ' + g.round); } assert.ok(g.over && n > 22 && n < 50, n + '라운드'); assert.deepEqual(g.p.map((p) => p.dead).sort(), [1, 2, 3, 4, 5, 6, 7, 8]); }
 }
+{ // 화면의 말 이름표는 서버가 준 번호(숫자) 그대로여야, 끌어 놓기와 전투에서 같은 말을 찾아요
+  const src = fs.readFileSync(path.join(__dirname, '../public/tactic-client.js'), 'utf8'); assert.equal(src.split("want.set(see ? 'l' + u.uid : u.uid,").length, 3); assert.ok(!/''\) \+ u\.uid/.test(src), '번호를 글자로 바꾸면 안 돼요'); assert.ok(/fresh\(o\); o\.fi = q;/.test(src), '전투를 시작할 때 지난 전투의 흔적을 지워요');
+}
 // 기술 이펙트 파일의 hits와 규칙의 시간표가 같아야, 이펙트가 닿을 때 피해·기절·회복이 들어가요
 const hitsOk = (async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'vfx-')), f = path.join(d, 'v.mjs'); fs.copyFileSync(path.join(__dirname, '../public/pop/ditok_vfx3d.js'), f); const V = await import('file://' + f), TH = await import('three'), H = T.HIT, sk = (id) => BY[id].sk, near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m} ${a} ${b}`);

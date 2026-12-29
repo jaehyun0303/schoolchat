@@ -50,7 +50,7 @@ module.exports = function createTactic({ client, run, all, get, sendTo, nickOf: 
     move: (g, p, m, fight) => { const u = unit(g, p, m.u), n = (v) => Number.isInteger(v), to = m.to || {}; if (!u || !(n(to.b) || (n(to.c) && n(to.r)))) return false; if (fight && (p.board.includes(u) || !n(to.b))) return '전투가 끝나면 옮길 수 있어요.'; return g.move(p, u, n(to.b) ? { b: to.b } : { c: to.c, r: to.r }) || (p.board.length >= g.cap(p) ? `지금은 ${g.cap(p)}명까지 올릴 수 있어요.` : false); },
     equip: (g, p, m) => { const u = unit(g, p, m.u); return u && (g.equip(p, m.i | 0, u) || '이 팡이에게는 더 끼울 수 없어요.'); }, auto: (g, p, m, fight) => { if (fight) return '전투가 끝나면 할 수 있어요.'; g.arrange(p); return true; }
   };
-  const unit = (g, p, id) => g.all(p).find((u) => u.uid === id);
+  const unit = (g, p, id) => g.all(p).find((u) => String(u.uid) === String(id)); // 번호가 글자로 와도 알아들어요
   async function ws(uid, m) {
     if (!names.has(uid) || m.a === 'hi') names.set(uid, await findNick(uid));
     const r = rooms.get(inRoom.get(uid)), a = String(m.a);

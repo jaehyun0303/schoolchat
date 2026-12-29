@@ -84,10 +84,11 @@ const Tactic = (() => {
   // ---------- 말 ----------
   function unitMesh(u, foe) { const g = new K.THREE.Group(), m = K.build(u.id, undefined, low()); if (u.id === 'magnet') K.suit(m, 3); /* 사이보그맨은 해머 수트를 입고 나와요 */ const s = 0.95 * (1 + (u.star - 1) * 0.14); m.scale.setScalar(s); g.add(m); g.rotation.y = foe ? 0 : Math.PI; if (low()) m.traverse((o) => { o.castShadow = false; }); V.scene.add(g); return { g, m, D: m.userData, id: u.id, star: u.star, s, foe, ry: g.rotation.y, x: 0, z: 0, atk: 9, pop: 0, mv: 0, fall: 0 }; }
   function kill(k) { const o = V.m.get(k); if (o) { V.scene.remove(o.g); V.m.delete(k); } }
-  // 내 말(대기석 + 준비 중이면 판 위)을 상태에 맞춰요
+  const fresh = (o) => { o.fall = o.sink = o.hide = o.stun = o.hold = 0; o.jump = o.bk = null; o.m.scale.setScalar(o.s); o.m.rotation.x = 0; o.m.visible = true; }; // 지난 전투에서 쓰러지거나 숨은 흔적을 지워요
+  // 내 말(대기석 + 준비 중이면 판 위)을 상태에 맞춰요. V.m의 이름표는 내 말이면 서버가 준 번호(숫자) 그대로예요
   function units() {
-    if (!V || !st) return; if (st.phase === 'car') return sushi(); const want = new Map(), see = look && !F && look.bench ? look : null; (see || st.me).bench.forEach((u, i) => u && want.set((see ? 'l' : '') + u.uid, [u, benchXZ(i), 1])); if (!F) (see || st.me).board.forEach((u) => want.set((see ? 'l' : '') + u.uid, [u, T.xy(u), 0])); for (const [k, o] of V.m) if (!o.fi && !want.has(k)) { V.fx.puff(o.g.position.x, 0.6, o.g.position.z, '#cfd4ff', 5, 0.5); kill(k); }
-    for (const [k, [u, [x, z], bench]] of want) { let o = V.m.get(k); if (o && o.star !== u.star) { kill(k); o = null; } if (!o) { o = unitMesh(u, false); o.g.position.set(x, 0.05, z); o.pop = 0.35; V.m.set(k, o); V.fx.puff(x, 0.5, z, '#fff0c8', 4, 0.45); } if (o.fi) { o.fi = null; o.fall = 0; o.m.scale.setScalar(o.s); o.m.visible = true; } o.u = u; o.see = !!see; o.bench = bench; o.x = x; o.z = z; o.ry = Math.PI; o.bar = !bench; if (held && held.k === 'u' && held.uid === k) continue; }
+    if (!V || !st) return; if (st.phase === 'car') return sushi(); const want = new Map(), see = look && !F && look.bench ? look : null; (see || st.me).bench.forEach((u, i) => u && want.set(see ? 'l' + u.uid : u.uid, [u, benchXZ(i), 1])); if (!F) (see || st.me).board.forEach((u) => want.set(see ? 'l' + u.uid : u.uid, [u, T.xy(u), 0])); for (const [k, o] of V.m) if (!o.fi && !want.has(k)) { V.fx.puff(o.g.position.x, 0.6, o.g.position.z, '#cfd4ff', 5, 0.5); kill(k); }
+    for (const [k, [u, [x, z], bench]] of want) { let o = V.m.get(k); if (o && o.star !== u.star) { kill(k); o = null; } if (!o) { o = unitMesh(u, false); o.g.position.set(x, 0.05, z); o.pop = 0.35; V.m.set(k, o); V.fx.puff(x, 0.5, z, '#fff0c8', 4, 0.45); } if (o.fi) { o.fi = null; fresh(o); } o.u = u; o.see = !!see; o.bench = bench; o.x = x; o.z = z; o.ry = Math.PI; o.bar = !bench; if (held && held.k === 'u' && held.uid === k) continue; }
   }
 
   // ---------- 회전초밥 ----------
@@ -112,8 +113,8 @@ const Tactic = (() => {
 
   // ---------- 전투 ----------
   function fight(d) {
-    if (!V) { if (view !== 'game') { view = 'game'; stage(true); } } clear16(); const f = new T.Fight(d.A, d.B, d.seed, d.G); if (V.car) carEnd(); if (look) { look = null; units(); } F = { f, d, flip: d.flip, at: performance.now() - (d.skip || 0) * 1000, u: [], shown: 0, dmg: new Map() }; tipU = null; look = null; wantIt = -1; endDrag();
-    f.u.forEach((q, i) => { const mine = q.team === (d.flip ? 1 : 0), k = mine ? q.uid : 'e' + i, [x, z] = pos(q); let o = mine && V.m.get(k); if (!o) { o = unitMesh(q, !mine); o.g.position.set(x, 0.05, z); V.m.set(mine ? k : k, o); if (!mine) { o.pop = 0.4; V.fx.puff(x, 0.5, z, '#ffb0c0', 4, 0.5); } } o.fi = q; o.bar = true; o.bench = 0; o.x = x; o.z = z; o.hp = q.hp; o.ghost = q.hp; F.u[i] = o; }); warm(f);
+    if (!V) { if (view !== 'game') { view = 'game'; stage(true); } } clear16(); const f = new T.Fight(d.A, d.B, d.seed, d.G); if (V.car) carEnd(); if (look) { look = null; units(); } if (F) unfight(); F = { f, d, flip: d.flip, at: performance.now() - (d.skip || 0) * 1000, u: [], shown: 0, dmg: new Map() }; tipU = null; look = null; wantIt = -1; endDrag();
+    f.u.forEach((q, i) => { const mine = q.team === (d.flip ? 1 : 0), k = mine ? q.uid : 'e' + i, [x, z] = pos(q); let o = mine && V.m.get(k); if (!o) { o = unitMesh(q, !mine); o.g.position.set(x, 0.05, z); V.m.set(mine ? k : k, o); if (!mine) { o.pop = 0.4; V.fx.puff(x, 0.5, z, '#ffb0c0', 4, 0.5); } } fresh(o); o.fi = q; o.bar = true; o.bench = 0; o.x = x; o.z = z; o.hp = q.hp; o.ghost = q.hp; F.u[i] = o; }); warm(f);
     if (!d.skip) say(d.foe ? `${d.foe}${d.ghost ? '의 그림자' : ''}` : '몬스터', '전투 시작!'); snd('sup', 0.6); hud();
   }
   const pos = (q) => { const [x, z] = T.xy(q); return F && F.flip ? [-x, -z] : [x, z]; };
@@ -202,7 +203,7 @@ const Tactic = (() => {
 
   // ---------- 매 장면 ----------
   function loop(now) {
-    raf = requestAnimationFrame(loop); if (!V) return; const real = (now - tick0) / 1000, dt = Math.min(0.05, Math.max(0.001, real)); tick0 = now; V.t += dt; V.auto(real); if (document.hidden) return; if (F) advance(); clockTick(); if (V.car && st.phase === 'car') carTick(dt); if (V.orb.length) orbTick(dt);
+    raf = requestAnimationFrame(loop); if (!V) return; const real = (now - tick0) / 1000, dt = Math.min(0.05, Math.max(0.001, real)); tick0 = now; V.t += dt; V.auto(real); if (document.hidden) return; if (S.ws !== V.sock && S.ws && S.ws.readyState === 1) { if (V.sock) tx({ a: 'hi' }); V.sock = S.ws; } /* 연결이 끊겼다 이어지면 지금 상태를 다시 받아요 */ if (F) advance(); clockTick(); if (V.car && st.phase === 'car') carTick(dt); if (V.orb.length) orbTick(dt);
     const X = V.fx; for (const [k, o] of V.m) {
       const p = o.g.position, dragged = held && held.k === 'u' && held.uid === k && held.on, D = o.D; let run = 0;
       if (dragged) { p.x += (held.x - p.x) * (1 - Math.exp(-dt * 22)); p.z += (held.z - p.z) * (1 - Math.exp(-dt * 22)); p.y += (0.75 - p.y) * (1 - Math.exp(-dt * 16)); } else if (o.jump) { const j = o.jump; j.t += dt; const q = Math.min(1, j.t / j.l); p.x = j.x + (o.x - j.x) * q; p.z = j.z + (o.z - j.z) * q; p.y = 0.05 + Math.sin(q * Math.PI) * j.h; if (q >= 1) { o.jump = null; X.puff(p.x, 0.15, p.z, '#d8d0ff', 5, 0.5); } }
@@ -243,8 +244,9 @@ const Tactic = (() => {
   function move(e) { if (!held || e.pointerId !== held.id) return; if (!held.on && Math.hypot(e.clientX - held.sx, e.clientY - held.sy) > 9 && !held.lock) { held.on = true; tipU = null; root.classList.add('drag'); hud(); if (held.k === 'u') snd('tick', 0.5); } if (!held.on) return; if (held.k === 'i') { held.g.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; const q = hitUnit(e), k = st.me.items[held.i], u = q && find(q[0]), j = u && ITEMS[k] && ITEMS[k].part && u.items.find((x) => ITEMS[x].part), t = u ? (j ? `→ ${ITEMS[T.mix(j, k)].ic} ${ITEMS[T.mix(j, k)].name}` : BY[u.id].name + '에게') : ''; if (held.lb.textContent !== t) held.lb.textContent = t; return; } const p = ray(e); if (!p) return; held.x = p.x; held.z = p.z; const s = overShop(e) ? null : slot(p); held.to = s; V.cur.visible = !!s; if (s) { const [x, z] = s.b != null ? benchXZ(s.b) : T.xy(s); V.cur.position.set(x, 0.07, z); } root.classList.toggle('sell', overShop(e)); }
   function up(e) { if (!held || e.pointerId !== held.id) return; const d = held; if (d.k === 'i') { if (d.on) { const q = hitUnit(e); if (q) tx({ a: 'equip', i: d.i, u: q[0] }); } else { wantIt = wantIt === d.i ? -1 : d.i; tipU = null; } endDrag(); return hud(); }
     if (!d.on) { tipU = d.uid; if (F) look = null; endDrag(); return hud(); } if (overShop(e)) tx({ a: 'sell', u: d.uid }); else if (d.to) { const u = find(d.uid), t = d.to; if (u) { const o = d.o; [o.x, o.z] = t.b != null ? benchXZ(t.b) : T.xy(t); tx({ a: 'move', u: d.uid, to: t }); } } endDrag(); hud(); }
-  function endDrag() { if (held && held.g) held.g.remove(); held = null; if (V) V.cur.visible = false; if (root) root.classList.remove('drag', 'sell'); }
-  function itemDown(e, i) { if (held) return; e.preventDefault(); const g = h('div', { class: 'tc-ghost' }, ITEMS[st.me.items[i]].ic), lb = h('i'); g.append(lb); g.style.transform = 'translate(-99px,-99px)'; root.append(g); held = { k: 'i', i, g, lb, sx: e.clientX, sy: e.clientY, id: e.pointerId }; const t = e.currentTarget; t.setPointerCapture(e.pointerId); t.onpointermove = move; t.onpointerup = up; t.onpointercancel = () => endDrag(); }
+  function endDrag() { if (held && held.g) { held.g.remove(); for (const [k, f] of WIN) removeEventListener(k, f); } held = null; if (V) V.cur.visible = false; if (root) root.classList.remove('drag', 'sell'); }
+  function itemDown(e, i) { if (held) return; e.preventDefault(); const g = h('div', { class: 'tc-ghost' }, ITEMS[st.me.items[i]].ic), lb = h('i'); g.append(lb); g.style.transform = 'translate(-99px,-99px)'; root.append(g); held = { k: 'i', i, g, lb, sx: e.clientX, sy: e.clientY, id: e.pointerId }; for (const [k, f] of WIN) addEventListener(k, f); }
+  const WIN = [['pointermove', move], ['pointerup', up], ['pointercancel', () => endDrag()]]; // 끄는 동안 단추가 새로 그려져도 놓치지 않게 창 전체에서 들어요
 
   // ---------- 글자 화면 ----------
   let sayT = 0; function say(a, b, cls = '') { if (!el.say) return; clearTimeout(sayT); el.say.className = 'tc-say'; void el.say.offsetWidth; el.say.className = 'tc-say on ' + cls; fill(el.say, h('b', null, a), b && h('i', null, b)); sayT = setTimeout(() => { el.say.className = 'tc-say'; }, 1700); }
@@ -283,5 +285,5 @@ const Tactic = (() => {
   }
   function again(go) { stage(false); st = room = endD = F = null; view = 'home'; home(); if (go) tx({ a: 'solo', hard }); else tx({ a: 'hi' }); }
   setInterval(() => { if (dmgOn && F && st && !held && el.hud) { const o = el.hud.querySelector('.tc-dm'); if (o) o.replaceWith(damage()); } }, 500);
-  return { open, close, on, debug: () => ({ st, V, F, room, view }) };
+  return { open, close, on, debug: () => ({ st, V, F, room, view, held }) };
 })();
