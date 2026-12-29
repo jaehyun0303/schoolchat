@@ -1027,11 +1027,14 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .rr{position:fixed;inset:0;z-index:40;background:#0d1017;color:#eef1f7;font-family:inherit;overflow:hidden;-webkit-user-select:none;user-select:none}
 .rr button{font:inherit;color:inherit;cursor:pointer}
 .rr-courses,.rr-cars{display:grid;gap:8px}
-.rr-courses{grid-template-columns:1fr 1fr}
+.rr-courses{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.rr-pic{align-self:stretch;height:96px;margin:-12px -12px 6px;border-radius:12px 12px 0 0;background:#1b2030 center/cover}
+@media (max-width:520px){.rr-courses{grid-template-columns:1fr 1fr}.rr-pic{height:74px}}
 .rr-cars{grid-template-columns:1fr}
 @media (max-width:520px){.rr-cars{grid-template-columns:minmax(0,1fr)}}
 .rr-course,.rr-car{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border:2px solid transparent;border-radius:14px;background:rgba(255,255,255,.06);text-align:left}
 .rr-course.day{background:linear-gradient(135deg,rgba(75,143,220,.35),rgba(95,143,62,.25))}
+.rr-course.snow{background:linear-gradient(135deg,rgba(190,214,240,.34),rgba(228,170,130,.28))}.rr-course.coast{background:linear-gradient(135deg,rgba(40,140,220,.38),rgba(60,190,190,.28))}.rr-course.city{background:linear-gradient(135deg,rgba(255,47,142,.3),rgba(40,60,200,.36))}.rr-course.canyon{background:linear-gradient(135deg,rgba(214,120,60,.4),rgba(120,60,40,.36))}.rr-course.spring{background:linear-gradient(135deg,rgba(255,170,200,.36),rgba(120,170,90,.26))}
 .rr-course.dusk{background:linear-gradient(135deg,rgba(217,120,90,.4),rgba(45,42,94,.45))}
 .rr-course.on,.rr-car.on{border-color:#ff5a4a;box-shadow:0 0 0 3px rgba(255,90,74,.2)}
 .rr-course b,.rr-car b{font-size:15px}
@@ -1144,6 +1147,7 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .rr-game:has(.rr-touch) .rr-dr em{width:34px;height:38px;font-size:23px}
 @media (min-aspect-ratio:6/5){.rr-game.in-car .rr-dash{display:none}}
 @media (max-width:760px){.rr-rpm i{width:5px}.rr-game:has(.rr-touch) .rr-map{top:calc(max(96px,env(safe-area-inset-top) + 84px) + 66px)}.rr-game:has(.rr-touch) .rr-dash{bottom:max(222px,calc(env(safe-area-inset-bottom) + 212px))}.rr-drift{top:160px}.rr-note{top:max(96px,calc(env(safe-area-inset-top) + 84px))}}
+@media (max-width:760px) and (orientation:landscape){.rr-game:has(.rr-touch) .rr-dash{bottom:max(12px,env(safe-area-inset-bottom));left:47%}.rr-game:has(.rr-touch) .rr-map{top:78px;width:104px;height:104px}.rr-note{top:max(12px,env(safe-area-inset-top))}}
 
 /* ===== 디톡 하늘섬 ===== */
 .sky{position:fixed;inset:0;z-index:40;background:#b9e6f7;color:#30225c;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -1625,7 +1629,7 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .rl-rival{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:5px;padding:5px 7px 5px 15px;border-radius:9px;background:rgba(224,48,44,.88);font-weight:700;font-size:13px;pointer-events:auto;white-space:nowrap}.rl-rival[hidden]{display:none}.rl-rival button{width:26px;height:26px;border-radius:7px;background:rgba(0,0,0,.25)}
 .rl-info{position:absolute;right:max(18px,env(safe-area-inset-right));top:74px;width:226px;display:flex;flex-direction:column;gap:9px}
 .rl-info button{text-align:left;padding:11px 14px;border-radius:12px;background:rgba(12,14,24,.68);display:flex;flex-direction:column;gap:3px}.rl-info button:hover{background:rgba(40,46,66,.8)}.rl-info button>i{font-size:12px;opacity:.75}.rl-info button>b{font-size:17px}.rl-info button>span{font-size:12px;opacity:.85}
-.rl-info .rl-course{border-left:4px solid #ff8a5a}.rl-info .rl-course.day{border-color:#6fb6ff}.rl-info .rl-course.night{border-color:#8a7bff}
+.rl-info .rl-course{border-left:4px solid #ff8a5a}.rl-info .rl-course.day{border-color:#6fb6ff}.rl-info .rl-course.night,.rl-info .rl-course.city{border-color:#ff4fa0}.rl-info .rl-course.snow{border-color:#cfe2ff}.rl-info .rl-course.coast{border-color:#35c8d8}.rl-info .rl-course.canyon{border-color:#e8935a}.rl-info .rl-course.spring{border-color:#ffb3cc}
 .rl-vs{padding:4px 11px;border-radius:7px;background:#e0302c!important;font-size:12px!important;font-weight:800}
 .kl-rr .rr-rank ol{max-height:none}.kl-rr .rr-cars{gap:9px}.kl-rr .rr-paints{padding-bottom:12px}.kl-rr .rr-rank{min-height:0;margin-top:10px}
 .kl-inv.rr-i{background:linear-gradient(110deg,#3a4058,#141724);border-color:#ff5a4a}.kl-inv.rr-i .yes{background:#e0302c;color:#fff}
