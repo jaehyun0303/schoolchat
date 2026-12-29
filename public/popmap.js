@@ -59,7 +59,9 @@
   // 보스 레이드에 나오는 상대. 사람이 고를 수는 없어요 (hp는 1레벨 셋이 싸울 때 기준)
   const CREW = [
     // 보스 레이드의 보스(storm)는 닥터둠, 부하(stormling)는 마녀예요. 관리자의 닥터둠(doom)과는 숫자가 달라요
-    { id: 'storm', name: '닥터둠', rar: 5, role: '보스', say: '지구까지 끌어당기는 초록 마법의 지배자', boss: 1, erupt: { r: 1.6, t: 1.1, dmg: 800 }, slam: { r: 3.6, t: 1.2, dmg: 1300, knock: 1.6 }, inc: { r: 6, t: 2.6, dmg: 1800 }, spirit: { k: 'spirits', n: 3, dmg: 150, sp: 6, range: 10, r: 0.34, home: 5, thru: 1, mk: 3, curse: { t: 3, dps: 100 } }, big: 1.1, hp: 140000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
+    // lance 창 한 줄, rain 지구 조각 비.
+    { id: 'storm', name: '닥터둠', rar: 5, role: '보스', say: '지구까지 끌어당기는 초록 마법의 지배자', boss: 1, erupt: { r: 1.6, t: 1.1, dmg: 800 }, slam: { r: 3.6, t: 1.2, dmg: 1300, knock: 1.6 }, inc: { r: 6, t: 2.6, dmg: 1800 }, spirit: { k: 'spirits', n: 3, dmg: 150, sp: 6, range: 10, r: 0.34, home: 5, thru: 1, mk: 3, curse: { t: 3, dps: 100 } }, lance: { len: 18, w: 1.2, t: 1.05, gap: 0.5, dmg: 750 }, rain: { n: 8, r: 1.5, t: 1.2, gap: 0.17, dmg: 800 }, beam: { n: 3, tele: 1.1, t: 3.3, w: 0.8, len: 14, spin: 0.6, gap: 0.5, dmg: 520 }, safe: { R: 13, t: 3.1, r: 2, n: 2, dmg: 2300 }, warp: { t: 0.75, r: 3.4, hit: 1, dmg: 1300, knock: 1.6 }, spiral: { n: 12, arms: 4, gap: 0.13, turn: 0.21 },
+      big: 1.1, hp: 140000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
     { id: 'stormling', name: '마녀', rar: 0, role: '보스', say: '닥터둠이 부르면 나타나요', hp: 1700, spd: 2.6, rel: 2.2, atk: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, need: 1e9, sup: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, gad: [], stars: [] }
   ]; for (const x of CREW) BY[x.id] = x;
   // 안개 공격: 멀리 겨눌수록 길고 좁은 부채꼴 [거리, 절반 각도(라디안), k]. flour_vfx3d.js의 FAN(k)와 같은 식이에요. k는 다섯 단계 (화면이 미리 만들어 둘 수 있게)
@@ -191,7 +193,13 @@
   };
   for (const k in MODES) { MODES[k].id = k; MODES[k].teams = MODES[k].teams || 2; MODES[k].n = MODES[k].team * MODES[k].teams; MODES[k].surv = MODES[k].team < 3; }
   // 보스 레이드는 서로 싸우는 모드가 아니라서 모드 목록(퀘스트, 친선 전투)을 훑을 때는 안 나와요
-  Object.defineProperty(MODES, 'raid', { value: { id: 'raid', raid: 1, name: '보스 레이드', ic: '🦹', team: 3, teams: 1, n: 3, surv: false, time: 180, th: 3, how: '셋이 닥터둠을 쓰러뜨려요. 빨간 동그라미는 피하고, 지구가 떨어지면 멀리 도망가요! 셋이 한꺼번에 쓰러지면 져요' } });
+  Object.defineProperty(MODES, 'raid', { value: { id: 'raid', raid: 1, name: '보스 레이드', ic: '🦹', team: 3, teams: 1, n: 3, surv: false, time: 180, th: 3, how: '셋이 닥터둠을 쓰러뜨려요. 빨간 표시는 피하고, 셋이 한꺼번에 쓰러지면 져요. 다른 지구가 부딪히기 전에 끝내야 해요!' } });
+  // 레이드 난이도: hp 보스 체력, dmg 피해, gap 공격 사이 시간, time 두 지구가 부딪힐 때까지
+  const RAID = { DEF: 1, cut: 9.8, LV: [
+    { name: '하', how: '처음이라면 여기부터! 공격이 약하고 느려요 · 공격 6가지', hp: 0.6, dmg: 0.7, gap: 1.3, time: 180, k: ['fan', 'bolt', 'slam', 'spiral', 'bolt', 'ring'] },
+    { name: '중', how: '빛의 창, 도는 광선, 지구 조각 비까지 · 공격 10가지', hp: 1, dmg: 1, gap: 1, time: 180, k: ['fan', 'bolt', 'lance', 'slam', 'spiral', 'spirit', 'beam', 'ring', 'rain'] },
+    { name: '상', how: '튼튼하고 아파요. 순간이동에 모두 터지기까지 · 공격 12가지', hp: 1.3, dmg: 1.25, gap: 0.85, time: 180, k: ['fan', 'lance', 'warp', 'bolt', 'beam', 'spirit', 'slam', 'safe', 'rain', 'spiral', 'ring'] }
+  ] };
 
   // ----- 맵: '.' 바닥 '#' 벽 'B' 안 부서지는 벽 '"' 풀숲 '~' 물 'x' 힘 상자 -----
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -285,5 +293,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });

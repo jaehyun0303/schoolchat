@@ -52,17 +52,19 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   const mineF = (p, f) => (Object.hasOwn(p.f, f) ? f : Object.hasOwn(p.f, p.sel) ? p.sel : 'pencil');
   async function person(uid, f) { const p = await lock(uid, () => load(uid)); f = mineF(p, String(f)); return { uid, nick: await nickOf(uid), f, lv: p.f[f].lv, tr: p.f[f].tr, kit: P.kitOf(p.f[f], p.adm), sk: K.worn(p, f) }; }
   function unqueue(uid) { for (const [m, q] of queues) { const k = q.findIndex((x) => x.uid === uid); if (k >= 0) { q.splice(k, 1); if (!q.length) queues.delete(m); else tell(m, q); } } }
-  const tell = (m, q) => { const now = Date.now(), max = P.MODES[m].n; for (const x of q) { const n = near(q, x, now, max).length; if (n !== x.n) { x.n = n; S(x.uid, { a: 'q', mode: m, n, max, left: Math.max(0, Math.ceil((x.at - now) / 1000)) }); } } };
+  const tell = (m, q) => { const now = Date.now(), max = P.MODES[qMode(m)].n; for (const x of q) { const n = near(q, x, now, max).length; if (n !== x.n) { x.n = n; S(x.uid, { a: 'q', mode: qMode(m), n, max, left: Math.max(0, Math.ceil((x.at - now) / 1000)) }); } } };
+  // 줄 이름: 보통은 모드 이름, 레이드는 난이도마다 따로 'raid:2'
+  const qKey = (m, lv) => (P.MODES[m].raid ? m + ':' + lvOf(lv) : m), qMode = (k) => k.split(':')[0], lvOf = (v) => (P.RAID.LV[v] && Number.isInteger(v) ? v : P.RAID.DEF);
   function pair() { // 오래 기다린 사람부터
-    const now = Date.now(); for (const [mode, q] of queues) { const max = P.MODES[mode].n;
-      for (const x of [...q]) { if (!q.includes(x)) continue; const ps = near(q, x, now, max); if (ps.length < max && now < x.at) continue; if (matches.size >= MAXM) { x.at = now + 3000; x.n = 0; continue; } for (const y of ps) q.splice(q.indexOf(y), 1); begin(mode, ps, { mix: 1 }); }
-      if (!q.length) queues.delete(mode); else tell(mode, q); }
+    const now = Date.now(); for (const [key, q] of queues) { const mode = qMode(key), max = P.MODES[mode].n;
+      for (const x of [...q]) { if (!q.includes(x)) continue; const ps = near(q, x, now, max); if (ps.length < max && now < x.at) continue; if (matches.size >= MAXM) { x.at = now + 3000; x.n = 0; continue; } for (const y of ps) q.splice(q.indexOf(y), 1); begin(mode, ps, { mix: 1, lv: Number(key.split(':')[1]) }); }
+      if (!q.length) queues.delete(key); else tell(key, q); }
   }
   function outRoom(uid) {
     const r = rooms.get(inRoom.get(uid)); inRoom.delete(uid); if (!r) return; const me = r.ps.find((x) => x.uid === uid); r.ps = r.ps.filter((x) => x.uid !== uid);
     if (!r.ps.length) rooms.delete(r.code); else { if (r.host === uid) r.host = r.ps[0].uid; showRoom(r); if (me) tellRoom(r, { t: `${me.nick}님이 나갔어요` }); }
   }
-  const showRoom = (r) => { for (const x of r.ps) S(x.uid, { a: 'room', code: r.code, mode: r.mode, vs: r.vs, map: r.map | 0, bots: r.bots, host: r.host, ps: r.ps.map(({ uid, nick, f, lv, s, sk }) => ({ uid, nick, f, lv, s, sk })) }); };
+  const showRoom = (r) => { for (const x of r.ps) S(x.uid, { a: 'room', code: r.code, mode: r.mode, vs: r.vs, lv: r.lv, map: r.map | 0, bots: r.bots, host: r.host, ps: r.ps.map(({ uid, nick, f, lv, s, sk }) => ({ uid, nick, f, lv, s, sk })) }); };
   // 파티 채팅: 파티가 있는 동안만 서버가 기억하고(최근 40줄) 어디에도 저장하지 않아요
   const tellRoom = (r, m) => { r.chat = [...(r.chat || []), m].slice(-40); for (const x of r.ps) S(x.uid, { a: 'say', m }); };
   const sayT = new Map(); // 도배 막기: 5초에 6번까지
@@ -83,7 +85,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     if (o.vs) for (const h of hs) slots[h.s].p = h; else if (o.mix) { const order = [...slots].sort((a, b) => slots.indexOf(a) % Md.team - slots.indexOf(b) % Md.team || (a.team - b.team) * (slots.indexOf(a) % Md.team % 2 ? -1 : 1)); hs.forEach((h, k) => { order[k].p = h; }); } else hs.forEach((h, k) => { slots[k].p = h; });
     const avg = hs.reduce((a, h) => a + h.lv, 0) / hs.length, tr = hs.reduce((a, h) => a + h.tr, 0) / hs.length, B = o.vs ? BOTLV[o.bots] : null, pool = P.F.filter((f) => o.vs || f.rar <= botRar(tr)), names = [...BOTS].sort(() => Math.random() - 0.5);
     const people = slots.filter((q) => q.p || !o.vs || B).map(({ team, p }) => (p ? { ...p, team } : { uid: 0, nick: names.pop() || '로봇', f: pool[Math.floor(Math.random() * pool.length)].id, lv: B ? B.lv : botLv(avg, tr), team })).map((p) => (p.uid ? p : { ...p, kit: P.botKit(p.lv, Math.random) }));
-    const m = new Match(mode, o.map || 1 + Math.floor(Math.random() * P.MAPN), people); m.vs = !!o.vs; m.watch = new Map(); m.room = o.room || null; m.tr = tr;
+    const m = new Match(mode, o.map || 1 + Math.floor(Math.random() * P.MAPN), people, undefined, Md.raid ? { lv: o.lv, cut: P.RAID.cut } : {}); m.vs = !!o.vs; m.watch = new Map(); m.room = o.room || null; m.tr = tr;
     for (const u of m.u) u.ai.err = B ? B.err : Math.max(0.07, 0.34 - tr * 0.0007) + (u.team === 0 && hs.length < n ? 0.02 : 0); // 트로피가 높을수록 로봇이 잘 쏴요
     matches.add(m); for (const u of m.u) if (u.uid) { live.set(u.uid, m); S(u.uid, { a: 'start', ...m.intro(u), vs: m.vs }); }
     for (const uid of o.watch || []) { m.watch.set(uid, m.u.find((u) => u.uid) || m.u[0]); watch.set(uid, m); spec(uid, m); }
@@ -121,7 +123,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   async function settle(m, u, best) {
       const Md = m.M; u.done = true; u.bot = true; if (live.get(u.uid) === m) live.delete(u.uid);
       const teams = new Set(m.u.map((v) => v.team)).size, rank = Md.surv ? teams - m.rank.indexOf(u.team) : 0, res = Md.surv ? (rank <= teams / 2 ? 1 : -1) : m.over.win < 0 ? 0 : m.over.win === u.team ? 1 : -1;
-      const r = { a: 'end', mode: m.mode, res, rank, teams, score: Md.surv ? null : m.safes ? m.safes.map((z) => z.hp) : m.score.map((v) => Math.floor(v)), team: u.team, best: best ? best.id : -1, f: u.f, st: m.u.map((v) => ({ id: v.id, k: v.kills, d: v.deaths, n: Math.round(v.dealt) })), tr: 0, tok: 0, coins: 0, star: 0, vs: m.vs, room: m.room };
+      const r = { a: 'end', mode: m.mode, res, rank, teams, score: Md.surv ? null : m.safes ? m.safes.map((z) => z.hp) : m.score.map((v) => Math.floor(v)), team: u.team, best: best ? best.id : -1, f: u.f, st: m.u.map((v) => ({ id: v.id, k: v.kills, d: v.deaths, n: Math.round(v.dealt) })), tr: 0, tok: 0, coins: 0, star: 0, vs: m.vs, room: m.room, ...(m.lv ? { lv: m.lvN, crash: m.over.crash } : {}) };
       const F = { c: u.cid || 0, r: null, t: Date.now() }; if (fin.size > 500) for (const [k, v] of fin) if (Date.now() - v.t > 60000) fin.delete(k); if (!u.gone || u.lost) fin.set(u.uid, F); if (!u.gone) S(u.uid, { a: 'over' });
       if (!m.vs && !(m.over && m.over.broken)) await within(9000, lock(u.uid, async () => {
         const p = await again3(() => load(u.uid)), o = p.f[u.f]; if (!o) return; const before = o.tr;
@@ -146,6 +148,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     // f: 쏘기. e는 물줄기에서 손을 뗌, w는 파도가 갈 곳
     if (m.a === 'f') { if (!u || M.over || u.gone) return; const [vx, vy] = vec(m.x, m.y); if (m.e) { if (u.hose) u.hose.end = 1; return; } if (m.w) { if (u.tide) u.steer = [vx, vy, M.t]; return; } if (M.act(() => M.fire(u, vx, vy, !!m.s, !!m.q))) { u.acts += 2; if (m.s) u.nS = (u.nS || 0) + 1; } return; }
     if (m.a === 'g' || m.a === 'h') { if (!u || M.over || u.gone) return; const [vx, vy] = vec(m.x, m.y); if (M.act(() => (m.a === 'h' ? M.hyper(u) : M.gadget(u, vx, vy)))) { u.acts += 2; if (m.a === 'g') u.nG = (u.nG || 0) + 1; } return; }
+    if (m.a === 'cr' || m.a === 'skip') { if (u && M.cut && !u.gone) (m.a === 'cr' ? M.cut.ready : M.cut.skip).add(uid); return; } // 레이드 시작 애니메이션: 볼 준비가 됐어요 / 건너뛸래요
     if (m.a === 'say') return say(uid, m.t); // 경기 중에도 관전 중에도 돼요
     if (watch.has(uid)) { const w = watch.get(uid); if (m.a === 'hi') spec(uid, w); else if (m.a === 'sp') look(w, uid, m.d < 0 ? -1 : 1); else if (m.a === 'quit') unwatch(uid); else if (m.a === 'out') { unwatch(uid); outRoom(uid); S(uid, { a: 'idle' }); } return; }
     if (m.a === 'hi') { if (u && !M.over) { u.gone = u.lost = false; u.bot = false; if ((m.c | 0) === (u.cid || 0)) { u.inq = null; u.seq = 0; u.cid = undefined; } S(uid, { a: 'start', ...M.intro(u), vs: M.vs, to: m.c | 0 || -1 }); } else { const F = fin.get(uid); if (F && m.c && F.c === (m.c | 0) && Date.now() - F.t < 60000) { S(uid, F.r || { a: 'over' }); return; } /* 끊긴 사이에 경기가 끝났으면 결과를 다시 보내요 */ if (rooms.has(inRoom.get(uid))) showRoom(rooms.get(inRoom.get(uid))); if (!rooms.has(inRoom.get(uid)) || m.c) S(uid, { a: rooms.has(inRoom.get(uid)) ? 'left' : 'idle' }); } { const r = rooms.get(inRoom.get(uid)); if (r && r.chat) S(uid, { a: 'say', l: r.chat }); } return; }
@@ -153,14 +156,14 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     if (m.a === 'cancel') return unqueue(uid);
     if (m.a === 'emo') { if (u && Date.now() - (u.emoT || 0) > 1500) { u.emoT = Date.now(); const k = Math.max(0, Math.min(5, m.k | 0)); for (const o of M.u) if (o.uid && !o.gone && (o.team === u.team || M.sees(o.team, u))) S(o.uid, { a: 'emo', id: u.id, k }); } return; }
     if (M && !M.over) return;
-    if (m.a === 'q') { const mode = String(m.mode); if (!Object.hasOwn(P.MODES, mode)) return; unqueue(uid); outRoom(uid); const x = await person(uid, m.f); if (live.has(uid)) return; unqueue(uid); if (!queues.has(mode)) queues.set(mode, []); const q = queues.get(mode); q.push({ ...x, t: Date.now(), at: Date.now() + WAIT }); return tell(mode, q); }
-    if (m.a === 'mk') { unqueue(uid); outRoom(uid); const x = await person(uid, m.f); let code; do code = mkCode(); while (rooms.has(code)); const r = { code, mode: Object.hasOwn(P.MODES, String(m.mode)) ? String(m.mode) : 'gem', vs: !!m.vs, map: 0, bots: 2, host: uid, ps: [x] }; calm(r); fit(r); rooms.set(code, r); inRoom.set(uid, code); return showRoom(r); }
+    if (m.a === 'q') { const mode = String(m.mode); if (!Object.hasOwn(P.MODES, mode)) return; unqueue(uid); outRoom(uid); const x = await person(uid, m.f); if (live.has(uid)) return; unqueue(uid); const key = qKey(mode, m.lv); if (!queues.has(key)) queues.set(key, []); const q = queues.get(key); q.push({ ...x, t: Date.now(), at: Date.now() + WAIT }); return tell(key, q); }
+    if (m.a === 'mk') { unqueue(uid); outRoom(uid); const x = await person(uid, m.f); let code; do code = mkCode(); while (rooms.has(code)); const r = { code, mode: Object.hasOwn(P.MODES, String(m.mode)) ? String(m.mode) : 'gem', vs: !!m.vs, lv: lvOf(m.lv), map: 0, bots: 2, host: uid, ps: [x] }; calm(r); fit(r); rooms.set(code, r); inRoom.set(uid, code); return showRoom(r); }
     if (m.a === 'inv') { // 파티 초대: 지금 디톡에 있는 사람에게 바로 알려요
       const to = Number(m.uid); if (!Number.isInteger(to) || to === uid) return; if (!isOnline(to)) return S(uid, { a: 'no', t: '지금 디톡에 없는 친구예요.' });
       if (live.has(to) || watch.has(to)) return S(uid, { a: 'no', t: '지금 경기 중인 친구예요.' });
       const k = uid + '>' + to; if (Date.now() - (invT.get(k) || 0) < 8000) return S(uid, { a: 'no', t: '방금 초대했어요. 조금만 기다려 주세요.' }); if (invT.size > 5000) invT.clear(); invT.set(k, Date.now());
       if (await get('SELECT 1 AS x FROM blocks WHERE (user_id = ? AND target_id = ?) OR (user_id = ? AND target_id = ?)', [to, uid, uid, to])) return S(uid, { a: 'no', t: '지금은 이 친구를 초대할 수 없어요.' });
-      if (!rooms.has(inRoom.get(uid))) await ws(uid, { a: 'mk', mode: m.mode, f: m.f, vs: m.vs }); const r = rooms.get(inRoom.get(uid)); if (!r) return; if (r.ps.length >= cap(r)) return S(uid, { a: 'no', t: '파티가 꽉 찼어요.' }); if (r.ps.some((x) => x.uid === to)) return;
+      if (!rooms.has(inRoom.get(uid))) await ws(uid, { a: 'mk', mode: m.mode, f: m.f, vs: m.vs, lv: m.lv }); const r = rooms.get(inRoom.get(uid)); if (!r) return; if (r.ps.length >= cap(r)) return S(uid, { a: 'no', t: '파티가 꽉 찼어요.' }); if (r.ps.some((x) => x.uid === to)) return;
       S(to, { a: 'inv', uid, nick: await nickOf(uid), code: r.code, mode: r.mode, vs: r.vs }); return S(uid, { a: 'ok', t: '초대를 보냈어요!' });
     }
     if (m.a === 'jn') { const r = rooms.get(String(m.code || '').trim().toUpperCase()); if (!r) return S(uid, { a: 'no', t: '방을 찾을 수 없어요. 코드를 확인해 주세요.' }); const x = await person(uid, m.f); if (!rooms.has(r.code)) return; if (!r.ps.some((y) => y.uid === uid) && r.ps.length >= cap(r)) return S(uid, { a: 'no', t: '방이 꽉 찼어요.' }); unqueue(uid); if (inRoom.get(uid) !== r.code) outRoom(uid); { const o = r.ps.find((y) => y.uid === uid); if (o) x.s = o.s; } const nw = !r.ps.some((y) => y.uid === uid); r.ps = r.ps.filter((y) => y.uid !== uid); r.ps.push(x); fit(r); inRoom.set(uid, r.code); showRoom(r); if (nw) { tellRoom(r, { t: `${x.nick}님이 들어왔어요` }); S(uid, { a: 'say', l: r.chat }); } return; }
@@ -173,10 +176,10 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     }
     if (r.host !== uid) return;
     if (m.a === 'kick') { const k = Number(m.uid); if (k === uid || !r.ps.some((x) => x.uid === k)) return; if (live.has(k) || watch.has(k)) return S(uid, { a: 'no', t: '아직 경기 중인 친구예요.' }); outRoom(k); S(k, { a: 'idle' }); S(k, { a: 'no', t: '방장이 방에서 내보냈어요.' }); return; }
-    if (m.a === 'set') { const o = { mode: r.mode, vs: r.vs }; if (Number.isInteger(m.map) && m.map >= 0 && m.map <= P.MAPN) r.map = m.map; if (Number.isInteger(m.bots) && m.bots >= 0 && m.bots < BOTLV.length) r.bots = m.bots; if (Object.hasOwn(P.MODES, String(m.mode))) r.mode = String(m.mode); if (m.vs != null) r.vs = !!m.vs; calm(r); if (r.ps.length > cap(r)) { Object.assign(r, o); S(uid, { a: 'no', t: r.vs ? '이 모드로 하기엔 사람이 너무 많아요.' : '사람이 너무 많아요. 친선 전투로 하면 더 많이 놀 수 있어요.' }); } else fit(r); return showRoom(r); }
+    if (m.a === 'set') { const o = { mode: r.mode, vs: r.vs }; if (Number.isInteger(m.map) && m.map >= 0 && m.map <= P.MAPN) r.map = m.map; if (Number.isInteger(m.bots) && m.bots >= 0 && m.bots < BOTLV.length) r.bots = m.bots; if (m.lv != null) r.lv = lvOf(m.lv); if (Object.hasOwn(P.MODES, String(m.mode))) r.mode = String(m.mode); if (m.vs != null) r.vs = !!m.vs; calm(r); if (r.ps.length > cap(r)) { Object.assign(r, o); S(uid, { a: 'no', t: r.vs ? '이 모드로 하기엔 사람이 너무 많아요.' : '사람이 너무 많아요. 친선 전투로 하면 더 많이 놀 수 있어요.' }); } else fit(r); return showRoom(r); }
     if (m.a === 'go') { if (matches.size >= MAXM) return S(uid, { a: 'no', t: '지금 경기가 너무 많아요. 잠시 후 다시 해 주세요.' }); if (r.ps.some((x) => live.has(x.uid) || watch.has(x.uid))) return S(uid, { a: 'no', t: '아직 경기 중인 친구가 있어요.' }); 
       if (r.vs) { const pl = r.ps.filter((x) => x.s >= 0), T = P.MODES[r.mode].team; if (!pl.length) return S(uid, { a: 'no', t: '싸울 사람이 한 명은 있어야 해요.' }); if (!r.bots && new Set(pl.map((x) => Math.floor(x.s / T))).size < 2) return S(uid, { a: 'no', t: '상대 팀에도 한 명은 있어야 해요. 로봇을 켜도 돼요.' }); }
-      const hs = []; for (const x of [...r.ps]) if (!r.vs || x.s >= 0) hs.push(await person(x.uid, x.f)); if (r.vs) for (const h of hs) h.s = (r.ps.find((x) => x.uid === h.uid) || {}).s; const still = hs.filter((x) => r.ps.some((y) => y.uid === x.uid) && !live.has(x.uid) && (!r.vs || (x.s >= 0 && x.s < P.MODES[r.mode].n))); if (!still.length || !rooms.has(r.code)) return; r.on = true; begin(r.mode, still, { vs: r.vs, room: r.code, map: r.vs ? r.map : 0, bots: r.bots, watch: r.vs ? r.ps.filter((x) => x.s === -1).map((x) => x.uid) : [] }); }
+      const hs = []; for (const x of [...r.ps]) if (!r.vs || x.s >= 0) hs.push(await person(x.uid, x.f)); if (r.vs) for (const h of hs) h.s = (r.ps.find((x) => x.uid === h.uid) || {}).s; const still = hs.filter((x) => r.ps.some((y) => y.uid === x.uid) && !live.has(x.uid) && (!r.vs || (x.s >= 0 && x.s < P.MODES[r.mode].n))); if (!still.length || !rooms.has(r.code)) return; r.on = true; begin(r.mode, still, { vs: r.vs, lv: r.lv, room: r.code, map: r.vs ? r.map : 0, bots: r.bots, watch: r.vs ? r.ps.filter((x) => x.s === -1).map((x) => x.uid) : [] }); }
   }
   function quit(uid) { unwatch(uid); const M = live.get(uid), u = M && M.u.find((x) => x.uid === uid); if (!u || u.done) return; u.gone = true; u.bot = true; live.delete(uid); S(uid, { a: 'left' }); } // 같은 계정의 다른 화면도 같이 나가요
   // 연결이 끊기면 로봇이 대신하고, 다시 들어오면 이어서 해요
