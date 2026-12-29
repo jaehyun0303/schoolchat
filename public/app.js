@@ -347,6 +347,7 @@ function buildApp() {
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 일레븐 열기', title: '디톡 일레븐 (11대11 축구)', onclick: () => FC.open() }, h('span', { style: 'font-size:22px' }, '⚽')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 전략전 열기', title: '디톡 전략전 (자동 전투)', onclick: () => Tactic.open() }, h('span', { style: 'font-size:22px' }, '♟️')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '테트리스 열기', title: '테트리스 (새 창)', onclick: openTetris }, h('span', { style: 'font-size:22px' }, '🧱')),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 FPS 테스트 모드 열기', title: '디톡 FPS 테스트 모드 (봇과 5대5)', onclick: openFps }, h('span', { style: 'font-size:22px' }, '🔫')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '주식 시장 보기', title: '주식 시장 보기', onclick: () => Stock.open() }, h('span', { style: 'font-size:22px' }, '📈')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
@@ -362,7 +363,7 @@ function buildApp() {
   el.banner = h('div', { class: 'online-banner' });
   // 게임은 작은 칸으로 모아서 채팅방 목록이 가려지지 않게 해요. 접으면 한 줄만 남아요
   const fold = () => { try { return localStorage.getItem('games-fold') === '1'; } catch { return false; } };
-  const G8 = [['🏎️', '레이서', 'kart', openRacerLobby, '디톡 레이서 로비로 가기'], ['💥', '팡팡', 'pop', () => Pop.open(), '디톡 팡팡: 3대3 난투'], ['🕵️', '밤의 학교', 'spy', openSpyLobby, '밤의 학교: 임포스터 찾기'], ['🏝️', '하늘섬', 'sky', () => Sky.open(), '디톡 하늘섬: 캐고 쌓고 모험'], ['🏁', '레이서 R', 'rr', () => RR.open(), '디톡 레이서 R: 고개 타임어택'], ['⚽', '일레븐', 'fc', () => FC.open(), '디톡 일레븐: 11대11 축구'], ['♟️', '전략전', 'tac', () => Tactic.open(), '디톡 전략전: 자동 전투'], ['🧱', '테트리스', 'tet', openTetris, '테트리스 (새 창)'], ['📈', '주식', 'stk', () => Stock.open(), '주식 시장 보기']];
+  const G8 = [['🏎️', '레이서', 'kart', openRacerLobby, '디톡 레이서 로비로 가기'], ['💥', '팡팡', 'pop', () => Pop.open(), '디톡 팡팡: 3대3 난투'], ['🕵️', '밤의 학교', 'spy', openSpyLobby, '밤의 학교: 임포스터 찾기'], ['🏝️', '하늘섬', 'sky', () => Sky.open(), '디톡 하늘섬: 캐고 쌓고 모험'], ['🏁', '레이서 R', 'rr', () => RR.open(), '디톡 레이서 R: 고개 타임어택'], ['⚽', '일레븐', 'fc', () => FC.open(), '디톡 일레븐: 11대11 축구'], ['♟️', '전략전', 'tac', () => Tactic.open(), '디톡 전략전: 자동 전투'], ['🧱', '테트리스', 'tet', openTetris, '테트리스 (새 창)'], ['🔫', 'FPS 테스트', 'fps', openFps, '디톡 FPS 테스트 모드: 봇과 5대5 폭탄전'], ['📈', '주식', 'stk', () => Stock.open(), '주식 시장 보기']];
   const grid = h('div', { class: 'gm-grid', id: 'gm-grid' }, G8.map(([ic, name, k, go, tip]) => h('button', { type: 'button', class: 'gm-b gm-' + k, title: tip, 'aria-label': tip, onclick: () => go() }, h('span', null, ic), h('b', null, name))));
   const foldBtn = h('button', { type: 'button', class: 'gm-h', 'aria-controls': 'gm-grid', onclick: () => { try { localStorage.setItem('games-fold', fold() ? '0' : '1'); } catch { grid.hidden = !grid.hidden; return; } drawFold(); } });
   const drawFold = () => { const f = fold(); grid.hidden = f; foldBtn.setAttribute('aria-expanded', String(!f)); fill(foldBtn, h('span', null, '🎮 게임·주식'), h('i', null, f ? '펼치기 ▾' : '접기 ▴')); };
@@ -933,6 +934,7 @@ function showPatchNotes(all) {
   openSheet(all ? '📢 업데이트 소식' : '📢 새 업데이트가 있어요!', () => [
     h('div', { class: 'pn' }, list.map((n, i) => h('section', { class: 'pn-i' + (!all || i === 0 ? ' new' : '') },
       h('div', { class: 'pn-h' }, h('b', null, n.title), h('span', null, n.date.replace(/-/g, '.'))),
+      n.play === 'fps' && (!all || i === 0) && h('button', { type: 'button', class: 'pn-play', onclick: openFps }, h('b', null, '테스트 모드 하기'), h('i', null, '디톡 FPS · 봇과 5대5')),
       h('ul', null, n.items.map((t) => h('li', null, t)))))),
     dol && dolForm(),
     h('button', { class: dol ? 'btn-line' : 'btn-install', onclick: closeSheet }, dol ? '닫기' : '확인')
@@ -1667,6 +1669,7 @@ if ('serviceWorker' in navigator) {
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (S.me && el.app) renderSide(); });
 window.addEventListener('appinstalled', () => { installEvt = null; if (S.me && el.app) renderSide(); toast('앱이 설치됐어요!'); });
+function openFps() { location.href = '/fps/index.html'; } // FPS 테스트 모드는 화면을 통째로 쓰는 따로 있는 페이지예요
 function openTetris() { window.open('https://tetris-arcade-w55w.vercel.app/', '_blank', 'noopener'); } // 테트리스는 따로 있는 사이트라 새 창으로 열어요
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
