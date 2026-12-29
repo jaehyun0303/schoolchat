@@ -67,5 +67,15 @@
     }
     return out;
   }
-  return { ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };
+  // ----- 다음 배너 예고: 날마다 들어와서 받는 출석 보상. 그날이 지나면 받을 수 없어요 -----
+  // 재화는 p.life에 쌓이고, 이 이벤트가 끝나도 남아서 다음 배너에서 써요. FROM = 출석을 시작하는 D-며칠
+  const NEXT = { ID: 'silence', LIFE: '압도하는 생명의 정수', FROM: 13, DAY: 1000, HERO: P.F.filter((x) => x.rar === 3).map((x) => x.id) };
+  const dday = (T) => DAYS - 1 - T.d, gift = (d) => (d === 0 ? NEXT.DAY : d <= 3 ? 200 : 100); // 이벤트 마지막 날이 D-Day
+  const nextOf = (p) => (p.nx && p.nx.id === NEXT.ID ? p.nx : (p.nx = { id: NEXT.ID, got: [] }));
+  function claim(p, T, pick) { // 오늘 것만. D-Day는 정수(life)나 아직 없는 영웅 팡이 하나
+    const d = dday(T), o = nextOf(p); if (d > NEXT.FROM) return '아직 출석 보상이 시작되지 않았어요.'; if (o.got.includes(d)) return '오늘 보상은 이미 받았어요.';
+    let r; if (d === 0 && pick !== 'life') { if (!NEXT.HERO.includes(pick)) return '받을 보상을 골라 주세요.'; if (p.f[pick]) return '이미 있는 팡이예요.'; r = { f: pick }; give(p, pick); } else { const n = gift(d); p.life = (p.life || 0) + n; r = { n }; }
+    o.got.push(d); return r;
+  }
+  return { NEXT, dday, gift, claim, ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };
 });

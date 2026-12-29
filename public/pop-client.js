@@ -373,7 +373,7 @@ const Pop = (() => {
     return h('div', null, h('p', { class: 'pop-how' }, `모든 팡이의 트로피를 더한 만큼 나아가요. 지금까지 최고 🏆 ${t}`), line);
   }
   // =========================================================  이벤트 "악마와 신" (규칙은 popevent.js)
-  const EVT = window.PopEvent, bead = () => h('img', { class: 'ev-b', src: '/pop/bead.svg', alt: '여우폭탄 구슬' }); let evTab = 'pull', evBusy = false;
+  const EVT = window.PopEvent, bead = () => h('img', { class: 'ev-b', src: '/pop/bead.svg', alt: '여우폭탄 구슬' }); let evTab = 'next', evBusy = false;
   const evOn = () => !!(me && me.evt && me.ev), evLeft = () => { const m = Math.max(0, me.evt.left) / 60000 | 0, d = m / 1440 | 0, hh = (m / 60 | 0) % 24; return d ? `${d}일 ${hh}시간 남음` : hh ? `${hh}시간 ${m % 60}분 남음` : `${m % 60}분 남음`; };
   const cine = async () => { const M = await import('/pop/gods_cine.js'); await models(); return M; }, CTX = () => ({ THREE, root, h, build, animate, lights, sfx, low: !!CFG.low });
   // 배너마다 있는 컷씬. 처음 들어가면 한 번 저절로 나오고, "애니메이션 보기"로 다시 봐요
@@ -383,7 +383,7 @@ const Pop = (() => {
   }
   const again = (k) => h('button', { type: 'button', class: 'ev-re', onclick: async () => { if (evBusy) return; evBusy = true; try { if (await film(k)) draw(); } finally { evBusy = false; } } }, '🎬 애니메이션 보기');
   const banOf = (k) => (k === 'skin' ? 'sea' : k === 'galaxy' ? k : null); // 탭 → 스킨 배너
-  const evSaw = (k) => { const b = banOf(k); return b ? SKN.st(me)[SKN.BAN[b].film] : me.ev.seen; };
+  const evSaw = (k) => { if (k === 'next') return 1; const b = banOf(k); return b ? SKN.st(me)[SKN.BAN[b].film] : me.ev.seen; };
   async function evSee(k) { if (evSaw(k)) return true; if (!await film(k)) return false; const b = banOf(k); if (b) SKN.st(me)[SKN.BAN[b].film] = 1; else me.ev.seen = 1; await post(b ? 'skin/seen' : 'ev/seen', b ? { ban: b } : {}).catch(() => {}); return true; }
   // ----- 디톡 팡팡 전용 소식 (내용은 popnotes.js). 새 소식이 있으면 들어올 때 애니메이션을 틀고 이어서 소식을 보여 줘요 -----
   const NEWS = typeof POP_NOTES === 'undefined' ? [] : POP_NOTES;
@@ -401,7 +401,7 @@ const Pop = (() => {
     root.append(m);
   }
   async function goEvent() {
-    if (evBusy) return; evBusy = true; const r0 = root; try {
+    if (evBusy) return; evBusy = true; evTab = 'next'; const r0 = root; try { // 들어오면 늘 ???(출석)부터
       if (!evSaw(evTab)) { if (!await evSee(evTab)) return; }
       else await api('/api/pop/me').then((m) => { me = m; }).catch(() => {});
       if (root !== r0 || G) return; if (!evOn()) { toast('이벤트가 끝났어요.'); return go('home'); } go('event');
@@ -409,9 +409,9 @@ const Pop = (() => {
   }
   async function skinIn(k) { if (evBusy) return; evBusy = true; try { if (await evSee(k) && evTab === k) { draw(); } } finally { evBusy = false; } }
   function event() {
-    if (!evOn()) return h('p', { class: 'pop-how' }, '지금은 이벤트가 없어요.'); const e = me.ev, T = me.evt, ds = EVT.daily(T.d), ws = EVT.weekly(T.w), sw = (k, t) => h('button', { type: 'button', class: evTab === k ? 'on' : '', onclick: () => { if (evBusy) return; evTab = k; draw(); root.querySelector('.pop-body').scrollTop = 0; if (banOf(k)) skinIn(k); } }, t);
+    if (!evOn()) return h('p', { class: 'pop-how' }, '지금은 이벤트가 없어요.'); const e = me.ev, T = me.evt, ds = EVT.daily(T.d), ws = EVT.weekly(T.w), sw = (k, t) => h('button', { type: 'button', class: evTab === k ? 'on' : '', onclick: () => { if (evBusy) return; evTab = k; draw(); root.querySelector('.pop-body').scrollTop = 0; if (banOf(k) || k === 'pull') skinIn(k); } }, t);
     const row = (o) => (x) => { const v = Math.min(x.n, EVT.val(o.s, x.k)), ok = o.done.includes(x.id); return h('div', { class: 'ev-q' + (ok ? ' ok' : '') }, h('b', null, x.t), h('u', null, h('s', { style: `width:${ok ? 100 : v / x.n * 100}%` })), h('i', null, ok ? '받았어요!' : `${v.toLocaleString()} / ${x.n.toLocaleString()}`), h('em', null, bead(), x.b)); }, n = (l, o) => `${l.filter((x) => o.done.includes(x.id)).length}/${l.length}`;
-    const tabs = h('div', { class: 'ev-tabs' }, sw('pull', '뽑기'), sw('skin', SKN.BAN.sea.name), sw('galaxy', SKN.BAN.galaxy.name), sw('quest', '퀘스트'), sw('one', '도전'));
+    const tabs = h('div', { class: 'ev-tabs' }, sw('next', '???'), sw('pull', '뽑기'), sw('skin', SKN.BAN.sea.name), sw('galaxy', SKN.BAN.galaxy.name), sw('quest', '퀘스트'), sw('one', '도전')); if (evTab === 'next') return h('div', { class: 'ev' }, tabs, nextTab());
     if (evTab === 'skin') return h('div', { class: 'ev' }, tabs, skinTab('sea')); if (evTab === 'galaxy') return h('div', { class: 'ev' }, tabs, skinTab('galaxy'));
     if (evTab === 'quest') return h('div', { class: 'ev' }, tabs, h('section', null, h('h3', null, `보스 레이드 ${e.d.r || 0}/${EVT.RAID.n}`, h('small', null, '밤 12시에 다시 채워져요')), h('div', { class: 'ev-raid' }, pic('storm'), h('p', null, h('b', null, '닥터둠을 쓰러뜨려요'), h('i', null, bead(), `성공할 때마다 ${EVT.RAID.b}개, 하루 ${EVT.RAID.n}번까지`)), h('button', { type: 'button', class: 'pop-sub go', onclick: () => { if (room && (room.host !== S.me.id || room.vs)) return toast('파티 방장만 레이드로 바꿀 수 있어요.'); if (room) tx({ a: 'set', mode: 'raid' }); else { mode = 'raid'; saveCfg(); } go('home'); pickLv(); } }, '하러 가기'))), h('section', null, h('h3', null, `오늘의 퀘스트 ${n(ds, e.d)}`, h('small', null, '밤 12시에 새로 바뀌어요')), ds.map(row(e.d))), h('section', null, h('h3', null, `주간 퀘스트 ${n(ws, e.w)}`, h('small', null, `${7 - T.d % 7}일 뒤에 새로 바뀌어요`)), ws.map(row(e.w))), h('p', { class: 'pop-how' }, '친선 전투와 거의 안 움직인 경기는 세지 않아요. 다 깨면 구슬이 바로 들어와요.'));
     if (evTab === 'one') return h('div', { class: 'ev' }, tabs, h('p', { class: 'pop-how' }, `아주 어려운 대신 이벤트가 끝날 때까지 사라지지 않아요. 지금까지 ${n(EVT.ones, e)}개를 깼어요.`), EVT.ONE.map((g) => h('section', null, h('h3', null, `${g.name} ${n(g.l, e)}`), h('div', { class: 'ev-two' }, g.l.map(row(e))))));
@@ -419,6 +419,29 @@ const Pop = (() => {
     return h('div', { class: 'ev' }, tabs, h('div', { class: 'ev-hero' + (EVT.ART ? ' art' : '') }, EVT.ART ? [h('img', { class: 'bg bl', src: EVT.ART, alt: '' }), h('img', { class: 'bg', src: EVT.ART, alt: EVT.NAME })] : [pic('bang', 'l'), pic('shibuki', 'r')], h('span', { class: 'ev-left' }, '⏳ ' + evLeft()), again('pull'), !EVT.ART && h('div', { class: 'ev-name' }, h('b', null, EVT.NAME), h('i', null, '전설은 레제와 시부키만 나와요'))),
       h('div', { class: 'ev-btns' }, btn(1), btn(10)), h('div', { class: 'ev-goal' + (can ? ' ok' : '') }, h('b', null, `${EVT.GOAL}번 뽑으면 레제나 시부키를 골라요`), h('u', null, h('s', { style: `width:${at / EVT.GOAL * 100}%` })), can ? h('button', { type: 'button', class: 'pop-start', onclick: evPick }, '고르기!') : h('i', null, `${at} / ${EVT.GOAL}`)),
       h('section', { class: 'pop-note' }, h('h3', null, '확률 (뽑기 한 번)'), h('div', { class: 'pop-odds' }, EVT.RATE.map((v, i) => h('span', { style: `--rc:${RAR[i].col}` }, RAR[i].name, h('b', null, v + '%'))).reverse()), h('p', null, `전설 ${EVT.RATE[5]}%는 레제 ${EVT.LEG.bang}%, 시부키 ${EVT.LEG.shibuki}%예요. 다른 등급은 그 등급의 팡이가 똑같은 확률로 나와요. 이미 있는 팡이가 나오면 파워 포인트(${EVT.DUP.map((v, i) => `${RAR[i].name} ${v}`).join(', ')})를 받고, 더 필요 없으면 코인으로 바뀌어요.`), h('p', null, '여우폭탄 구슬은 퀘스트와 보스 레이드로 얻어요. 돈으로는 살 수 없어요. 이벤트가 끝나면 구슬을 쓸 수 없으니 그 전에 써 주세요.')));
+  }
+  // ----- 다음 배너 예고: 날마다 그림자는 오른쪽으로(D-1에 끝), 달은 검게(D-Day에 완전히). 출석하면 정수를 받아요 -----
+  const NUMS = {D:[0,170],'-':[170,120],0:[290,145],1:[435,120],2:[555,145],3:[700,142],4:[842,150],5:[992,142],6:[1134,145],7:[1279,140],8:[1419,145],9:[1564,145],a:[1709,138],y:[1847,142]}, NUMH = 205, lifeIc = () => h('img', { class: 'nx-ic', src: '/pop/life.svg', alt: EVT.NEXT.LIFE }); let numImg;
+  function dlabel(d) { // 직접 그린 펜촉 글씨로 D-13
+    const t = d ? 'D-' + d : 'D-Day', c = [...t].map((x) => NUMS[x]), lap = 46, w = c.reduce((q, x) => q + x[1] - lap, lap), cv = h('canvas', { class: 'nx-d', width: w, height: NUMH, role: 'img', 'aria-label': t }), g = cv.getContext('2d');
+    const put = () => { let x = 0; for (const [sx, sw] of c) { g.drawImage(numImg, sx, 0, sw, NUMH, x, 0, sw, NUMH); x += sw - lap; } };
+    if (!numImg) { numImg = new Image(); numImg.src = '/pop/silence_num.webp'; } if (numImg.complete && numImg.naturalWidth) put(); else numImg.addEventListener('load', put, { once: true }); return cv;
+  }
+  function nextTab() {
+    const at = performance.now(), T = me.evt, X = EVT.NEXT, D = EVT.dday(T), DAY = 864e5, zero = (EVT.DAYS - 1 - X.FROM) * DAY, gone = () => EVT.DAYS * DAY - T.left + performance.now() - at - zero, cv = h('canvas', { 'aria-hidden': 'true' }), got = me.nx && me.nx.id === X.ID ? me.nx.got : [], done = got.includes(D);
+    import('/pop/silence.js').then((M) => M.silence(cv, () => ({ go: gone() / ((X.FROM - 1) * DAY), dark: gone() / (X.FROM * DAY) }), { low: !!CFG.low, calm: matchMedia('(prefers-reduced-motion: reduce)').matches })).catch((ex) => console.warn('예고를 못 그렸어요:', ex));
+    const cell = (d) => { const st = got.includes(d) ? 'ok' : d > D ? 'miss' : d === D ? 'now' : ''; return h('div', { class: 'nx-c ' + st + (d ? '' : ' last') }, dlabel(d), lifeIc(), h('b', null, EVT.gift(d).toLocaleString()), d === 0 && h('i', null, '또는 영웅 팡이'), st === 'ok' ? h('em', null, '받았어요') : st === 'miss' ? h('em', null, '지났어요') : st === 'now' ? h('em', null, '오늘') : null); };
+    return h('div', { class: 'nx' }, h('div', { class: 'ev-next' }, cv, h('div', { class: 'nx-t' }, h('img', { src: '/pop/silence_title.webp', alt: '침묵의 때가 찾아오기까지' }), dlabel(D))),
+      h('section', null, h('h3', null, '출석 보상', h('small', null, lifeIc(), `${X.LIFE} ${(me.life || 0).toLocaleString()}개`)), D <= X.FROM && h('button', { type: 'button', class: 'pop-start nx-go', disabled: done, onclick: () => (D ? nextGet('life') : nextPick()) }, done ? '오늘 보상을 받았어요' : D ? `오늘 보상 받기 · ${EVT.gift(D)}개` : 'D-Day 보상 고르기'),
+        h('div', { class: 'nx-l' }, Array.from({ length: X.FROM + 1 }, (_, i) => cell(X.FROM - i))), h('p', { class: 'pop-how' }, `하루에 한 번, 그날 보상만 받을 수 있어요. 밤 12시가 지나면 못 받은 보상은 사라져요. ${X.LIFE}는 다음 배너 뽑기에 써요. 돈으로는 살 수 없어요.`)));
+  }
+  async function nextGet(pick) {
+    if (busy) return; busy = true; let r; try { r = await post('next/claim', { pick }); } catch (ex) { toast(ex.message); busy = false; return; } busy = false; if (!root || G) return;
+    const c = r.claim; sfx('win'); draw(); toast(c.f ? `🎁 영웅 "${BY[c.f].name}"이(가) 친구가 됐어요!` : `${EVT.NEXT.LIFE} ${c.n.toLocaleString()}개를 받았어요!`);
+  }
+  function nextPick() { // D-Day: 정수를 많이 받거나, 아직 없는 영웅 하나
+    const shut = () => m.remove(), take = (k) => () => { shut(); nextGet(k); }, m = h('div', { class: 'pop-modal', onclick: (e) => { if (e.target === m) shut(); } });
+    m.append(h('div', { class: 'pop-win' }, h('button', { type: 'button', class: 'pop-x', 'aria-label': '닫기', onclick: shut }, '✕'), h('h2', null, 'D-Day 보상을 하나 골라요'), h('div', { class: 'nx-p' }, h('button', { type: 'button', onclick: take('life') }, lifeIc(), h('b', null, EVT.NEXT.DAY.toLocaleString() + '개'), h('i', null, EVT.NEXT.LIFE)), EVT.NEXT.HERO.map((f) => h('button', { type: 'button', disabled: !!me.f[f], onclick: take(f) }, pic(f), h('b', null, BY[f].name), h('i', null, me.f[f] ? '이미 있어요' : '영웅')))))); root.append(m);
   }
   // ----- 스킨 배너: 코인으로 뽑아요 -----
   function skinTab(ban) {
