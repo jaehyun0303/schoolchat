@@ -289,17 +289,19 @@ class Match {
   swap(u, a) { // 다른 수트 가운데 하나를 무작위로 입어요. 남은 체력의 비율은 그대로예요
     const M = u.d.modes, from = u.mode, rate = u.hp / u.max; let to = Math.floor(this.rnd() * (M.length - 1)); if (to >= from) to++;
     u.q = null; u.mode = to; this.remax(u); u.hp = Math.max(1, Math.round(u.max * rate)); u.ammo = this.mag(u); u.cool = this.t + 0.4; u.seen = this.t; u.fx.hide = 0;
-    this.ev.push(['cy', u.id, from, to, f2(u.x), f2(u.y), f2(u.ang)]); this.shed(u, M[from].out, a.dmg);
+    let x = u.x - Math.cos(u.ang) * 0.95, y = u.y - Math.sin(u.ang) * 0.95; if (!P.free(this.g, x, y) || !this.los(u, { x, y })) { x = u.x; y = u.y; } // 벗은 수트는 한 발 뒤에 남아요
+    this.ev.push(['cy', u.id, from, to, f2(x), f2(y), f2(u.ang)]); this.shed(u, M[from].out, a.dmg, x, y);
   }
-  shed(u, a, m) { // 벗어 둔 수트. m = 세기(배)
-    const x = u.x, y = u.y, rd = this.rd, on = (at, f) => this.later.push({ at: this.t + at - 1e-6, f: () => { if (this.rd === rd) f(); } }), q = { ...a, dmg: a.dmg * m };
+  shed(u, a, m, x, y) { // 벗어 둔 수트. m = 세기(배)
+    const rd = this.rd, on = (at, f) => this.later.push({ at: this.t + at - 1e-6, f: () => { if (this.rd === rd) f(); } }), q = { ...a, dmg: a.dmg * m };
     if (a.k === 'ram') return this.suit(u, a, 'h', u.ang, m); if (a.k !== 'rain') return on(a.wait, () => { this.ev.push(['cx', u.id, a.k === 'blast' ? 0 : 1, f2(x), f2(y), a.r]); this.boom(u, q, x, y, true); });
-    const L = this.foes(u.team).filter((o) => dist(o, u) < a.far + 1 && (o.tur || this.sees(u.team, o))); // 셋에 하나는 가까운 상대 쪽으로, 나머지는 둘레에 골고루
-    for (let k = 0; k < a.n; k++) on(a.wait + k * a.gap, () => { const o = k % 3 === 0 && L.length ? L[(k / 3) % L.length] : null, w = k * 2.4 + this.rnd(), r = o ? this.rnd() * 0.8 : a.far * Math.sqrt((k + 0.6) / a.n), X = (o ? o.x : x) + Math.cos(w) * r, Y = (o ? o.y : y) + Math.sin(w) * r; this.ev.push(['cr', u.id, f2(X), f2(Y), a.fly, a.r]); on(a.fly, () => this.boom(u, q, X, Y, true)); });
+    const L = this.foes(u.team).filter((o) => dist(o, u) < a.far + 1 && (o.tur || this.sees(u.team, o))), l = []; // 셋에 하나는 가까운 상대 쪽으로, 나머지는 둘레에 골고루. 떨어질 자리는 처음에 다 정해요
+    for (let k = 0; k < a.n; k++) { const o = k % 3 === 0 && L.length ? L[(k / 3) % L.length] : null, w = k * 2.4 + this.rnd(), r = o ? this.rnd() * 0.8 : a.far * Math.sqrt((k + 0.6) / a.n), X = f2((o ? o.x : x) + Math.cos(w) * r), Y = f2((o ? o.y : y) + Math.sin(w) * r), t = f2(a.wait + k * a.gap); l.push(t, X, Y); on(t, () => this.boom(u, q, X, Y, true)); }
+    this.ev.push(['cr', u.id, f2(x), f2(y), a.r, ...l]);
   }
   suit(u, a, kind, an, m = 1) { // 혼자 움직이는 수트: d 꼬마 수트(레이저), h 벗어 둔 해머 수트(달려들어 쳐요). 한 종류에 하나씩만
     for (const o of [...this.turs.values()]) if (o.u === u && o.kind === kind) { this.turs.delete(o.id); this.ev.push(['T', o.id, 0, 1]); }
-    const hp = Math.round(a.hp * u.s.dmg), o = { tur: true, walk: true, kind, id: this.ids++, u, m, a: kind === 'd' ? { ...a, k: 'shot', sp: 20, pierce: 1, mk: 22 } : a, team: u.team, x: u.x + Math.cos(an) * 0.9, y: u.y + Math.sin(an) * 0.9, n: 0, hp, max: hp, at: this.t + 0.5, until: this.t + a.s };
+    const hp = Math.round(a.hp * u.s.dmg), o = { tur: true, walk: true, kind, id: this.ids++, u, m, a: kind === 'd' ? { ...a, k: 'shot', sp: 60, pierce: 1, mk: 22 } : a, team: u.team, x: u.x + Math.cos(an) * 0.9, y: u.y + Math.sin(an) * 0.9, n: 0, hp, max: hp, at: this.t + 0.5, until: this.t + a.s };
     if (!P.free(this.g, o.x, o.y)) { o.x = u.x; o.y = u.y; } this.turs.set(o.id, o); this.ev.push(['t', o.id, u.id, f2(o.x), f2(o.y), hp, kind]);
   }
   cleave(u, a, vx, vy, len, sup) { // 겨눈 쪽으로 곧게 한 줄. 벽 뒤에는 안 닿아요

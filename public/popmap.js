@@ -24,7 +24,7 @@
   f('stapler', '호치', 2, '사수', '철침을 촤르르 — 많이 맞힐수록 아파요', 3600, 2.65, 1.38, { k: 'shot', dmg: 142, burst: 7, gap: 0.06, spread: 6, sp: 13, range: 7.8, r: 0.17 }, 5000, { k: 'turret', name: '꼬마 호치키스', hp: 3200, dmg: 180, rate: 0.35, range: 6.5 }, { t: '철침 상자: 더 빨리 다시 쏴요', rel: 0.86 });
 // 사이보그맨: 자석이 자리(magnet)를 이어받았어요. 숫자는 최고 레벨 기준 ÷ 1.4
   //   수트(모드) 네 벌은 아래 BY.magnet.modes에 있어요. 필살기와 가젯 1은 다른 수트 가운데 하나로 갈아입어요(무작위). sup.dmg = 벗은 수트가 하는 일의 세기(배)
-  f('magnet', '사이보그맨', 4, '변신', '수트 네 벌을 갈아입으며 싸우는 조종사! 벗어 둔 수트도 끝까지 싸워요', 7400 / 1.4, 3.0, 1.6, { k: 'shot', dmg: 1550 / 1.4, sp: 22, range: 6.5, r: 0.26, pierce: 1, mk: 20 }, 4700, { k: 'swap', name: '수트 체인지', dmg: 1, r: 3 }, { t: '튼튼한 프레임: 체력이 늘어요', hp: 1.08 });
+  f('magnet', '사이보그맨', 4, '변신', '수트 네 벌을 갈아입으며 싸우는 조종사! 벗어 둔 수트도 끝까지 싸워요', 7400 / 1.4, 3.0, 1.6, { k: 'shot', dmg: 1550 / 1.4, sp: 60, range: 6.5, r: 0.26, pierce: 1, mk: 20 }, 4700, { k: 'swap', name: '수트 체인지', dmg: 1, r: 3 }, { t: '튼튼한 프레임: 체력이 늘어요', hp: 1.08 });
   f('cotton', '솜사', 3, '지원', '솜사탕 구름이 적을 느리게, 친구를 튼튼하게', 4100, 2.9, 1.6, { k: 'shot', dmg: 860, sp: 8.5, range: 7, r: 0.45, slow: 0.3, heal: 700 }, 4800, { k: 'turret', name: '솜사탕 기계', hp: 3400, healr: 380, rate: 1, range: 4 }, { t: '달콤해: 필살기가 빨리 차요', sup: 1.25 });
   f('compa', '콤파', 3, '암살', '한 발로 빙글 돌며 주위를 모두 베어요', 5000, 3.45, 1.28, { k: 'arc', dmg: 860, range: 2.4, ang: 360 }, 5600, { k: 'spin', name: '끝없는 동그라미', t: 3, r: 2.4, dps: 1250, spd: 1.3 }, { t: '매끈한 바늘: 더 빨라져요', spd: 1.07 });
   f('froggy', '플라즈마 프로기', 3, '사수', '플라즈마 구체를 쏴요. 세 번째 공격마다 적들이 전기로 이어져서 함께 감전돼요', 5600, 3.3, 1.6, { k: 'shot', dmg: 820, sp: 11, range: 6.8, r: 0.36, link: 1 }, 5800, { k: 'pond', name: '개구리 연못', range: 4.5, r: 3.2, t: 6, atk: { k: 'dash', dmg: 700, range: 3.4, sp: 15, r: 0.75, link: 1 } }, { t: '고압 전류: 감전이 더 아파요', shock: 1.3 });
@@ -107,9 +107,9 @@
   //   cleave 앞으로 곧게 내려베기(w 너비) · hammer 앞쪽 at칸을 내려찍기 · out.k: blast 남은 수트가 터져요, rain 로켓이 쏟아져요, burst 둘레로 에너지, ram 벗은 수트가 달려들어 싸워요
   BY.magnet.modes = [
     { name: '레이저 모드', ic: '🔷', hp: 7400 / 1.4, atk: BY.magnet.atk, use: 3, out: { k: 'blast', dmg: 2600 / 1.4, r: 3, wait: 0.7, knock: 1, brk: 1 } },
-    { name: '로켓 모드', ic: '🚀', hp: 5600 / 1.4, atk: { k: 'shot', own: 1, dmg: 0, sp: 12, range: 9.8, r: 0.3, rel: 2.8, mk: 21, blast: { dmg: 2000 / 1.4, r: 1.6 } }, use: 5, out: { k: 'rain', dmg: 800 / 1.4, r: 1.5, n: 12, wait: 0.55, gap: 0.12, far: 5, fly: 0.6 } },
-    { name: '에너지 블레이드 모드', ic: '⚔️', hp: 6500 / 1.4, atk: { k: 'cleave', own: 1, dmg: 1700 / 1.4, range: 5.2, w: 1.5, wait: 0.22, rel: 1.2 }, use: 3.4, out: { k: 'burst', dmg: 1800 / 1.4, r: 4, wait: 0.3, knock: 1.2 } },
-    { name: '해머 모드', ic: '🔨', hp: 8000 / 1.4, atk: { k: 'hammer', own: 1, dmg: 1800 / 1.4, range: 3.3, at: 1.9, r: 1.4, wait: 0.42, rest: 0.45, rel: 1.75, stun: 0.5 }, use: 7, out: { k: 'ram', hp: 4000 / 1.4, dmg: 800 / 1.4, rate: 0.7, range: 1.5, spd: 4.6, s: 6 } }
+    { name: '로켓 모드', ic: '🚀', hp: 5600 / 1.4, atk: { k: 'shot', own: 1, dmg: 0, sp: 12, range: 9.8, r: 0.3, rel: 2.8, mk: 21, blast: { dmg: 2000 / 1.4, r: 1.6 } }, use: 5, out: { k: 'rain', dmg: 800 / 1.4, r: 1.5, n: 12, wait: 0.95, gap: 0.12, far: 5 } },
+    { name: '에너지 블레이드 모드', ic: '⚔️', hp: 6500 / 1.4, atk: { k: 'cleave', own: 1, dmg: 1700 / 1.4, range: 5.2, w: 1.5, wait: 0.22, rel: 1.2 }, use: 3.4, out: { k: 'burst', dmg: 1800 / 1.4, r: 4, wait: 0.22, knock: 1.2 } },
+    { name: '해머 모드', ic: '🔨', hp: 8000 / 1.4, atk: { k: 'hammer', own: 1, dmg: 1800 / 1.4, range: 3.3, at: 1.9, r: 1.4, wait: 0.34, rest: 0.53, rel: 1.75, stun: 0.5 }, use: 7, out: { k: 'ram', hp: 4000 / 1.4, dmg: 800 / 1.4, rate: 0.7, range: 1.5, spd: 4.6, s: 6 } }
   ];
   for (const x of [...F, ...SOON]) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
   Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.95 }] });
