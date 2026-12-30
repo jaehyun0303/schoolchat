@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS pop_players (
   trophies INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS pop_players_tr ON pop_players(trophies DESC);
-CREATE TABLE IF NOT EXISTS pop_gifts (user_id INTEGER NOT NULL, f TEXT NOT NULL, PRIMARY KEY (user_id, f));`;
+CREATE TABLE IF NOT EXISTS pop_gifts (user_id INTEGER NOT NULL, f TEXT NOT NULL, PRIMARY KEY (user_id, f));
+CREATE TABLE IF NOT EXISTS pop_lends (user_id INTEGER NOT NULL, f TEXT NOT NULL, PRIMARY KEY (user_id, f));`;
 const GIFTS = [['서울한우', 'shibuki']]; // 아이디어를 준 사람에게 팡이만 선물해요 (닉네임, 팡이). 처음 한 번 찾아서 계정에 묶어 둬요
 const rnd = () => crypto.randomInt(0, 2 ** 40) / 2 ** 40;
 const BOTS = ['몽당연필', '젤리곰', '초코우유', '달고나', '새콤이', '콩떡', '바나나킥', '말랑이', '쫀드기', '호두과자', '알사탕', '메추리알', '깍두기', '뽀송이', '왕눈이', '꿀호떡', '소다팝', '감자칩', '망고', '찰떡이'];
@@ -28,11 +29,16 @@ const botLv = (lv, tr) => Math.max(1, Math.min(9, Math.round((lv + Math.min(9, 1
 
 module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isAdmin = async () => false, isOnline = () => false, speed = 1, evStart = Number(process.env.POP_EVENT_START) || E.START }) {
   const evNow = () => E.at(Date.now(), evStart); // 이벤트 기간이 아니면 null
-  const gifts = new Map(); // uid → [팡이]
+  const gifts = new Map(), lends = new Map(); // uid → [팡이]. gifts = 관리자 팡이와 선물, lends = 빌려준 보통 팡이
   async function init() {
     await client.executeMultiple(SCHEMA); await clan.init();
     for (const [nick, f] of GIFTS) { if (await get('SELECT 1 AS y FROM pop_gifts WHERE f = ?', [f])) continue; const l = await all('SELECT id FROM users WHERE TRIM(nickname) = ?', [nick]); if (l.length === 1) await run('INSERT OR IGNORE INTO pop_gifts (user_id, f) VALUES (?,?)', [l[0].id, f]); console.log(`팡이 선물(${f}): ${l.length === 1 ? '줬어요' : `계정이 ${l.length}개라 안 줬어요`}`); }
-    for (const r of await all('SELECT user_id, f FROM pop_gifts')) gifts.set(r.user_id, [...(gifts.get(r.user_id) || []), r.f]);
+    for (const [t, M] of [['pop_gifts', gifts], ['pop_lends', lends]]) { M.clear(); for (const r of await all(`SELECT user_id, f FROM ${t}`)) M.set(r.user_id, [...(M.get(r.user_id) || []), r.f]); }
+    // 예전에는 닥터둠을 거두면 그 트로피가 사라졌어요. 닥터둠으로 이긴 기록이 있으면 가장 높았던 트로피만큼 되돌려요 (한 번만)
+    for (const r of await all("SELECT user_id, data FROM pop_players WHERE data LIKE '%\"doom\"%'")) {
+      let p; try { p = JSON.parse(r.data); } catch { continue; } const e = p.ev || {}, lost = (p.best || 0) - total(p); if (!p.f || p.f.doom || (p.kept && p.kept.doom) || lost <= 0 || (gifts.get(r.user_id) || []).includes('doom') || ![e, e.d, e.w].some((o) => o && o.s && Array.isArray(o.s.sf) && o.s.sf.includes('doom'))) continue;
+      p.kept = { ...p.kept, doom: { lv: P.MAXLV, pp: 0, tr: lost } }; await save(r.user_id, p); console.log(`닥터둠 트로피를 되돌렸어요: ${lost}`);
+    }
   }
   const S = (uid, o) => sendTo(uid, { type: 'pop', ...o });
 
@@ -41,8 +47,11 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   function lock(uid, fn) { const j = (jobs.get(uid) || Promise.resolve()).catch(() => {}).then(fn); jobs.set(uid, j); j.catch(() => {}).finally(() => { if (jobs.get(uid) === j) jobs.delete(uid); }); return j; }
   const clan = require('./popclan')({ client, get, run, all, S, lock, isOnline });
   const fresh = () => ({ coins: 50, tok: 0, stars: 0, f: { pencil: { lv: 1, pp: 0, tr: 0 } }, box: { s: 1, b: 0, m: 0 }, road: [], best: 0, dry: 0, day: '', dayTok: 0, starDay: {}, plays: 0, wins: 0, sel: 'pencil' });
-  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; for (const f of gifts.get(uid) || []) if (P.BY[f] && !p.f[f]) p.f = { ...p.f, [f]: { lv: P.BY[f].adm ? P.MAXLV : 1, pp: 0, tr: 0 } }; p.adm = await isAdmin(uid) || undefined; if (p.adm) { for (const f of [...P.F, ...P.ADM]) if (!p.f[f.id]) p.f[f.id] = { lv: P.BY[f.id].adm ? P.MAXLV : 1, pp: 0, tr: 0 }; } else for (const f of P.ADM) if (p.f[f.id] && !(gifts.get(uid) || []).includes(f.id)) { delete p.f[f.id]; if (p.sel === f.id) p.sel = 'pencil'; } E.sync(p, evNow()); K.st(p); return p; }
-  const total = (p) => Object.values(p.f).reduce((a, x) => a + x.tr, 0);
+  async function load(uid) { const r = await get('SELECT data FROM pop_players WHERE user_id = ?', [uid]); let d = null; try { d = r && JSON.parse(r.data); } catch { /* 새로 */ } const p = { ...fresh(), ...d }; const G = gifts.get(uid) || [], N = lends.get(uid) || [], put = (f, x) => { p.f = { ...p.f, [f]: { ...((p.kept && p.kept[f]) || { lv: P.BY[f].adm ? P.MAXLV : 1, pp: 0, tr: 0 }), ...x } }; if (p.kept) delete p.kept[f]; };
+    const back = (f) => { const { lend, ...x } = p.f[f]; void lend; p.kept = { ...p.kept, [f]: x }; delete p.f[f]; if (p.sel === f) p.sel = 'pencil'; }; // 거둔 팡이: 레벨과 트로피는 보관해 둬요
+    for (const f of G) if (P.BY[f] && !p.f[f]) put(f); for (const f of N) if (P.BY[f] && !p.f[f]) put(f, { lend: 1 });
+    p.adm = await isAdmin(uid) || undefined; if (p.adm) { for (const f of [...P.F, ...P.ADM]) if (!P.own(p, f.id)) P.grant(p, f.id); for (const f of P.ADM) p.f[f.id].lv = P.MAXLV; } else for (const f of Object.keys(p.f)) if (P.BY[f] && (P.BY[f].adm ? !G.includes(f) : p.f[f].lend && !N.includes(f))) back(f); E.sync(p, evNow()); K.st(p); return p; }
+  const total = (p) => [...Object.values(p.f), ...Object.values(p.kept || {})].reduce((a, x) => a + x.tr, 0); // 거둔 팡이의 트로피도 세요
   const save = (uid, p) => { p.best = Math.max(p.best, total(p)); return run('INSERT INTO pop_players (user_id, data, trophies) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, trophies = excluded.trophies', [uid, JSON.stringify({ ...p, adm: undefined }), total(p)]); };
   const show = (p) => ({ ...p, evt: evNow(), tr: total(p), today: p.day === day() ? p.dayTok : 0, stars1: Object.keys(P.MODES).filter((m) => p.starDay[m] !== day()) });
 
@@ -193,7 +202,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     const act = (path, fn) => app.post('/api/pop/' + path, auth, wrap(async (req, res) => { const r = await lock(req.user.id, async () => { const p = await load(req.user.id), o = await fn(p, req.body || {}); if (typeof o === 'string') return o; await save(req.user.id, p); return { ...o, me: show(p) }; }); return typeof r === 'string' ? bad(res, r) : res.json(r); }));
     act('box', (p, b) => { const k = String(b.k); if (!Object.hasOwn(P.BOX, k) || !(p.box[k] > 0)) return '열 수 있는 상자가 없어요.'; p.box[k]--; return { got: P.roll(p, k, rnd) }; });
     act('up', (p, b) => { const f = String(b.f), o = Object.hasOwn(p.f, f) ? p.f[f] : null; if (!o) return '아직 없는 팡이예요.'; const u = P.UP[o.lv - 1]; if (!u) return '이미 최고 레벨이에요.'; if (o.pp < u.pp) return '파워 포인트가 부족해요. 상자에서 나와요.'; if (p.coins < u.coin) return '코인이 부족해요.'; o.pp -= u.pp; p.coins -= u.coin; o.lv++; return {}; });
-    act('road', (p, b) => { const i = Number(b.i), r = P.ROAD[i]; if (!Number.isInteger(i) || !r) return '없는 보상이에요.'; if (p.road.includes(i)) return '이미 받았어요.'; if (Math.max(p.best, total(p)) < r.at) return '트로피를 더 모아야 해요.'; p.road.push(i); if (r.k === 'c') p.coins += r.v; else if (r.k === 'f') { if (Object.hasOwn(p.f, r.v)) p.coins += 100; else p.f[r.v] = { lv: 1, pp: 0, tr: 0 }; } else p.box[r.k] += r.v; return { got: r }; });
+    act('road', (p, b) => { const i = Number(b.i), r = P.ROAD[i]; if (!Number.isInteger(i) || !r) return '없는 보상이에요.'; if (p.road.includes(i)) return '이미 받았어요.'; if (Math.max(p.best, total(p)) < r.at) return '트로피를 더 모아야 해요.'; p.road.push(i); if (r.k === 'c') p.coins += r.v; else if (r.k === 'f') { if (P.own(p, r.v)) p.coins += 100; else P.grant(p, r.v); } else p.box[r.k] += r.v; return { got: r }; });
     act('part', (p, b) => { // 가젯·스타파워·기어·하이퍼차지: 없으면 코인으로 사고, 있으면 끼워요
       const f = String(b.f), o = Object.hasOwn(p.f, f) ? p.f[f] : null, k = String(b.k), i = Number(b.i); if (!o) return '아직 없는 팡이예요.'; if (!Object.hasOwn(P.PART, k) || !Number.isInteger(i) || i < 0 || i >= P.PART[k].n || (k === 'g' && !P.BY[f].gad[i]) || (k === 's' && !P.BY[f].stars[i])) return '없는 부품이에요.';
       const T = P.PART[k]; if (!p.adm && o.lv < T.lv) return `${T.name}은(는) ${T.lv}레벨부터 쓸 수 있어요.`; let buy = false;
@@ -201,15 +210,17 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
       o.use = o.use || {}; if (k === 'r') { const L = o.use.r || []; o.use.r = L.includes(i) && !buy ? L.filter((x) => x !== i) : [...L, i].slice(-P.slots(p.adm ? 9 : o.lv)); } else if (k !== 'h') o.use[k] = i; return { buy };
     });
     // ---------- 관리자 팡이 빌려주기 (관리자만) ----------
-    app.get('/api/pop/gifts', auth, wrap(async (req, res) => { if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const f = String(req.query.f); res.json({ ids: [...gifts].filter(([, l]) => l.includes(f)).map(([id]) => id) }); }));
+    app.get('/api/pop/gifts', auth, wrap(async (req, res) => { if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const f = String(req.query.f); if (!Object.hasOwn(P.BY, f)) return bad(res, '없는 팡이예요.'); const ids = [...(P.BY[f].adm ? gifts : lends)].filter(([, l]) => l.includes(f)).map(([id]) => id), own = [], kept = {};
+      for (const r of await all('SELECT user_id, data FROM pop_players')) { let d; try { d = JSON.parse(r.data); } catch { continue; } if (!P.BY[f].adm && d.f && P.own(d, f)) own.push(r.user_id); if (d.kept && d.kept[f] && d.kept[f].tr) kept[r.user_id] = d.kept[f].tr; } res.json({ ids: ids.filter((i) => !own.includes(i)), own, kept }); }));
     app.post('/api/pop/gift', auth, wrap(async (req, res) => {
-      if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const b = req.body || {}, uid = Number(b.uid), f = P.ADM.find((x) => x.id === b.f), on = b.on === true; if (!f || !Number.isInteger(uid)) return bad(res, '없는 팡이예요.');
+      if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const b = req.body || {}, uid = Number(b.uid), f = [...P.ADM, ...P.F].find((x) => x.id === b.f), on = b.on === true; if (!f || !Number.isInteger(uid)) return bad(res, '없는 팡이예요.');
       if (!(await get('SELECT 1 AS y FROM users WHERE id = ?', [uid]))) return bad(res, '없는 친구예요.'); if (await isAdmin(uid)) return bad(res, '관리자는 이미 다 가지고 있어요.');
       const did = await lock(uid, async () => {
-        const l = gifts.get(uid) || []; if (l.includes(f.id) === on) return false;
-        if (on) { await run('INSERT OR IGNORE INTO pop_gifts (user_id, f) VALUES (?,?)', [uid, f.id]); gifts.set(uid, [...l, f.id]); return true; }
-        await run('DELETE FROM pop_gifts WHERE user_id = ? AND f = ?', [uid, f.id]); gifts.set(uid, l.filter((x) => x !== f.id)); if (await get('SELECT 1 AS y FROM pop_players WHERE user_id = ?', [uid])) await save(uid, await load(uid)); return true;
+        const M = f.adm ? gifts : lends, T = f.adm ? 'pop_gifts' : 'pop_lends', l = M.get(uid) || []; if (!f.adm && P.own(await load(uid), f.id)) return on ? '이미 가지고 있는 팡이예요.' : '직접 얻은 팡이라서 거둘 수 없어요.'; if (l.includes(f.id) === on) return false;
+        if (on) { await run(`INSERT OR IGNORE INTO ${T} (user_id, f) VALUES (?,?)`, [uid, f.id]); M.set(uid, [...l, f.id]); return true; }
+        await run(`DELETE FROM ${T} WHERE user_id = ? AND f = ?`, [uid, f.id]); M.set(uid, l.filter((x) => x !== f.id)); if (await get('SELECT 1 AS y FROM pop_players WHERE user_id = ?', [uid])) await save(uid, await load(uid)); return true;
       });
+      if (typeof did === 'string') return bad(res, did);
       if (did && !on) { // 방이나 짝 찾기에서 고르고 있었으면 바로 바꿔요. 하던 경기는 끝까지 해요
         for (const q of queues.values()) for (const x of q) if (x.uid === uid) Object.assign(x, await person(uid, x.f)); const r = rooms.get(inRoom.get(uid)), x = r && r.ps.find((y) => y.uid === uid); if (x) { Object.assign(x, await person(uid, x.f)); showRoom(r); }
       }
@@ -226,7 +237,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     act('ev/seen', (p) => { if (p.ev) p.ev.seen = 1; return {}; });
     act('sel', (p, b) => { const f = String(b.f); if (!Object.hasOwn(p.f, f)) return '아직 없는 팡이예요.'; p.sel = f; return {}; });
   }
-  async function removeUser(t, uid) { quit(uid); unqueue(uid); outRoom(uid); await clan.removeUser(t, uid); await t.execute({ sql: 'DELETE FROM pop_players WHERE user_id = ?', args: [uid] }); await t.execute({ sql: 'DELETE FROM pop_gifts WHERE user_id = ?', args: [uid] }); gifts.delete(uid); }
+  async function removeUser(t, uid) { quit(uid); unqueue(uid); outRoom(uid); await clan.removeUser(t, uid); await t.execute({ sql: 'DELETE FROM pop_players WHERE user_id = ?', args: [uid] }); for (const x of ['pop_gifts', 'pop_lends']) await t.execute({ sql: `DELETE FROM ${x} WHERE user_id = ?`, args: [uid] }); gifts.delete(uid); lends.delete(uid); }
   return { init, routes, ws, drop, removeUser, load };
 };
 module.exports.near = near;

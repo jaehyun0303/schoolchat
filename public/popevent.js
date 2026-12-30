@@ -56,7 +56,7 @@
   }
   const canPick = (e) => !!e && Math.floor(e.n / GOAL) > e.k;
   const give = (p, f) => { // 새 팡이면 친구가 되고, 이미 있으면 파워 포인트
-    const x = P.BY[f], o = p.f[f]; if (!o) { p.f[f] = { lv: 1, pp: 0, tr: 0 }; return { r: x.rar, f, nw: 1 }; }
+    const x = P.BY[f], o = p.f[f]; if (!P.own(p, f)) { P.grant(p, f); return { r: x.rar, f, nw: 1 }; }
     const room = Math.max(0, P.ppLeft(o) - o.pp), pp = Math.min(DUP[x.rar], room), c = (DUP[x.rar] - pp) * 2; o.pp += pp; p.coins += c; return { r: x.rar, f, pp, c };
   };
   function pull(p, n, rnd) {
@@ -74,7 +74,7 @@
   const nextOf = (p) => (p.nx && p.nx.id === NEXT.ID ? p.nx : (p.nx = { id: NEXT.ID, got: [] }));
   function claim(p, T, pick) { // 오늘 것만. D-Day는 정수(life)나 아직 없는 영웅 팡이 하나
     const d = dday(T), o = nextOf(p); if (d > NEXT.FROM) return '아직 출석 보상이 시작되지 않았어요.'; if (o.got.includes(d)) return '오늘 보상은 이미 받았어요.';
-    let r; if (d === 0 && pick !== 'life') { if (!NEXT.HERO.includes(pick)) return '받을 보상을 골라 주세요.'; if (p.f[pick]) return '이미 있는 팡이예요.'; r = { f: pick }; give(p, pick); } else { const n = gift(d); p.life = (p.life || 0) + n; r = { n }; }
+    let r; if (d === 0 && pick !== 'life') { if (!NEXT.HERO.includes(pick)) return '받을 보상을 골라 주세요.'; if (P.own(p, pick)) return '이미 있는 팡이예요.'; r = { f: pick }; give(p, pick); } else { const n = gift(d); p.life = (p.life || 0) + n; r = { n }; }
     o.got.push(d); return r;
   }
   return { NEXT, dday, gift, claim, ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };

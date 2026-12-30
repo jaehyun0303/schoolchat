@@ -158,15 +158,17 @@
   const DAYTOK = 800, TOK = { win: 45, draw: 32, lose: 20 }, survTok = (rank, teams) => Math.round(52 - (rank - 1) / (teams - 1) * 36);
   const rare = (x) => (x.id === 'bang' ? 0.3 : 1); // 레제는 전설 중에서도 제일 드물어요
   const pick = (l, rnd) => { let s = rnd() * l.reduce((a, x) => a + rare(x), 0); return l.find((x) => (s -= rare(x)) < 0) || l[0]; };
-  const oddsOf = (p, id) => { const x = BY[id], l = F.filter((y) => y.rar === x.rar && !p.f[y.id]); return p.f[id] ? 0 : ODDS[x.rar] * rare(x) / l.reduce((a, y) => a + rare(y), 0); };
+  // 빌린 팡이(lend)는 내 것이 아니에요. grant: 진짜 내 팡이로 만들기 (빌려 쓰던 레벨과 트로피는 이어져요)
+  const own = (p, id) => !!(Object.hasOwn(p.f, id) && !p.f[id].lend), grant = (p, id) => { if (p.f[id]) delete p.f[id].lend; else { p.f[id] = (p.kept && p.kept[id]) || { lv: 1, pp: 0, tr: 0 }; if (p.kept) delete p.kept[id]; } };
+  const oddsOf = (p, id) => { const x = BY[id], l = F.filter((y) => y.rar === x.rar && !own(p, y.id)); return own(p, id) ? 0 : ODDS[x.rar] * rare(x) / l.reduce((a, y) => a + rare(y), 0); };
   function roll(p, k, rnd) { // 가진 것(p.f)을 바꾸고 나온 것 목록을 돌려줘요
     const out = [];
     for (let q = 0; q < BOX[k].rolls; q++) {
-      const left = (r) => F.filter((x) => x.rar === r && !p.f[x.id]);
+      const left = (r) => F.filter((x) => x.rar === r && !own(p, x.id));
       let r = rnd(), got = null; const tiers = [5, 4, 3, 2, 1].filter((t) => left(t).length);
       for (const t of tiers) { if (r < ODDS[t]) { got = t; break; } r -= ODDS[t]; }
       if (got == null && tiers.length && (p.dry || 0) >= PITY) { let s = rnd() * tiers.reduce((a, t) => a + ODDS[t], 0); got = tiers[tiers.length - 1]; for (const t of tiers) { if (s < ODDS[t]) { got = t; break; } s -= ODDS[t]; } }
-      if (got != null) { const l = left(got), x = pick(l, rnd); p.f[x.id] = { lv: 1, pp: 0, tr: 0 }; p.dry = 0; out.push({ k: 'f', f: x.id }); } else if (tiers.length) p.dry = (p.dry || 0) + 1;
+      if (got != null) { const l = left(got), x = pick(l, rnd); grant(p, x.id); p.dry = 0; out.push({ k: 'f', f: x.id }); } else if (tiers.length) p.dry = (p.dry || 0) + 1;
       const c = 12 + Math.floor(rnd() * 24); p.coins += c; out.push({ k: 'c', n: c });
       const need = F.filter((x) => p.f[x.id] && p.f[x.id].lv < MAXLV && p.f[x.id].pp < ppLeft(p.f[x.id]));
       if (need.length) { const x = need[Math.floor(rnd() * need.length)], n = 8 + Math.floor(rnd() * 16); p.f[x.id].pp += n; out.push({ k: 'p', f: x.id, n }); } else { p.coins += 20; out.push({ k: 'c', n: 20 }); }
@@ -295,5 +297,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });
