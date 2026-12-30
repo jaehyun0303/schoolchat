@@ -39,7 +39,8 @@
     ['book', '바다요정 쿠키', 5, 'gun', ['snack', 'gun'], '바다 그 자체', { k: 'zone', r: 2, p: 0.95, stun: 1.2 }, '커다란 파도가 덮쳐요'],
     ['bang', '레제', 5, 'brute', ['night', 'rush'], '폭탄 변신', { k: 'leap', r: 2, p: 1, stun: 0.8, rage: 0.6 }, '뛰어들어 폭발하고 공격이 빨라져요'],
     ['silent', '사일런트 솔트 쿠키', 5, 'sneak', ['snack', 'sneak'], '검은 달', { k: 'zone', r: 2, p: 1.15 }, '검은 달이 떨어져요'],
-    ['namu', '천년나무 쿠키', 5, 'tank', ['snack', 'tank'], '천 겹의 맥', { k: 'roots', p: 0.5, stun: 1.5, heal: 0.16 }, '모든 적을 뿌리로 묶고 우리 편을 치료해요']
+    ['namu', '천년나무 쿠키', 5, 'tank', ['snack', 'tank'], '천 겹의 맥', { k: 'roots', p: 0.5, stun: 1.5, heal: 0.16 }, '모든 적을 뿌리로 묶고 우리 편을 치료해요'],
+    ['magnes', '매그네스', 5, 'toss', ['make', 'toss'], '고철 덩어리', { k: 'roll', p: 2.2, at: 1, sp: 12 }, '고철을 모아 커다란 덩어리로 뭉쳐서 굴려요. 지나가는 길의 적에게 큰 피해를 주고 보호막을 바로 깨요']
   ].map(([id, name, cost, role, traits, skill, sk, desc]) => ({ id, name, cost, role, traits, skill, sk, desc }));
   const BY = Object.fromEntries(U.map((u) => [u.id, u]));
   const COSTM = [0, 1, 1.15, 1.32, 1.55, 1.9], SKILL = [0, 230, 270, 320, 410, 560], STARM = [0, 1, 1.8, 3.24], STARA = [0, 1, 1.5, 2.25], STARS = [0, 1, 1.5, 2.5];
@@ -190,6 +191,9 @@
         this.on(HIT.blink(), () => { if (u.dead) return; const f = this.spot(e, x, y); if (f) this.put(u, f); this.ev.push(['bk', u.i, u.c, u.r]); if (e.dead) { const L = this.foes(u).filter((q) => dist(q, u) <= 1); if (L.length) u.tgt = e = L.reduce((a, b) => (b.hp < a.hp ? b : a)); } }); this.on(HIT.shadow(), () => { if (!u.dead) M(e); }); }
       else if (s.k === 'volley') { const L = [...F].sort((a, b) => dist(u, a) - dist(u, b)), E = Array.from({ length: s.n }, (_, i) => L[i % L.length]); go(t, E.map((e) => e.i)); const h = HIT[u.id]; E.forEach((e, i) => (h ? this.on(h(this.far(u, e), i), () => M(e)) : this.at(0.2 + i * 0.07, () => M(e)))); }
       else if (s.k === 'line') { const far = F.reduce((a, b) => { const c = (e) => this.onLine(u, e, s.wide).length; return c(b) > c(a) ? b : a; }), L = this.onLine(u, far, s.wide); go(far, L.map((e) => e.i)); this.on(s.at || 0.35, () => L.forEach((e) => M(e))); }
+      else if (s.k === 'roll') { // 고철을 모으는 동안 겨눈 쪽은 그대로예요. 굴리는 순간 길 위에 있는 적이 가까운 순서로 맞아요
+        const far = F.reduce((a, b) => { const c = (e) => this.onLine(u, e, 1).length; return c(b) > c(a) ? b : a; }), to = { c: far.c, r: far.r }; go(to); u.wait = s.at + 0.5;
+        this.on(s.at, () => { if (u.dead) return; this.ev.push(['rl', u.i, to.c, to.r]); for (const e of this.onLine(u, to, 1)) this.on(this.far(u, e) / s.sp, () => { if (e.dead) return; if (e.sh > 0) { e.sh = 0; this.ev.push(['sb', e.i]); } M(e); }); }); }
       else if (s.k === 'chain') { const L = [t]; while (L.length < s.n) { const z = L.at(-1), nx = F.filter((e) => !L.includes(e)).sort((a, b) => dist(z, a) - dist(z, b))[0]; if (!nx) break; L.push(nx); } go(t, L.map((e) => e.i)); L.forEach((e, i) => this.on(HIT.bulb(0, i), () => M(e))); }
       else if (s.k === 'heal') { const L = this.pals(u).sort((a, b) => a.hp / a.max - b.hp / b.max).slice(0, s.n); const h = HIT[u.id]; go(u, L.map((e) => e.i)); if (h) L.forEach((e, i) => this.on(h(0, i), () => { this.heal(e, p, u); if (s.shield && !e.dead) e.sh += p * 0.5; })); else this.at(0.3, () => { for (const e of L) this.heal(e, p, u); if (s.hurt) for (const e of this.foes(u)) this.hurt(e, u.pw * s.hurt, u, 0, 1); }); }
       else if (s.k === 'cheer') { go(u, this.pals(u).map((e) => e.i)); this.on(HIT.horn(), () => { for (const e of this.pals(u)) { e.cheer = this.t + s.t; e.cas = s.as * STARS[u.star]; } if (!u.dead) area(u, 1); }); }

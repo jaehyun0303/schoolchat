@@ -45,6 +45,10 @@ const hitsOk = (async () => {
 { // 실제 전투에서도 그 시각에 들어가요 (박자 0.05초의 반까지)
   const f = new Fight([u('bulb', 3, 7, 3, ['clock'])], [2, 3, 4].map((c) => u('eraser', c, 4, 3)), 9); let t0 = -1; const got = []; while (!f.over && got.length < 3) for (const e of f.step()) { if (e[0] === 'c' && f.u[e[1]].id === 'bulb' && t0 < 0) t0 = f.t; if (e[0] === 'st' && t0 >= 0 && f.u[e[1]].team === 1 && got.length < 3) got.push(f.t - t0); } got.forEach((x, i) => assert.ok(Math.abs(x - T.HIT.bulb(0, i)) <= 0.0251, '반짝이 ' + x));
 }
+{ // 매그네스: 1초 모았다가 굴리고, 가까운 적부터 닿는 순간 보호막이 깨지고 피해를 받아요. 모으다가 쓰러지면 안 굴러가요
+  const go = (die) => { const f = new Fight([u('magnes', 3, 7, 2, ['clock', 'clock'])], [4, 6].map((r) => u('namu', 3, r, 3)), 3, [[], ['bubble2']]), E = []; let t0 = -1; for (const x of f.u.slice(1)) x.stun = 99; while (!f.over && !(t0 >= 0 && f.t > t0 + 2.4)) { for (const e of f.step()) { if (e[0] === 'c' && e[1] === 0 && t0 < 0) { t0 = f.t; for (const x of f.u.slice(1)) x.sh = 5000; if (die) f.hurt(f.u[0], 1e9, null, 0, 2); } if (t0 >= 0 && (e[0] === 'rl' || e[0] === 'sb')) E.push([e[0], f.t - t0, e[1], f.far(f.u[0], f.u[e[1]]), f.u[e[1]].sh, f.u[e[1]].hp < f.u[e[1]].max]); } } return E; };
+  const E = go(false), S = E.filter((e) => e[0] === 'sb'); assert.ok(BY.magnes.cost === 5 && E[0][0] === 'rl' && Math.abs(E[0][1] - 1) < 0.051, '1초에 굴려요 ' + JSON.stringify(E)); assert.equal(S.length, 2, '길 위의 둘 다 보호막이 깨져요'); for (const e of S) { assert.ok(Math.abs(e[1] - 1 - e[3] / BY.magnes.sk.sp) < 0.08, '닿는 순간 ' + e); assert.ok(e[4] === 0 && e[5], '보호막이 사라지고 체력이 깎여요'); } assert.ok(S[0][3] < S[1][3]); assert.equal(go(true).length, 0);
+}
 console.log('✅ 전략전 규칙과 전투');
 const PORT = 20000 + Math.floor(Math.random() * 9000), URL0 = `http://127.0.0.1:${PORT}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tac-')), nap = (t) => new Promise((r) => setTimeout(r, t));
 const srv = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DB_PATH: path.join(dir, 't.db'), TAC_FAST: '150', TURSO_DATABASE_URL: '', TURSO_AUTH_TOKEN: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
