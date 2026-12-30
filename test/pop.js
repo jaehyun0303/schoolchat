@@ -418,6 +418,11 @@ async function rewards() {
         assert.match((await gift(3, 5, false, 'bang')).err, /직접 얻은/); assert.ok((await pop.load(5)).f.bang); assert.deepEqual([(await info('bang')).ids, (await info('bang')).own.includes(5)], [[], true]); assert.match((await gift(3, 5, true, 'pencil')).err, /이미/); assert.match((await gift(3, 5, false, 'pencil')).err, /직접/);
         // 예전에 닥터둠을 거두면서 사라진 트로피 되돌리기: 이긴 기록이 있을 때만, 한 번만
         d = await raw(5); d.best = 130; d.ev = { ...d.ev, s: { ...(d.ev || {}).s, sf: ['pencil', 'doom'] } }; await set(5, d); await pop.init(); await pop.init(); assert.equal((await raw(5)).kept.doom.tr, 90); assert.equal(await T0(), 130); await gift(3, 5, true, 'doom'); l = await pop.load(5); assert.ok(l.f.doom.tr === 90 && l.f.doom.lv === P.MAXLV); await gift(3, 5, false, 'doom'); assert.equal(await T0(), 130);
+        // 자동으로 못 찾은 사람은 관리자가 직접: 이긴 기록이 없거나, 닥터둠을 다시 받은 경우
+        const rs = (by, uid, tr, f = 'doom') => hit('P/api/pop/restore', by, { uid, f, tr }); d = await raw(5); delete d.kept; d.ev.s.sf = []; d.best = 400; await set(5, d); await pop.init(); assert.ok(!(await raw(5)).kept, '기록이 없으면 자동으로는 안 돼요'); assert.equal((await info('doom')).est[5], 360); assert.equal((await info('bang')).est[5], undefined);
+        assert.match((await rs(5, 5, 360)).err, /관리자만/); for (const v of [-1, 1.5, '9', 3001, null]) assert.ok((await rs(3, 5, v)).err); assert.ok((await rs(3, 5, 10, 'bang')).err && (await rs(3, 3, 10)).err && (await rs(3, 987654, 10)).err);
+        assert.deepEqual((await rs(3, 5, 360)).ok, { tr: 360, total: 400 }); assert.equal((await rs(3, 5, 360)).ok.total, 400, '두 번 눌러도 같아요'); assert.equal(await T0(), 400); assert.equal((await info('doom')).kept[5], 360); assert.equal((await info('doom')).est[5], undefined);
+        await gift(3, 5, true, 'doom'); assert.equal((await pop.load(5)).f.doom.tr, 360); assert.equal((await rs(3, 5, 200)).ok.total, 240, '가지고 있을 때도 고칠 수 있어요'); assert.equal((await info('doom')).now[5], 200); await gift(3, 5, false, 'doom'); assert.equal((await raw(5)).kept.doom.tr, 200);
         await q('DELETE FROM pop_players WHERE user_id = 5'); await q('DELETE FROM pop_lends'); await pop.init();
       }
     } }

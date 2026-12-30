@@ -210,8 +210,15 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
       o.use = o.use || {}; if (k === 'r') { const L = o.use.r || []; o.use.r = L.includes(i) && !buy ? L.filter((x) => x !== i) : [...L, i].slice(-P.slots(p.adm ? 9 : o.lv)); } else if (k !== 'h') o.use[k] = i; return { buy };
     });
     // ---------- 관리자 팡이 빌려주기 (관리자만) ----------
-    app.get('/api/pop/gifts', auth, wrap(async (req, res) => { if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const f = String(req.query.f); if (!Object.hasOwn(P.BY, f)) return bad(res, '없는 팡이예요.'); const ids = [...(P.BY[f].adm ? gifts : lends)].filter(([, l]) => l.includes(f)).map(([id]) => id), own = [], kept = {};
-      for (const r of await all('SELECT user_id, data FROM pop_players')) { let d; try { d = JSON.parse(r.data); } catch { continue; } if (!P.BY[f].adm && d.f && P.own(d, f)) own.push(r.user_id); if (d.kept && d.kept[f] && d.kept[f].tr) kept[r.user_id] = d.kept[f].tr; } res.json({ ids: ids.filter((i) => !own.includes(i)), own, kept }); }));
+    app.get('/api/pop/gifts', auth, wrap(async (req, res) => { if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const f = String(req.query.f); if (!Object.hasOwn(P.BY, f)) return bad(res, '없는 팡이예요.'); const ids = [...(P.BY[f].adm ? gifts : lends)].filter(([, l]) => l.includes(f)).map(([id]) => id), own = [], kept = {}, est = {}, now = {}; // est = 가장 높았던 트로피와 지금의 차이 (거두면서 사라졌을 수 있는 만큼)
+      for (const r of await all('SELECT user_id, data FROM pop_players')) { let d; try { d = JSON.parse(r.data); } catch { continue; } if (!P.BY[f].adm && d.f && P.own(d, f)) own.push(r.user_id); if (d.kept && d.kept[f] && d.kept[f].tr) kept[r.user_id] = d.kept[f].tr;
+        if (P.BY[f].adm && d.f && !(await isAdmin(r.user_id))) { const n = (d.best || 0) - total(d); if (n > 0) est[r.user_id] = n; if (d.f[f]) now[r.user_id] = d.f[f].tr; } } res.json({ ids: ids.filter((i) => !own.includes(i)), own, kept, est, now }); }));
+    app.post('/api/pop/restore', auth, wrap(async (req, res) => { // 거두면서 사라진 트로피를 관리자가 직접 맞춰 줘요. tr = 그 팡이의 트로피 (더하기가 아니라 정하기)
+      if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const b = req.body || {}, uid = Number(b.uid), f = P.ADM.find((x) => x.id === b.f), tr = b.tr; if (!f || !Number.isInteger(uid)) return bad(res, '없는 팡이예요.'); if (!Number.isInteger(tr) || tr < 0 || tr > 3000) return bad(res, '트로피는 0부터 3000까지 숫자로 적어 주세요.');
+      if (await isAdmin(uid)) return bad(res, '관리자는 바꿀 수 없어요.'); if (!(await get('SELECT 1 AS y FROM pop_players WHERE user_id = ?', [uid]))) return bad(res, '아직 팡팡을 안 해 본 친구예요.');
+      const sum = await lock(uid, async () => { const p = await load(uid); if (p.f[f.id]) p.f[f.id].tr = tr; else p.kept = { ...p.kept, [f.id]: { lv: P.MAXLV, pp: 0, ...(p.kept && p.kept[f.id]), tr } }; await save(uid, p); return total(p); });
+      S(uid, { a: 'mine', t: `🏆 "${f.name}"의 트로피가 ${tr}이(가) 됐어요!` }); res.json({ tr, total: sum });
+    }));
     app.post('/api/pop/gift', auth, wrap(async (req, res) => {
       if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const b = req.body || {}, uid = Number(b.uid), f = [...P.ADM, ...P.F].find((x) => x.id === b.f), on = b.on === true; if (!f || !Number.isInteger(uid)) return bad(res, '없는 팡이예요.');
       if (!(await get('SELECT 1 AS y FROM users WHERE id = ?', [uid]))) return bad(res, '없는 친구예요.'); if (await isAdmin(uid)) return bad(res, '관리자는 이미 다 가지고 있어요.');
