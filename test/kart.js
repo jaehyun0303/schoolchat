@@ -189,7 +189,7 @@ assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], 
   assert.equal((await call(A.cookie, '/api/kart/buy', { kart: 'phantom' })).status, 400, '젬이 모자라면 못 사요');
   assert.equal((await call(A.cookie, '/api/kart/buy', { kart: 'basic' })).status, 400, '기본 카트는 안 팔아요');
   assert.equal((await call(A.cookie, '/api/kart/equip', { kart: 'comet' })).status, 400, '없는 카트는 장착 못 해요');
-  assert.equal((await call(A.cookie, '/api/kart/ranking')).json.list.length, 0, '랭킹전 전에는 순위 없음');
+  assert.equal((await call(A.cookie, '/api/kart/ranking')).json.list.length, 0, '랭크전 전에는 순위 없음');
   // --- 꾸미기 · 펫 · 조작 설정 ---
   assert.equal((await call(A.cookie, '/api/kart/item/buy', { item: 'dino' })).status, 400, '젬이 모자라면 펫 못 사요');
   let it = (await call(A.cookie, '/api/kart/item/buy', { item: 's_star' })).json;
@@ -202,24 +202,20 @@ assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], 
   await call(A.cookie, '/api/kart/settings', { settings: { steer: 8, layout: 'flip' } });
   assert.equal((await call(A.cookie, '/api/kart/me')).json.settings.steer, 8, '조작 설정은 계정에 저장');
   assert.deepEqual(K.lookOf({ kart: 'nope', pet: 's_star', sticker: 's_star' }), { kart: 'basic', sticker: 's_star' }, '이상한 값은 버려요');
-  assert.equal(K.petEff({ pet: 'dino', fly: 'owl' }, true).block, 0, '랭킹전엔 펫 막기 꺼짐');
-  assert.ok(K.petEff({ pet: 'dino', fly: 'owl' }, true).coin > 0, '랭킹전에도 코인 보너스는 남아요');
+  assert.equal(K.petEff({ pet: 'dino', fly: 'owl' }, true).block, 0, '랭크전엔 펫 막기 꺼짐');
+  assert.ok(K.petEff({ pet: 'dino', fly: 'owl' }, true).coin > 0, '랭크전에도 코인 보너스는 남아요');
 
-  // --- 랭킹전 (2명 이상) ---
+  // --- 랭크전 (2명 이상) ---
   const lastGame = () => [...A.ws.events].reverse().find((e) => e.type === 'game_open').id;
   send(A, { action: 'create', kind: 'kart', mode: 'speed', track: 0, ranked: true });
   await sleep(200);
   const rg = lastGame();
-  const errN = A.ws.events.length;
-  send(A, { action: 'start', id: rg });
-  await sleep(150);
-  assert.ok(A.ws.events.slice(errN).some((e) => e.type === 'game_error' && e.text.includes('랭킹전')), '랭킹전은 혼자 시작 못 해요');
   send(B, { action: 'join', id: rg });
   await sleep(100);
   send(A, { action: 'start', id: rg });
   await sleep(250);
   const rinit = [...A.ws.events].reverse().find((e) => e.type === 'game_kart' && e.id === rg);
-  assert.equal(rinit.ranked, true, '랭킹전 시작');
+  assert.equal(rinit.ranked, true, '랭크전 시작'); assert.equal(rinit.players.length, 6, '빈자리는 AI가 채워요'); assert.equal(rinit.players.filter((p) => p.bot && p.uid < 0 && p.bot.name).length, 4);
   const rs = rinit.players.find((p) => p.uid === A.id);
   assert.equal(rs.look.sticker, 's_star', '다른 사람에게도 내 꾸미기가 보여요');
   A.fi = N + rs.dist; A.lat = K.nearest(T, rs.x, rs.z, A.fi % N).lat;
@@ -232,14 +228,18 @@ assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], 
   }
   await sleep(3000);
   const rend = A.ws.events.find((e) => e.type === 'game_kartend' && e.id === rg);
-  assert.ok(rend && rend.ranked, '랭킹전 끝');
+  assert.ok(rend && rend.ranked, '랭크전 끝');
   assert.equal(rend.results[0].uid, A.id);
   assert.ok(rend.rewards[A.id].drp > 0 && rend.rewards[B.id].drp < 0, 'RP: 이긴 사람 +, 진 사람 -');
-  assert.equal(rend.rewards[A.id].coins, Math.round((30 + 15 + 30) * 1.5), '랭킹전 코인 1.5배');
-  assert.equal(rend.rewards[A.id].gems, 3, '랭킹전 1등 젬 (오늘 첫 레이스 보상은 이미 받음)');
+  assert.equal(rend.rewards[A.id].coins, Math.round((30 + 15 * 5 + 30) * 1.5), '랭크전 코인 1.5배');
+  assert.equal(rend.rewards[A.id].gems, 3, '랭크전 1등 젬 (오늘 첫 레이스 보상은 이미 받음)');
   const rk = (await call(B.cookie, '/api/kart/ranking')).json;
-  assert.equal(rk.list.length, 2); assert.equal(rk.list[0].userId, A.id, '랭킹 1위');
-  assert.equal(rk.me.rank, 2);
+  assert.equal(rk.list.length, 0, '배치전을 마쳐야 순위에 올라가요'); assert.equal(rk.me.place, 1); assert.equal(rk.me.tier, null);
+  // 빠른 랭크전: 혼자면 AI와 출발하고, 기다리는 방이 있으면 같이 들어가요
+  send(C, { action: 'quick', kind: 'kart', mode: 'item' }); await sleep(150); const qg = C.ws.events.filter((e) => e.type === 'game_open').pop().id; send(B, { action: 'quick', kind: 'kart', mode: 'item' }); await sleep(150);
+  assert.equal(B.ws.events.filter((e) => e.type === 'game_open').pop().id, qg, '같은 방으로'); send(C, { action: 'opt', id: qg, ranked: false }); await sleep(900);
+  const qi = [...B.ws.events].reverse().find((e) => e.type === 'game_kart' && e.id === qg); assert.ok(qi && qi.ranked && qi.players.length === 6, '저절로 출발해요'); await sleep(900); const q0 = C.ws.events.filter((e) => e.type === 'game_karttick' && e.id === qg).pop().P.filter((x) => x[0] < 0); assert.ok(q0.length === 4 && q0.every((x) => x[5] > 0), 'AI가 달려요');
+  send(C, { action: 'leave', id: qg }); send(B, { action: 'leave', id: qg }); await sleep(300); assert.ok(C.ws.events.some((e) => e.type === 'game_kartend' && e.id === qg), '사람이 다 나가면 끝나요');
 
   // --- 맵 장치: 모든 맵에 하이퍼루프 1개, 점프 패드 2개, 가속 패드가 있고 서로 안 겹쳐요 ---
   K.TRACKS.forEach((d, k) => {
@@ -297,9 +297,7 @@ assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], 
   send(C, { action: 'join', id: tg }); await sleep(120);
   assert.equal(game(A, tg).teams[C.id], 1 - at);
   send(B, { action: 'mix', id: tg }); await sleep(80); assert.equal(game(A, tg).teams[B.id], at, '팀 섞기는 방장만');
-  send(A, { action: 'opt', id: tg, ranked: true }); await sleep(80); e0 = errs(A); send(A, { action: 'start', id: tg }); await sleep(120);
-  assert.ok(errs(A) > e0 && game(A, tg).status === 'lobby', '랭킹 팀전은 인원이 같아야 해요');
-  send(A, { action: 'opt', id: tg, ranked: false }); await sleep(80); send(A, { action: 'start', id: tg }); await sleep(250);
+  send(A, { action: 'start', id: tg }); await sleep(250);
   const ti = A.ws.events.find((e) => e.type === 'game_kart' && e.id === tg);
   assert.ok(ti.team && ti.players.find((p) => p.uid === A.id).team === ti.players.find((p) => p.uid === B.id).team && ti.players.find((p) => p.uid === C.id).team !== ti.players.find((p) => p.uid === A.id).team, '레이스에도 팀이 남아요');
   await sleep(800); for (const u of [C, B, A]) { send(u, { action: 'resign', id: tg }); await sleep(120); }
@@ -313,7 +311,7 @@ assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], 
   assert.ok(A.ws.events.some((e) => /game/.test(e.type) && (e.id === cg || (e.game && e.game.id === cg))));
 
   // '.pop'은 디톡 팡팡의 전체 화면 배경이라, 다른 게임이 이 이름을 붙이면 화면이 주황색으로 덮여요
-  for (const f of ['kart-client.js', 'kart-lobby.js', 'racer-r.js', 'spy-client.js', 'sky-client.js', 'fc-client.js', 'app.js']) { const q = path.join(__dirname, '..', 'public', f); if (fs.existsSync(q)) assert.ok(!/classList\.\w+\('pop'|class: '(?:[^']* )?pop[ ']/.test(fs.readFileSync(q, 'utf8')), `${f}: 'pop' 클래스는 팡팡 전용`); }
+  for (const f of ['kart-client.js', 'kart-lobby.js', 'racer-r.js', 'spy-client.js', 'sky-client.js', 'fc-client.js', 'app.js']) { const q = path.join(__dirname, '..', 'public', f); if (fs.existsSync(q)) assert.ok(!/classList\.\w+\('pop'|class: '(?:[^']* )?pop[ ']|badge\([^)]*'pop'\)/.test(fs.readFileSync(q, 'utf8')), `${f}: 'pop' 클래스는 팡팡 전용`); }
 
   console.log('디톡 레이서 테스트 통과');
   srv.kill(); process.exit(0);

@@ -8,8 +8,8 @@ const Kart = (() => {
   let V = null;
   let THREE = null, GLTF = null;
   const MODELS = {}; // 이름 → THREE.Object3D | false
-  const MODEL_FILES = ['kart', 'itembox', 'banana', 'balloon', 'missile', 'tree'];
-  const MODEL_SIZE = { kart: 2.6, itembox: 1.7, banana: 1.1, balloon: 1.6, missile: 1.6, tree: 7 };
+  const MODEL_FILES = ['kart', 'kart_lite', 'itembox', 'banana', 'balloon', 'missile', 'tree'];
+  const MODEL_SIZE = { kart: 2.6, kart_lite: 2.6, itembox: 1.7, banana: 1.1, balloon: 1.6, missile: 1.6, tree: 7 };
   const isTouch = () => DTouch.on();
   addEventListener('dt-touch', () => { if (V && V.H && !V.H.pad && V.st && isTouch()) { touchPad(); renderItems(); if (V.H.help) V.H.help.hidden = true; } }); // 디벗: 경기 중에 화면을 누르면 버튼이 나와요
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,7 +34,7 @@ const Kart = (() => {
   // 키보드 동작: [이름, 화면 글자, 게임 안에서 쓰는 이름, 기본 키들]
   const ACTIONS = [['up', '가속', 'ArrowUp', ['ArrowUp']], ['down', '브레이크 · 후진', 'ArrowDown', ['ArrowDown']], ['left', '왼쪽', 'ArrowLeft', ['ArrowLeft']],
     ['right', '오른쪽', 'ArrowRight', ['ArrowRight']], ['drift', '드리프트', 'Shift', ['ShiftLeft', 'ShiftRight']], ['item', '아이템 · 부스터', 'Control', ['ControlLeft', 'ControlRight']],
-    ['drop', '아이템 버리기', 'Alt', ['AltLeft', 'AltRight']], ['reset', '트랙 복귀', 'KeyR', ['KeyR']]];
+    ['drop', '아이템 버리기', 'Alt', ['AltLeft', 'AltRight']], ['reset', '트랙 복귀 (리셋)', 'KeyR', ['KeyR']]];
   const keysOf = (a) => (CFG.keys && CFG.keys[a[0]] ? [CFG.keys[a[0]]] : a[3]);
   function keyMap() { const m = {}; for (const a of ACTIONS) for (const c of keysOf(a)) m[c] = a[2]; return m; }
   const keyName = (c) => ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: '오른쪽 Shift', ControlLeft: 'Ctrl', ControlRight: '오른쪽 Ctrl',
@@ -42,7 +42,7 @@ const Kart = (() => {
   const sens = (v) => 1 + ((v == null ? 5 : v) - 5) * 0.05; // 1~10 → 0.8~1.25
   const CAM = { near: 0.82, mid: 1, far: 1.22 };
   function buzz(ms) { if (CFG.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* */ } }
-  // 내 카트 성능 + 조작 감도 + 플라잉펫 보너스 (랭킹전에서는 펫 성능 효과가 꺼져요)
+  // 내 카트 성능 + 조작 감도 + 플라잉펫 보너스 (랭크전에서는 펫 성능 효과가 꺼져요)
   function makePH(look) {
     const b = KM.physFor(look.kart), e = KM.petEff(look, V && V.st && V.st.ranked);
     return Object.assign({}, b, {
@@ -68,7 +68,7 @@ const Kart = (() => {
           try { const mo = await import('/vendor/three/jsm/libs/meshopt_decoder.module.js'); await mo.MeshoptDecoder.ready; GLTF.setMeshoptDecoder(mo.MeshoptDecoder); } catch { /* 압축 안 된 모델은 그냥 읽어요 */ }
           let cfg = {};
           try { const r = await fetch('/kart/models/config.json'); if (r.ok) cfg = await r.json(); } catch { /* 없어도 돼요 */ }
-          await Promise.all(MODEL_FILES.map((n, i) => (have[i] ? GLTF.loadAsync(`/kart/models/${n}.glb`).then((gl) => { MODELS[n] = fitModel(gl.scene, n, cfg[n] || {}); }).catch(() => { MODELS[n] = false; }) : null)));
+          await Promise.all(MODEL_FILES.map((n, i) => (have[i] ? GLTF.loadAsync(`/kart/models/${n}.glb`).then((gl) => { MODELS[n] = fitModel(gl.scene, n, cfg[n.replace('_lite', '')] || {}); }).catch(() => { MODELS[n] = false; }) : null)));
         } catch { /* 모델 없이 기본 도형으로 */ }
       }
     })();
@@ -350,7 +350,8 @@ const Kart = (() => {
   }
 
   // ---------- 카트 ----------
-  function kartMesh(color, lookRaw) {
+  // lite: 가벼운 기기에서 다른 사람 카트는 조각이 적은 모델로 그려요 (모양은 같아요)
+  function kartMesh(color, lookRaw, lite) {
     const look = KM.lookOf(lookRaw), kd = KM.kartOf(look.kart);
     const paintIt = KM.shopItem(look.paint), wheelIt = KM.shopItem(look.wheel), stickIt = KM.shopItem(look.sticker), flameIt = KM.shopItem(look.flame);
     const tint = paintIt ? paintIt.v : kd.tint, glowOn = paintIt ? !!paintIt.glow : !!kd.glow;
@@ -358,7 +359,8 @@ const Kart = (() => {
     const col = new THREE.Color(color);
     const paint = new THREE.MeshLambertMaterial({ color: col }), dark = new THREE.MeshLambertMaterial({ color: 0x23252f }), metal = new THREE.MeshLambertMaterial({ color: 0xc9ccd6 });
     const wheels = [];
-    const md = model('kart');
+    const md = (lite && model('kart_lite')) || model('kart');
+    if (md && lite) md.traverse((o) => { if (o.isMesh) o.material = liteMat(o.material); });
     if (md) {
       body.add(md);
       // 카트마다 몸체 색과 빛을 다르게 (같은 모델을 같이 쓰니까 재질은 복사해서 바꿔요)
@@ -431,6 +433,8 @@ const Kart = (() => {
     km.petM = petMesh(look.pet); km.flyM = petMesh(look.fly);
     return km;
   }
+  const liteM = new Map();
+  function liteMat(m) { if (!liteM.has(m)) liteM.set(m, new THREE.MeshLambertMaterial({ map: m.map, color: m.color })); return liteM.get(m); }
   function wheelMat(it) { return new THREE.MeshLambertMaterial({ color: it.v, emissive: it.glow ? it.v : 0x000000, emissiveIntensity: it.glow ? 0.6 : 0 }); }
 
   // ---------- 펫 · 플라잉펫 (직접 만든 작은 3D 모형) ----------
@@ -586,7 +590,7 @@ const Kart = (() => {
     }
     build(g, body);
   }
-  function again(g) { const o = g.opt || {}; closeStage(true); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: 'kart', mode: o.mode, track: o.track, ranked: o.ranked, team: o.team }); }
+  function again(g) { const o = g.opt || {}; closeStage(true); if (g.quick) return wsSend({ type: 'game', convId: g.convId, action: 'quick', kind: 'kart', mode: o.mode }); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: 'kart', mode: o.mode, track: o.track, ranked: o.ranked, team: o.team }); }
 
   function build(g, body) {
     stop();
@@ -628,6 +632,7 @@ const Kart = (() => {
       renderer.setPixelRatio(p); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.domElement.className = 'kt-cv'; old.domElement.replaceWith(renderer.domElement); old.dispose(); V.renderer = renderer; V.goneT = 0; V.resize(); return false;
     };
     buildTrack(scene, T); buildGimmicks(scene, T);
+    if (V.low) { camera.far = scene.fog.far + 20; camera.updateProjectionMatrix(); } // 안개에 가려 안 보이는 곳은 안 그려요
     // 아이템 상자
     V.boxMeshes = [];
     if (st0.mode === 'item') {
@@ -663,6 +668,13 @@ const Kart = (() => {
     renderer.domElement.className = 'kt-cv';
     V.resize = () => { const r = V.wrap.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); fitPad(); };
     V.ro = new ResizeObserver(V.resize); V.ro.observe(V.wrap); V.resize();
+    V.wrap.classList.toggle('kt-low', !!V.low);
+    // 부스터 불꽃·방어막·미사일처럼 나중에 나오는 것도 카운트다운 전에 그래픽 장치에 미리 올려요 (처음 나올 때 뚝 끊기던 것)
+    try {
+      const hid = [], tmp = ['banana', 'water', 'missile'].map((k) => { const m = hzMesh(k); m.position.set(V.me.x, V.me.y, V.me.z); scene.add(m); return m; }); scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+      camera.position.set(V.me.x - Math.sin(V.me.yaw) * 9, V.me.y + 4, V.me.z - Math.cos(V.me.yaw) * 9); camera.lookAt(V.me.x, V.me.y, V.me.z); scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.map && m.map.image) renderer.initTexture(m.map); });
+      renderer.compile(scene, camera); renderer.render(scene, camera); for (const o of hid) o.visible = false; for (const m of tmp) scene.remove(m);
+    } catch (e) { console.warn('미리 준비하지 못했어요:', e.message); }
     V.introAt = now();
     V.loop = (t) => { if (!V || !V.ready) return; frame(t); V.raf = requestAnimationFrame(V.loop); };
     V.raf = requestAnimationFrame(V.loop);
@@ -670,21 +682,33 @@ const Kart = (() => {
   }
 
   function colorOf(k) { return KM.COLORS[k % KM.COLORS.length].c; }
+  // AI 레이서 이름은 서버가 정해 줘요 (번호가 0보다 작아요)
+  const nm = (uid) => { if (uid >= 0) return nick(uid); const p = V && V.st && V.st.players.find((q) => q.uid === uid); return p && p.bot ? p.bot.name : 'AI'; };
   const teamOf = (uid) => { const p = V && V.st && V.st.team ? V.st.players.find((q) => q.uid === uid) : null; return p ? p.team : null; };
   const colOf = (uid, k) => { const t = teamOf(uid); return t == null ? colorOf(k) : KM.TEAMS[t].c; }; // 팀전에서는 팀 색
   function addKart(p) {
     const addPets = (km) => { if (km.petM) V.scene.add(km.petM); if (km.flyM) V.scene.add(km.flyM); };
     if (p.uid === S.me.id) { const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
     if (V.others.has(p.uid)) return;
-    const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart); addPets(km);
-    const lab = labelSprite(nick(p.uid), colOf(p.uid, p.k)); lab.position.y = 2.6; km.g.add(lab);
+    const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart, V.low); addPets(km);
+    const lab = labelSprite(nm(p.uid), colOf(p.uid, p.k)); lab.position.y = 2.6; km.g.add(lab);
     V.scene.add(km.g);
-    V.others.set(p.uid, { km, k: p.k, kart: p.kart, buf: [{ t: now(), x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 0, f: 0 }], rank: p.rank, dist: p.dist, fin: p.fin, left: p.left, stun: null, shieldT: 0, shrinkT: 0 });
+    V.others.set(p.uid, { km, k: p.k, kart: p.kart, buf: [{ t: -1e9, x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 0, f: 0 }], rank: p.rank, dist: p.dist, fin: p.fin, left: p.left, stun: null, shieldT: 0, shrinkT: 0 });
   }
   function addHz(hz) {
     if (!V.scene || V.hz.has(hz.id)) return;
+    const m = hzMesh(hz.t);
+    { const n = KM.nearest(V.T, hz.x, hz.z), tu = KM.tube(V.T, n.i, n.lat); if (tu) { hz = { ...hz, y: hz.y + tu.h }; m.rotation.z = tu.roll; } }
+    m.position.set(hz.x, hz.y, hz.z);
+    V.scene.add(m);
+    V.hz.set(hz.id, { ...hz, m, sent: false });
+  }
+  // 바나나·물웅덩이·미사일 모양은 한 번만 만들고 베껴 써요. 나올 때마다 새로 만들면 그 순간 화면이 멈칫해요
+  function hzMesh(t) { const K = V.kit || (V.kit = {}); if (!K[t]) K[t] = t === 'missile' ? missileMesh() : makeHz(t); const m = K[t].clone(true); if (t === 'water') m.userData.bob = m.children[1]; return m; }
+  const missileMesh = () => model('missile') || (() => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.2, 8), new THREE.MeshLambertMaterial({ color: 0xe5484d })); b.rotation.x = Math.PI / 2; g.add(b); const n = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 8), new THREE.MeshLambertMaterial({ color: 0xffffff })); n.rotation.x = Math.PI / 2; n.position.z = 0.8; g.add(n); return g; })();
+  function makeHz(t) {
     let m;
-    if (hz.t === 'banana') {
+    if (t === 'banana') {
       m = model('banana');
       if (!m) {
         m = new THREE.Group();
@@ -697,12 +721,9 @@ const Kart = (() => {
       const pud = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24), new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.45, depthWrite: false }));
       pud.rotation.x = -Math.PI / 2; pud.position.y = 0.07; m.add(pud);
       const bub = model('balloon') || new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 10), new THREE.MeshLambertMaterial({ color: 0x7cc8ff, transparent: true, opacity: 0.7 }));
-      bub.position.y = 0.9; m.add(bub); m.userData.bob = bub;
+      bub.position.y = 0.9; m.add(bub);
     }
-    { const n = KM.nearest(V.T, hz.x, hz.z), tu = KM.tube(V.T, n.i, n.lat); if (tu) { hz = { ...hz, y: hz.y + tu.h }; m.rotation.z = tu.roll; } }
-    m.position.set(hz.x, hz.y, hz.z);
-    V.scene.add(m);
-    V.hz.set(hz.id, { ...hz, m, sent: false });
+    return m;
   }
 
   // ---------- HUD ----------
@@ -729,9 +750,10 @@ const Kart = (() => {
     H.tools = h('div', { class: 'kt-tools' },
       h('button', { type: 'button', class: 'kt-tb', title: '소리', onclick: (e) => { muted = !muted; try { localStorage.setItem('kart-mute', muted ? '1' : '0'); } catch { /* */ } if (V.au) V.au.master.gain.value = muted ? 0 : 0.35; else audioInit(); e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); } }, muted ? '🔇' : '🔊'),
       h('button', { type: 'button', class: 'kt-tb', title: '조작 설정', onclick: (e) => { e.currentTarget.blur(); V.keys = {}; openSettings(); } }, '⚙️'),
-      h('button', { type: 'button', class: 'kt-tb', title: '저사양 모드', onclick: (e) => { V.low = !V.low; try { localStorage.setItem('kart-low', V.low ? '1' : '0'); } catch { /* */ } V.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, V.low ? 1 : 1.75)); V.resize(); e.currentTarget.classList.toggle('on', V.low); e.currentTarget.blur(); } }, '🐢'));
+      h('button', { type: 'button', class: 'kt-tb', title: '저사양 모드', onclick: (e) => { V.low = !V.low; try { localStorage.setItem('kart-low', V.low ? '1' : '0'); } catch { /* */ } V.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, V.low ? 1 : 1.75)); V.wrap.classList.toggle('kt-low', V.low); V.resize(); e.currentTarget.classList.toggle('on', V.low); e.currentTarget.blur(); } }, '🐢'));
     H.tools.lastChild.classList.toggle('on', !!V.low);
-    V.wrap.append(H.lines, H.ink,
+    H.rs = h('button', { type: 'button', class: 'kt-rs', title: '트랙 복귀 (R)', onpointerdown: (e) => { e.preventDefault(); audioInit(); reset(); } }, h('i', null, '↺'), h('b', null, '복귀'));
+    V.wrap.append(H.lines, H.ink, H.rs,
       h('div', { class: 'kt-tl' }, H.rank, h('div', null, H.lap, H.time)), H.board, H.team,
       h('div', { class: 'kt-tr' }, H.mini, H.tools), H.items,
       h('div', { class: 'kt-bc' }, H.spd, st.mode === 'speed' && H.gauge), H.msg, H.sub, H.feed, H.warn, H.help);
@@ -852,9 +874,14 @@ const Kart = (() => {
       if ((k === 'ArrowLeft' || k === 'ArrowRight') && V.me.stun && V.me.stun.eff === 'trap' && V.me.lastMash !== k) {
         V.me.lastMash = k; V.me.stun.t = Math.max(0.05, V.me.stun.t - 0.14); gsend(V.g, { action: 'esc' });
       }
-      if (k === 'KeyR') V.me.resetT = 0.35;
+      if (k === 'KeyR') reset();
     }
     V.keys[k] = down;
+  }
+  // 트랙 복귀(리셋): 갇히거나 거꾸로 갈 때, 마지막으로 제대로 달리던 자리로 돌아가 앞을 봐요. 속도는 0부터예요
+  function reset() {
+    const me = V.me, t = now(); if (V.phase !== 'race' || t < V.goAt || me.fin || V.results || me.resetT > 0 || t < (me.resetOk || 0)) return;
+    me.resetT = 0.5; me.resetOk = t + 2000; V.wrap.classList.add('kt-back'); sfx('jump');
   }
   function onUpPress(t) {
     const me = V.me, goAt = V.goAt;
@@ -931,11 +958,13 @@ const Kart = (() => {
     if (!V.ready) return;
     const t = now(), me = V.me;
     if (d.type === 'game_karttick') {
+      // 와이파이가 들쭉날쭉해도 부드럽게: 받은 때가 아니라 서버가 보낸 때를 기준으로 그려요
+      const off = t - d.s; V.off = V.off == null || off < V.off ? off : V.off + (off - V.off) * 0.01; V.late = Math.max((V.late || 0) * 0.97, off - V.off);
       for (const r of d.P) {
         const [uid, x, y, z, yaw, spd, f, dist, rank] = r;
         if (uid === S.me.id) { V.myRank = rank; V.srvDist = dist; V.myFlags = f; continue; }
         const o = V.others.get(uid); if (!o) continue;
-        o.buf.push({ t, x, y, z, yaw, spd, f }); if (o.buf.length > 12) o.buf.shift();
+        o.buf.push({ t: d.s, x, y, z, yaw, spd, f }); if (o.buf.length > 12) o.buf.shift();
         o.rank = rank; o.dist = dist; o.left = !!(f & 32); o.fin = o.fin || !!(f & 16);
       }
       V.endAt = d.endIn > 0 ? t + d.endIn : 0;
@@ -950,7 +979,7 @@ const Kart = (() => {
     }
     if (d.type === 'game_kartend') { V.rewards = d.rewards; V.st.teams = d.teams; V.ranked = d.ranked; showResults(d.results); return; }
     if (d.type !== 'game_kartfx') return;
-    const who = (u) => (u === S.me.id ? '나' : nick(u));
+    const who = (u) => (u === S.me.id ? '나' : nm(u));
     if (d.k === 'go') { V.phase = 'race'; return; }
     if (d.k === 'box') { V.boxesHid[d.b] = t + d.ms; return; }
     if (d.k === 'hz') return addHz(d.hz);
@@ -1014,7 +1043,7 @@ const Kart = (() => {
   function missileFx(d) {
     const srcO = d.uid === S.me.id ? null : V.others.get(d.uid);
     const a = srcO ? srcO.km.g.position.clone() : new THREE.Vector3(V.me.x, V.me.y, V.me.z);
-    const m = model('missile') || (() => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.2, 8), new THREE.MeshLambertMaterial({ color: 0xe5484d })); b.rotation.x = Math.PI / 2; g.add(b); const n = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 8), new THREE.MeshLambertMaterial({ color: 0xffffff })); n.rotation.x = Math.PI / 2; n.position.z = 0.8; g.add(n); return g; })();
+    const m = hzMesh('missile');
     V.scene.add(m);
     V.fx.push({ m, t: 0, dur: d.ms / 1000, a: { x: a.x, y: a.y + 1.6, z: a.z }, to: d.to, arc: 4, missile: true });
   }
@@ -1031,7 +1060,7 @@ const Kart = (() => {
       const ah = KM.at(T, me.idx + 6, 0), want = Math.atan2(ah.x - me.x, ah.z - me.z);
       steer = clamp(angWrap(want - me.yaw) * 2, -1, 1); up = Math.hypot(me.vx, me.vz) < 16; down = false; shift = false;
     }
-    // 자동 조향 보조: 방향키를 안 누르면 트랙 가운데 쪽으로 살짝 (랭킹전에서는 꺼져요)
+    // 자동 조향 보조: 방향키를 안 누르면 트랙 가운데 쪽으로 살짝 (랭크전에서는 꺼져요)
     if (CFG.assist && !V.st.ranked && racing && !autoFin && Math.abs(steer) < 0.1 && !me.drift) {
       const ah = KM.at(T, me.idx + 6, 0);
       steer = clamp(angWrap(Math.atan2(ah.x - me.x, ah.z - me.z) - me.yaw) * 1.2, -0.35, 0.35);
@@ -1147,7 +1176,7 @@ const Kart = (() => {
       n = KM.nearest(T, me.x, me.z, n.i, 4);
     }
     // 다른 카트와 부딪힘 (몸싸움): 무거운 카트일수록 덜 밀리고, 가벼운 카트는 많이 튕겨 나가요
-    for (const [, o] of V.others) {
+    if (!(me.ghostT > 0)) for (const [, o] of V.others) { // 막 돌아온 동안은 안 부딪혀요
       if (o.left) continue;
       const p = o.km.g.position, dx = me.x - p.x, dz = me.z - p.z, dd = Math.hypot(dx, dz);
       if (dd < 2.3 && dd > 0.01 && Math.abs(me.y - p.y) < 2.5) {
@@ -1179,15 +1208,22 @@ const Kart = (() => {
     // 트랙 복귀(R)
     if (me.resetT > 0) {
       me.resetT -= dt;
-      if (me.resetT <= 0 && racing && !me.stun) {
-        const p = KM.at(T, me.idx - 2, 0);
-        Object.assign(me, { x: p.x, z: p.z, y: p.y, yaw: p.yaw, gy: p.y, h: 0, vy: 0, air: false, padT: 0, vx: 0, vz: 0, drift: 0, boostT: 0, instT: 0, startT: 0 });
-        me.idx = KM.nearest(T, me.x, me.z, me.idx).i; me.rs = true; me.camYaw = me.yaw;
+      if (me.resetT <= 0 && me.stun) me.resetT = 0.05; // 아이템에 맞은 동안은 풀릴 때까지 기다려요
+      else if (me.resetT <= 0 && racing) {
+        const d = me.safe == null ? -2 : clamp(KM.wrap(me.safe - me.idx, T.N), -40, 0), p = KM.at(T, me.idx + d, 0);
+        me.dist += d; me.idx = ((me.idx + d) % T.N + T.N) % T.N;
+        Object.assign(me, { x: p.x, z: p.z, y: p.y, yaw: p.yaw, gy: p.y, h: 0, vy: 0, air: false, padT: 0, vx: 0, vz: 0, steerV: 0, slip: 0, drift: 0, boostT: 0, instT: 0, startT: 0, stuckT: 0, wrongT: 0, ghostT: 1.6 });
+        me.rs = true; me.camYaw = me.yaw; V.camera.position.set(p.x - Math.sin(p.yaw) * 7, p.y + 2.8, p.z - Math.cos(p.yaw) * 7); V.wrap.classList.remove('kt-back');
       }
     }
+    me.ghostT = Math.max(0, (me.ghostT || 0) - dt);
     // 역주행
     const tangentDot = nfx * n.s.tx + nfz * n.s.tz;
     me.wrongT = tangentDot < -0.35 && vf > 3 ? me.wrongT + dt : 0;
+    // 제대로 달리던 자리 기억하기, 갇혔는지 보기 (가속하는데 1초 넘게 안 나가요)
+    if (racing && !me.stun && tangentDot > 0.6 && vf > 9 && Math.abs(n.lat) < lim - 1) { me.safeT = (me.safeT || 0) + dt; if (me.safeT > 0.5) { me.safeT = 0; me.safe = me.idx; } }
+    me.stuckT = racing && !me.fin && !me.stun && !(me.resetT > 0) && t > V.goAt + 2500 && ((up && Math.abs(vf) < 3) || (tangentDot < 0.2 && Math.abs(vf) < 3)) ? (me.stuckT || 0) + dt : 0;
+    if (me.stuckT > 4) reset(); // 오래 갇혀 있으면 알아서 돌아가요
     // 아이템 상자·위험물
     if (racing && !me.fin && V.st.mode === 'item') {
       T.boxes.forEach((b, i) => {
@@ -1270,8 +1306,9 @@ const Kart = (() => {
     }
     // 내 카트 그리기
     placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: fast(me), inst: fast(me) && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt, h: me.h, vy: me.vy, roll: me.roll });
+    V.mine.g.visible = !(me.ghostT > 0) || Math.floor(t / 110) % 2 === 0; // 돌아온 직후에는 깜빡여요
     // 다른 카트 (0.12초 늦게 부드럽게)
-    const rt = t - 120;
+    const rt = t - (V.off || 0) - clamp(95 + (V.late || 0) * 1.3, 110, 320);
     for (const [, o] of V.others) {
       o.km.g.visible = !o.left;
       if (o.left) continue;
@@ -1279,12 +1316,12 @@ const Kart = (() => {
       let a = b[0], c = b[b.length - 1];
       for (let i = 0; i < b.length - 1; i++) if (b[i].t <= rt && b[i + 1].t >= rt) { a = b[i]; c = b[i + 1]; break; }
       const f = c.t > a.t ? clamp((rt - a.t) / (c.t - a.t), 0, 1) : 1;
-      const yaw = a.yaw + angWrap(c.yaw - a.yaw) * f;
+      const yaw = a.yaw + angWrap(c.yaw - a.yaw) * f, ex = b.length > 2 && rt > c.t ? Math.min(rt - c.t, 200) / 1000 * c.spd : 0, X = lerp(a.x, c.x, f) + Math.sin(c.yaw) * ex, Z = lerp(a.z, c.z, f) + Math.cos(c.yaw) * ex, Y = lerp(a.y, c.y, f); // 소식이 늦으면 가던 쪽으로 조금 더 가요
       if (o.stun) { o.stun.t -= dt; if (o.stun.t <= 0) o.stun = null; }
       o.shieldT = Math.max(0, o.shieldT - dt); o.shrinkT = Math.max(0, o.shrinkT - dt);
       o.spin = (o.spin || 0) + (o.stun && o.stun.eff === 'spin' ? dt * 13 : 0);
-      const ni = KM.nearest(T, lerp(a.x, c.x, f), lerp(a.z, c.z, f), o.ni, 20); o.ni = ni.i;
-      placeKart(o.km, lerp(a.x, c.x, f), lerp(a.y, c.y, f), lerp(a.z, c.z, f), yaw, ni.s.slope, { ...ground(T, ni, lerp(a.x, c.x, f), lerp(a.y, c.y, f), lerp(a.z, c.z, f)), drift: c.f & 1 ? 1 : 0, boost: !!(c.f & 2), stun: o.stun, shield: !!(c.f & 4) || o.shieldT > 0, shrink: o.shrinkT > 0, spd: c.spd, spin: o.spin, dt, steer: 0 });
+      const ni = KM.nearest(T, X, Z, o.ni, 20); o.ni = ni.i;
+      placeKart(o.km, X, Y, Z, yaw, ni.s.slope, { ...ground(T, ni, X, Y, Z), drift: c.f & 1 ? 1 : 0, boost: !!(c.f & 2), stun: o.stun, shield: !!(c.f & 4) || o.shieldT > 0, shrink: o.shrinkT > 0, spd: c.spd, spin: o.spin, dt, steer: 0 });
     }
     // 맵 장치 반짝이기
     if (V.gim) { V.gim.tex.forEach((x, i) => { x.offset.y = -(t / (i === 1 ? 700 : 420)) % 1; }); V.gim.rings.forEach((m, i) => m.material.color.setHSL(0.52 + 0.36 * (0.5 + 0.5 * Math.sin(t / 260 - i * 0.7)), 1, 0.62)); }
@@ -1406,19 +1443,21 @@ const Kart = (() => {
       const s = Math.ceil((V.endAt - t) / 1000), txt = s > 10 ? `${s}초 안에 들어오세요` : `리타이어까지 ${s}`;
       if (H.msg.textContent !== txt) { H.msg.dataset.v = 'retire'; H.msg.textContent = txt; H.msg.className = 'kt-msg on retire' + (s > 10 ? ' far' : ''); }
     }
-    if (t - V.hudAt < 90) return;
+    if (t - V.hudAt < (V.low ? 130 : 90)) return;
     V.hudAt = t;
     const n = V.nPlayers || st.players.length;
     const rank = V.myRank || 1;
-    H.rank.innerHTML = `<b>${rank}</b><i>/${n}</i>`;
+    const put = (e, k, html) => { if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = html; } }; // 바뀐 것만 다시 써요
+    put(H.rank, rank + '/' + n, `<b>${rank}</b><i>/${n}</i>`);
     const lap = clamp(Math.floor(me.dist / V.T.N) + 1, 1, st.laps);
     H.lap.textContent = `LAP ${lap}/${st.laps}`;
     H.time.textContent = me.fin ? '🏁' : V.phase === 'race' ? fmtT(t - V.goAt) : '0:00.00';
-    H.spd.innerHTML = `<b>${Math.round(Math.hypot(me.vx, me.vz) * KM.KMH)}</b><i>km/h</i>`;
+    { const v = Math.round(Math.hypot(me.vx, me.vz) * KM.KMH); put(H.spd, String(v), `<b>${v}</b><i>km/h</i>`); }
     H.spd.classList.toggle('boost', fast(me));
     if (st.mode === 'speed') H.gauge.firstChild.style.width = Math.round(me.gauge * 100) + '%';
     H.lines.classList.toggle('on', fast(me));
     H.warn.textContent = V.lockT > 0 ? '🎯 미사일이 날아와요!' : me.wrongT > 1 ? '⛔ 역주행!' : '';
+    const lost = V.phase === 'race' && !me.fin && !V.results && (me.wrongT > 1 || me.stuckT > 1.2); if (H.rs.classList.contains('big') !== lost) { H.rs.classList.toggle('big', lost); H.rs.lastChild.textContent = lost ? '트랙으로 돌아가기' : '복귀'; }
     H.warn.className = 'kt-warn' + (H.warn.textContent ? ' on' : '');
     if (V.lockT > 0) V.lockT -= 0.09;
     H.help.classList.toggle('off', V.phase === 'race' && t > V.goAt + 8000);
@@ -1429,7 +1468,7 @@ const Kart = (() => {
     const key = rows.map((r) => r.uid + ':' + r.rank + (r.fin ? 'f' : '')).join(',');
     if (H.board.dataset.k !== key) {
       H.board.dataset.k = key;
-      fill(H.board, rows.map((r) => h('div', { class: r.uid === S.me.id ? 'me' : '' }, h('b', null, r.rank), h('i', { style: `background:${colOf(r.uid, r.k)}` }), h('span', null, r.uid === S.me.id ? '나' : nick(r.uid)), r.fin && h('em', null, '🏁'))));
+      fill(H.board, rows.map((r) => h('div', { class: r.uid === S.me.id ? 'me' : '' }, h('b', null, r.rank), h('i', { style: `background:${colOf(r.uid, r.k)}` }), h('span', null, r.uid === S.me.id ? '나' : nm(r.uid)), r.fin && h('em', null, '🏁'))));
     }
     if (H.team && !V.results) { // 지금 순위대로 끝나면 몇 대 몇인지
       const all = [{ team: teamOf(S.me.id), rank, fin: true }]; for (const [uid, o] of V.others) all.push({ team: teamOf(uid), rank: o.rank || 9, fin: !o.left });
@@ -1470,7 +1509,7 @@ const Kart = (() => {
         tw && h('div', { class: 'kt-ts' }, [0, 1].map((i) => h('span', { class: 't' + i + (tw.win === i ? ' up' : '') }, h('i', null, KM.TEAMS[i].name), h('b', null, tw.score[i])))),
         list ? h('ol', null, list.map((r) => h('li', { class: r.uid === S.me.id ? 'me' : '' },
           h('b', null, r.time ? r.rank : '-'), h('i', { style: `background:${colOf(r.uid, (V.st.players.find((p) => p.uid === r.uid) || {}).k || 0)}` }),
-          h('span', null, r.uid === S.me.id ? '나' : nick(r.uid)), r.pts != null && h('u', null, `+${r.pts}점`), h('em', null, r.time ? fmtT(r.time) : r.left ? '나감' : '리타이어'))))
+          h('span', null, r.uid === S.me.id ? '나' : nm(r.uid)), r.pts != null && h('u', null, `+${r.pts}점`), h('em', null, r.time ? fmtT(r.time) : r.left ? '나감' : '리타이어'))))
           : h('p', null, g.result || ''),
         rewardBox(),
         h('div', { class: 'g-row' },
@@ -1502,14 +1541,31 @@ const Kart = (() => {
     if (W.me) W.cfgSynced = true;
     return W.me;
   }
+  // ---------- 랭크 ----------
+  const badge = (t, cls) => h('img', { class: 'rk-b ' + (cls || ''), src: `/kart/rank/${t ? t.id : 'none'}.svg`, alt: t ? t.name : '배치 전', draggable: 'false' });
+  const placing = (m) => !m || (m.place || 0) < KM.PLACE;
+  const pips = (n, now) => h('div', { class: 'rk-p' }, Array.from({ length: KM.PLACE }, (_, i) => h('i', { class: (i < n ? 'on' : '') + (now && i === n - 1 ? ' now' : '') })));
+  const rkBar = (from, to) => { const u = h('u', { style: `width:${from * 100}%` }); if (to !== from) setTimeout(() => { u.style.width = to * 100 + '%'; }, 500); return h('div', { class: 'rk-bar' }, u); };
+  // 내 랭크 카드 (로비와 순위 창)
+  function rankCard(m) {
+    if (placing(m)) { const n = (m && m.place) || 0; return h('div', { class: 'rk-c', style: '--tc:#7C86A0' }, badge(null), h('div', null, h('b', null, `배치전 ${n}/${KM.PLACE}`), pips(n), h('i', null, `${KM.PLACE - n}판만 더 달리면 내 랭크가 정해져요`))); }
+    const b = KM.tierBar(m.rp); return h('div', { class: 'rk-c', style: `--tc:${b.t.c}` }, badge(b.t), h('div', null, h('b', null, b.t.name, h('em', null, `${m.rp} RP`)), rkBar(b.p, b.p), h('i', null, b.n ? `${b.n.name}까지 ${b.left} RP` : '가장 높은 랭크예요!')));
+  }
+  const ladder = (m) => h('div', { class: 'rk-l' }, KM.TIERS.map((x) => h('span', { class: !placing(m) && KM.tierOf(m.rp) === x ? 'on' : '', style: `--tc:${x.c}` }, badge(x), h('b', null, x.name), h('i', null, x.rp ? `${x.rp}` : '0'))));
+  // 경기가 끝나고 랭크가 움직이는 모습
+  function rankMove(r) {
+    if (r.place < KM.PLACE) return h('div', { class: 'rk-c', style: '--tc:#7C86A0' }, badge(null), h('div', null, h('b', null, `배치전 ${r.place}/${KM.PLACE}`), pips(r.place, true), h('i', null, `${KM.PLACE - r.place}판 남았어요`)));
+    const b = KM.tierBar(r.rp), a = KM.tierBar(r.rp - r.drp), same = a.t === b.t;
+    if (r.done) return h('div', { class: 'rk-c done', style: `--tc:${b.t.c}` }, badge(b.t, 'rk-pop'), h('div', null, h('i', null, '배치전 끝! 내 랭크는'), h('b', null, b.t.name, h('em', null, `${r.rp} RP`)), rkBar(0, b.p)));
+    return h('div', { class: 'rk-c' + (same ? '' : ' done'), style: `--tc:${b.t.c}` }, badge(b.t, same ? '' : 'rk-pop'), h('div', null, h('b', null, b.t.name, h('em', { class: r.drp >= 0 ? 'up' : 'down' }, `${r.drp >= 0 ? '+' : ''}${r.drp} RP`)), rkBar(same ? a.p : r.drp >= 0 ? 0 : 1, b.p), h('i', null, !same ? (r.drp > 0 ? `🎉 ${b.t.name}(으)로 올라갔어요!` : `${b.t.name}(으)로 내려왔어요. 다시 올라가 봐요!`) : b.n ? `${b.n.name}까지 ${b.left} RP` : `${r.rp} RP`)));
+  }
   function rewardBox() {
     const rw = V && (V.rewards || V.st.rewards), r = rw && rw[S.me.id];
     if (!r) return null;
     loadMe(true);
-    return h('div', { class: 'kt-rw' },
+    return h('div', { class: 'kt-rw' }, r.drp != null && rankMove(r),
       h('div', { class: 'kt-rw-row' }, r.coins > 0 && h('b', null, `🪙 +${r.coins}`), r.gems > 0 && h('b', null, `💎 +${r.gems}`),
-        r.drp != null && h('b', { class: r.drp >= 0 ? 'up' : 'down' }, `RP ${r.drp >= 0 ? '+' : ''}${r.drp} → ${r.rp}`)),
-      r.tierUp && h('p', { class: 'kt-rw-up' }, `🎉 ${r.tierUp} 티어 달성!`),
+        ),
       (r.notes || []).map((n) => h('p', null, n)));
   }
   // 막대 길이: 카트들 사이에서 어느 정도인지 (lo~hi 범위를 15~100%로)
@@ -1525,10 +1581,10 @@ const Kart = (() => {
       return [
         h('div', { class: 'kt-gh' }, h('span', { class: 'kt-coin' }, '🪙 ' + fmtN(m.coins)), h('span', { class: 'kt-gem' }, '💎 ' + fmtN(m.gems)),
           h('button', { type: 'button', class: 'kt-charge', onclick: openCharge }, '💎 충전')),
-        h('p', { class: 'kt-gnote' }, '코인은 레이스를 달리면 모여요. 등수가 높을수록, 랭킹전일수록 많이 받아요.'),
+        h('p', { class: 'kt-gnote' }, '코인은 레이스를 달리면 모여요. 등수가 높을수록, 랭크전일수록 많이 받아요.'),
         h('div', { class: 'kt-garage' }, KM.KARTS.map((k) => {
           const own = m.owned.includes(k.id), on = m.equipped === k.id;
-          const locked = !own && k.need && m.rp < k.need && bestTier.rp < k.need;
+          const locked = !own && k.need && Math.max(m.rp, m.bestRp || 0) < k.need && bestTier.rp < k.need;
           const sw = k.tint == null ? '#E5484D' : '#' + k.tint.toString(16).padStart(6, '0');
           let btn;
           if (on) btn = h('button', { type: 'button', class: 'kt-gb on', disabled: true }, '장착 중');
@@ -1623,8 +1679,8 @@ const Kart = (() => {
         trying && !own.has(trying.id) && h('p', { class: 'kt-try' }, `미리 보는 중: ${trying.name}`),
         h('div', { class: 'kt-dtabs' }, DECO_TABS.map(([k, l]) => h('button', { type: 'button', class: tab === k ? 'on' : '', onclick: () => { tab = k; trying = null; refreshSheet(); } }, l))),
         (tab === 'pet' || tab === 'fly') && h('p', { class: 'kt-gnote' }, tab === 'pet'
-          ? '펫은 카트 뒤를 졸졸 따라 달려요. 아이템전에서 공격을 막아 주거나 코인을 더 받게 해 줘요. (랭킹전에서는 막기 효과가 꺼져요)'
-          : '플라잉펫은 카트 위에 둥실 떠서 따라와요. 부스터가 아주 조금 길어져요. (랭킹전에서는 성능 효과가 꺼지고 코인 보너스만 남아요)'),
+          ? '펫은 카트 뒤를 졸졸 따라 달려요. 아이템전에서 공격을 막아 주거나 코인을 더 받게 해 줘요. (랭크전에서는 막기 효과가 꺼져요)'
+          : '플라잉펫은 카트 위에 둥실 떠서 따라와요. 부스터가 아주 조금 길어져요. (랭크전에서는 성능 효과가 꺼지고 코인 보너스만 남아요)'),
         h('div', { class: 'kt-deco' },
           h('div', { class: 'kt-dc' + (!on ? ' on' : '') }, h('span', { class: 'kt-dsw ic' }, '✖️'), h('b', null, tab === 'pet' || tab === 'fly' ? '데려가지 않기' : '기본'),
             h('button', { type: 'button', class: 'kt-gb' + (!on ? ' on' : ''), disabled: !on, onclick: () => act('/api/kart/item/equip', { slot: tab, item: null }, '기본으로 바꿨어요.') }, !on ? '사용 중' : '사용')),
@@ -1720,7 +1776,7 @@ const Kart = (() => {
         toggle('진동', 'vib', '순간 부스터 성공, 충돌, 공격 맞았을 때 짧게 (휴대폰)')),
       h('div', { class: 'kt-sec' }, h('h3', null, '📱 터치 조작'),
         toggle('자동 가속', 'autoGas', '켜면 가속 버튼이 사라지고, 드리프트 버튼을 뗄 때 순간 부스터가 나가요'),
-        toggle('자동 조향 보조', 'assist', '손을 떼면 트랙 가운데 쪽으로 살짝 도와줘요. 초보 추천 · 랭킹전에서는 꺼져요'),
+        toggle('자동 조향 보조', 'assist', '손을 떼면 트랙 가운데 쪽으로 살짝 도와줘요. 초보 추천 · 랭크전에서는 꺼져요'),
         slider('버튼 크기', 'btnSize', 70, 150, 5, (v) => v + '%'),
         slider('버튼 투명도', 'btnAlpha', 20, 100, 5, (v) => v + '%', '낮을수록 트랙이 잘 보여요'),
         h('div', { class: 'kt-set' }, h('span', null, h('b', null, '버튼 배치'))),
@@ -1739,30 +1795,30 @@ const Kart = (() => {
       h('p', { class: 'kt-gnote' }, '젬 결제(현금 충전)는 아직 준비 중이에요. 지금은 이렇게 모을 수 있어요:'),
       h('ul', { class: 'kt-earn' },
         h('li', null, '오늘의 첫 레이스: 💎 5'),
-        h('li', null, '랭킹전 1등: 💎 3'),
-        h('li', null, '랭킹전 새 티어 첫 달성: 💎 50'))
+        h('li', null, '랭크전 1등: 💎 3'),
+        h('li', null, '랭크전에서 새 랭크 첫 달성: 💎 50'))
     ], 'sheet-sm');
   }
   async function openRanking() {
     let data = null;
     try { data = await api('/api/kart/ranking'); } catch (ex) { return toast(ex.message); }
     W.me = data.me; W.at = Date.now();
-    openSheet('🏆 랭킹전 순위', () => {
-      const m = data.me, t = KM.tierOf(m.rp);
+    openSheet('🏆 랭크전 순위', () => {
+      const m = data.me;
       return [
-        h('div', { class: 'kt-myrank', style: `--tc:${t.c}` }, h('span', { class: 'kt-ti' }, t.icon),
-          h('div', null, h('b', null, `${t.name} · ${m.rp} RP`), h('i', null, m.rankedGames ? `전체 ${m.rank}위 · ${m.rankedGames}판 ${m.rankedWins}승` : '아직 랭킹전 기록이 없어요. 2명 이상 모여 랭킹전을 달려 보세요!'))),
-        h('div', { class: 'kt-tiers' }, KM.TIERS.map((x) => h('span', { class: x.name === t.name ? 'on' : '', style: `--tc:${x.c}` }, x.icon, h('i', null, x.name), h('em', null, x.rp)))),
+        rankCard(m),
+        h('p', { class: 'kt-gnote' }, m.rank ? `전체 ${m.rank}위 · ${m.rankedGames}판 ${m.rankedWins}승` : '배치전을 마치면 순위에 올라가요.'),
+        ladder(m),
         data.list.length ? h('ol', { class: 'kt-rlist' }, data.list.map((r) => {
           const rt = KM.tierOf(r.rp);
           return h('li', { class: r.userId === S.me.id ? 'me' : '' }, h('b', null, r.rank), h('span', null, r.nickname),
-            h('em', { style: `color:${rt.c}` }, `${rt.icon} ${r.rp}`), h('i', null, `${r.games}판 ${r.wins}승`));
-        })) : h('p', { class: 'kt-gnote' }, '아직 순위가 없어요. 첫 랭킹전의 주인공이 되어 보세요!')
+            h('em', { style: `color:${rt.c}` }, badge(rt), `${rt.name} ${r.rp}`), h('i', null, `${r.games}판 ${r.wins}승`));
+        })) : h('p', { class: 'kt-gnote' }, '아직 순위가 없어요. 첫 랭크전의 주인공이 되어 보세요!')
       ];
     });
   }
 
   // 로비(kart-lobby.js)가 같이 쓰는 것
   const lib = async () => { await loadLibs(); return THREE; };
-  return { debug: () => V, view, stop, on, lib, kartMesh, loadMe, me: () => W.me, openGarage, openRanking, openCharge, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
+  return { debug: () => V, view, stop, on, lib, kartMesh, loadMe, me: () => W.me, rankCard, ladder, badge, placing, reset, openGarage, openRanking, openCharge, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
 })();

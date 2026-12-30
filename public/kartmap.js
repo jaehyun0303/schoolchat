@@ -243,9 +243,9 @@
       spd: 1, acc: 1.01, turn: 1.05, gauge: 1.07, weight: 0.9, drift: 1.28 },
     { id: 'comet', name: '혜성', desc: '직선에서 제일 빨라요. 드리프트는 묵직해서 일찍 꺾어야 해요.', price: { coin: 6000 }, tint: 0x5B8CFF, flame: 0x9DB8FF,
       spd: 1.04, acc: 1.01, turn: 0.97, gauge: 1.01, weight: 1.05, drift: 0.86 },
-    { id: 'thunder', name: '썬더 R', desc: '몸싸움 최강 탱크. 부딪히면 상대를 밀어내요. 가속과 드리프트는 둔해요. 골드 티어부터.', price: { coin: 12000 }, need: 1200, tint: 0xFF7A1A, flame: 0xFFB26B,
+    { id: 'thunder', name: '썬더 R', desc: '몸싸움 최강 탱크. 부딪히면 상대를 밀어내요. 가속과 드리프트는 둔해요. 골드부터.', price: { coin: 12000 }, need: 1200, tint: 0xFF7A1A, flame: 0xFFB26B,
       spd: 1.03, acc: 0.98, turn: 0.99, gauge: 1.03, weight: 1.4, drift: 0.8 },
-    { id: 'legend', name: '레전드', desc: '빈틈없는 올라운더. 코인으로 살 수 있는 카트 중 제일 좋아요. 다이아몬드 티어부터.', price: { coin: 25000 }, need: 1500, tint: 0xE8E8F0, flame: 0xFFFFFF,
+    { id: 'legend', name: '레전드', desc: '빈틈없는 올라운더. 코인으로 살 수 있는 카트 중 제일 좋아요. 다이아부터.', price: { coin: 25000 }, need: 1500, tint: 0xE8E8F0, flame: 0xFFFFFF,
       spd: 1.04, acc: 1.04, turn: 1.03, gauge: 1.04, boost: 1.03, weight: 1.12, drift: 1.05 },
     { id: 'nova', name: '노바 ✨', desc: '무지개 불꽃. 날렵한 드리프트와 빠른 게이지, 대신 가벼워서 몸싸움은 약해요.', price: { gem: 300 }, tint: 0xFF5FD2, flame: 'rainbow',
       spd: 1.03, acc: 1.04, turn: 1.04, gauge: 1.06, boost: 1.04, weight: 0.85, drift: 1.2 },
@@ -334,11 +334,14 @@
 
 
   const TIERS = [
-    { name: '루키', icon: '🌱', rp: 0, c: '#9CA3AF' }, { name: '브론즈', icon: '🥉', rp: 900, c: '#B8743A' }, { name: '실버', icon: '🥈', rp: 1050, c: '#94A3B8' },
-    { name: '골드', icon: '🥇', rp: 1200, c: '#EAB308' }, { name: '플래티넘', icon: '💠', rp: 1350, c: '#14B8A6' }, { name: '다이아몬드', icon: '💎', rp: 1500, c: '#3B82F6' },
-    { name: '마스터', icon: '👑', rp: 1700, c: '#A855F7' }
+    { id: 'bronze', name: '브론즈', icon: '🥉', rp: 0, c: '#B8743A' }, { id: 'silver', name: '실버', icon: '🥈', rp: 1000, c: '#7C8CA3' },
+    { id: 'gold', name: '골드', icon: '🥇', rp: 1200, c: '#D99A06' }, { id: 'platinum', name: '플래티넘', icon: '💠', rp: 1350, c: '#0FA595' }, { id: 'diamond', name: '다이아', icon: '💎', rp: 1500, c: '#3B82F6' },
+    { id: 'omega', name: '오메가', icon: '🔱', rp: 1650, c: '#E0356F' }, { id: 'master', name: '마스터', icon: '👑', rp: 1800, c: '#9333EA' }
   ];
+  const PLACE = 5, PLACE_MAX = 1500; // 배치전 판 수, 배치전으로 갈 수 있는 가장 높은 점수(다이아)
   const tierOf = (rp) => { let t = TIERS[0]; for (const x of TIERS) if (rp >= x.rp) t = x; return t; };
+  // 다음 랭크까지: { t 지금, n 다음(없으면 null), p 0~1, left 남은 RP }
+  const tierBar = (rp) => { const t = tierOf(rp), n = TIERS[TIERS.indexOf(t) + 1] || null, a = t.rp || 700; return { t, n, p: n ? Math.max(0.02, Math.min(1, (rp - a) / (n.rp - a))) : 1, left: n ? n.rp - rp : 0 }; };
 
   // ----- 팀전 -----
   const TEAMS = [{ name: '레드 팀', icon: '🔴', c: '#F0424B' }, { name: '블루 팀', icon: '🔵', c: '#2F7BFF' }];
@@ -378,7 +381,7 @@
     return L;
   }
 
-  const api = { retireMs, spread, TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
+  const api = { retireMs, spread, TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, PLACE, PLACE_MAX, tierBar, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);
