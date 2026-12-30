@@ -361,9 +361,11 @@ class Match {
   gripWall(u, a, x, y) { // 벽 한 칸을 뽑아 띄워요
     const i = Math.floor(x), j = Math.floor(y), c = this.g[j][i]; if (u.dead || u.grip) return; this.g[j][i] = '.'; this.fields.clear(); this.ev.push(c === 'M' ? ['W', i, j, '.'] : ['w', i, j]); this.hold_(u, { k: c === 'M' ? 'steel' : 'wall', i, j, until: this.t + a.grab.hold }, i + 0.5, j + 0.5);
   }
-  gripShots(u, s) { // 날아오는 쇠 총알. 둘레에 있는 것까지 한꺼번에 붙잡아요
-    const fe = (q) => q.a.fe && q.u.team !== u.team, near = [...this.shots.values()].filter((q) => fe(q) && dist(q, s) < 1); if (!near.length) return false; let n = 0; const L = [...this.shots.values()].filter((q) => fe(q) && dist(q, s) < 1.8);
-    for (const q of L) { n += q.dmg + (q.a.blast ? this.dmgOf(q.u, q.a.blast) : 0); this.shots.delete(q.id); this.ev.push(['x', q.id]); } this.hold_(u, { k: 'shot', raw: n, until: this.t + s.a.grab.hold }, f2(near[0].x), f2(near[0].y), L.length, near[0].a.mk === 21 ? 1 : 0); return true;
+  lobAt(v) { const l = v.lob, k = Math.min(1, Math.max(0, (this.t - l.t0) / (v.at - l.t0 || 1))); return { x: l.x0 + (l.x - l.x0) * k, y: l.y0 + (l.y - l.y0) * k }; } // 던진 것이 지금 날고 있는 자리
+  gripShots(u, s) { // 날아오는 쇠 총알, 전기, 폭탄. 둘레에 있는 것까지 한꺼번에 붙잡아요
+    const fe = (q) => q.a.fe && q.u.team !== u.team, near = [...this.shots.values()].filter((q) => fe(q) && dist(q, s) < 1), B = this.later.filter((v) => v.lob && v.lob.a && v.lob.a.fe && v.lob.u.team !== u.team && v.at > this.t).map((v) => ({ v, a: v.lob.a, ...this.lobAt(v) })), bomb = B.filter((q) => dist(q, s) < 1.1), one = near[0] || bomb[0]; if (!one) return false; let n = 0; const L = [...this.shots.values()].filter((q) => fe(q) && dist(q, s) < 1.8), M = B.filter((q) => dist(q, s) < 1.8);
+    for (const q of M) { const l = q.v.lob; n += this.dmgOf(l.u, l.a); this.ev.push(['gl', l.u.id, f2(l.x), f2(l.y)]); } if (M.length) { const S = new Set(M.map((q) => q.v)); this.later = this.later.filter((v) => !S.has(v)); }
+    for (const q of L) { n += q.dmg + (q.a.blast ? this.dmgOf(q.u, q.a.blast) : 0); this.shots.delete(q.id); this.ev.push(['x', q.id]); } this.hold_(u, { k: 'shot', raw: n, until: this.t + s.a.grab.hold }, f2(one.x), f2(one.y), L.length + M.length, one.a.mk === 21 ? 1 : one.a.fe > 1 ? one.a.fe : 0); return true;
   }
   gripFoe(u, a, o) {
     const T = a.grab.lift, til = this.t + T; o.fx.stun = Math.max(o.fx.stun || 0, til); o.q = o.dash = o.spin = o.hose = o.pound = null; o.kx = o.ky = 0; if (this.ball && this.ball.own === o.id) this.ball.own = -1; this.hold_(u, { k: 'foe', o, til, until: til - 0.05 }, o.id, T);
@@ -406,7 +408,7 @@ class Match {
     const t = this.t, { u, a } = q; if (t < q.t0 + a.s && !u.dead) {
       for (const s of [...this.shots.values()]) if (s.u.team !== u.team && dist(s, u) < a.r) { this.shots.delete(s.id); q.L.push([s.id, t]); this.ev.push(['gF', u.id, s.id, f2(s.x), f2(s.y)]); }
       if (this.later.some((v) => v.lob)) this.later = this.later.filter((v) => { // 던진 것은 지금 날고 있는 자리로 따져요
-        const l = v.lob; if (!l || l.u.team === u.team || v.at <= t) return true; const k = Math.min(1, Math.max(0, (t - l.t0) / (v.at - l.t0 || 1))), at = { x: l.x0 + (l.x - l.x0) * k, y: l.y0 + (l.y - l.y0) * k }; if (dist(at, u) > a.r) return true;
+        const l = v.lob; if (!l || l.u.team === u.team || v.at <= t) return true; const at = this.lobAt(v); if (dist(at, u) > a.r) return true;
         const id = this.ids++; q.L.push([id, t]); this.ev.push(['gF', u.id, id, f2(at.x), f2(at.y), l.u.id, f2(l.x), f2(l.y)]); return false;
       });
     }
@@ -638,7 +640,7 @@ class Match {
     for (let k = 0; k < (a.n || 1); k++) {
       let x = u.x + dx * L, y = u.y + dy * L, t = a.t;
       if (a.line) { const q = Math.max(2, L) * (0.55 + k * 0.28); x = u.x + dx * q; y = u.y + dy * q; t += k * 0.16; } else if (a.n > 1 && k) { const w = a.wide || 2.1, an = k * 2.4, r = w * Math.sqrt(k / a.n); x += Math.cos(an) * r; y += Math.sin(an) * r; t += k * 0.09; }
-      this.ev.push(['l', u.id, sup ? 1 : 0, f2(u.x), f2(u.y), f2(x), f2(y), f2(t), a.r]); this.later.push({ at: this.t + t, lob: { u, x, y, x0: u.x, y0: u.y, t0: this.t }, f: () => this.boom(u, a, x, y, sup) });
+      this.ev.push(['l', u.id, sup ? 1 : 0, f2(u.x), f2(u.y), f2(x), f2(y), f2(t), a.r]); this.later.push({ at: this.t + t, lob: { u, x, y, x0: u.x, y0: u.y, t0: this.t, a }, f: () => this.boom(u, a, x, y, sup) });
     }
   }
   boom(u, a, x, y, sup) {
