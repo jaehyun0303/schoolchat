@@ -2,7 +2,7 @@
 // 앞 = +z, 왼쪽 = +x. 오른손(-x)으로 가리키고, 왼손(+x) 손바닥 위에는 자석 소용돌이가 떠 있어요. 처음 자세에서 뼈가 돌아가 있지 않아서 동작은 각도(라디안)만 적으면 돼요
 import { Bag, pack } from './captain.js';
 import { shape, pipe, cloth, steps, rim, skin } from './magus.js';
-import { EFFECTS } from './magnes_vfx3d.js';
+import { EFFECTS } from './magnes_hand.js';
 const JOINT = { // 이름: [부모, x, y, z]
   Hip: [null, 0, 0.78, 0], Torso: ['Hip', 0, 0.88, 0], Head: ['Torso', 0, 1.34, 0.02], Cape: ['Torso', 0, 1.3, -0.15], Skirt_L: ['Hip', 0.1, 0.86, 0], Skirt_R: ['Hip', -0.1, 0.86, 0],
   Arm_L: ['Torso', 0.37, 1.23, 0], Fore_L: ['Arm_L', 0.49, 0.98, 0], Orb: ['Fore_L', 0.52, 0.66, 0.03], Arm_R: ['Torso', -0.37, 1.23, 0], Fore_R: ['Arm_R', -0.49, 0.98, 0],
@@ -115,10 +115,10 @@ const DRAW = pose({ h: -0.03, Torso: [-0.06, -0.55, 0], Head: [0.02, 0.48, 0], A
 const LIFT = pose({ h: 0.02, Torso: [-0.16, 0, 0], Head: [-0.12, 0, 0], Arm_R: [-2.1, 0, -0.35], Fore_R: [-0.35, 0, 0], Arm_L: [-1.5, 0, 0.55], Fore_L: [-0.9, 0, 0.1], Cape: [0.35, 0, 0], ...WIDE }), HURL = pose({ h: -0.12, Torso: [0.42, 0.2, 0], Head: [-0.3, -0.15, 0], Arm_R: [-1.95, 0, 0.12], Fore_R: [-0.05, 0, 0], Arm_L: [-1.4, 0, 0.35], Fore_L: [-0.6, 0, 0], Cape: [0.55, 0, 0], ...LOW });
 const SKY = pose({ h: 0.05, Torso: [-0.24, 0, 0], Head: [-0.2, 0, 0], Arm_R: [-2.75, 0, -0.45], Fore_R: [-0.25, 0, 0], Arm_L: [-2.65, 0, 0.45], Fore_L: [-0.25, 0, 0], Cape: [0.7, 0, 0], ...WIDE }), SLAM = pose({ h: -0.14, Torso: [0.46, 0, 0], Head: [-0.32, 0, 0], Arm_R: [-2.0, 0, 0.16], Fore_R: [-0.05, 0, 0], Arm_L: [-2.0, 0, -0.16], Fore_L: [-0.1, 0, 0], Cape: [0.6, 0, 0], ...LOW });
 const OPEN = pose({ h: 0.03, Torso: [-0.12, 0, 0], Head: [-0.08, 0, 0], Arm_R: [-1.1, 0, -1.15], Fore_R: [-0.35, 0, 0], Arm_L: [-1.1, 0, 1.15], Fore_L: [-0.45, 0, 0], Cape: [0.6, 0, 0], ...WIDE }), GRAB = pose({ h: -0.07, Torso: [0.14, 0.1, 0], Head: [-0.08, -0.08, 0], Arm_R: [-1.5, 0, -0.3], Fore_R: [-0.35, 0, 0], Arm_L: [-1.45, 0, 0.4], Fore_L: [-0.5, 0, 0], Cape: [0.4, 0, 0], ...WIDE });
-// [시각, 자세(없으면 평소 자세)]. 1 전자기파, grab 붙잡기, hurl 던지기, ult 고철 덩어리(0.55초에 던져요), grind 분쇄, puppet 조종
+// [시각, 자세(없으면 평소 자세)]. 1 전자기파, grab 붙잡기, hurl 던지기, ult 고철 덩어리(1초에 던져요), grind 분쇄, puppet 조종
 const MOVES = {
   1: [[0, null], [0.05, DRAW], [0.12, POINT], [0.28, POINT], [0.48, null]], grab: [[0, null], [0.12, LIFT], [0.45, LIFT], [0.7, null]], hurl: [[0, null], [0.05, LIFT], [0.14, HURL], [0.32, HURL], [0.55, null]],
-  ult: [[0, null], [0.14, SKY], [0.46, SKY], [0.57, SLAM], [0.82, SLAM], [1.12, null]], grind: [[0, null], [0.12, OPEN], [1.0, OPEN], [1.25, null]], puppet: [[0, null], [0.12, GRAB], [0.7, GRAB], [0.95, null]]
+  ult: [[0, null], [0.16, SKY], [0.9, SKY], [1.02, SLAM], [1.28, SLAM], [1.58, null]], grind: [[0, null], [0.12, OPEN], [1.2, OPEN], [1.45, null]], puppet: [[0, null], [0.12, GRAB], [0.7, GRAB], [0.95, null]]
 }, SHARP = new Set([POINT, HURL, SLAM]);
 export function strike(THREE, D, m, t) { // m = 동작 이름, t = 시작한 뒤 흐른 시간. 끝나면 false
   const K = MOVES[m], hip = D.bones.Hip; if (!K || t >= K[K.length - 1][0]) { D.was = null; return false; }
