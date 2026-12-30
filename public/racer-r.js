@@ -159,7 +159,7 @@ const RR = (() => {
     renderer.shadowMap.enabled = !low; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const world = L.W.build(THREE, renderer, M, T, low); renderer.toneMappingExposure = world.K.expo;
     const camera = new THREE.PerspectiveCamera(62, 1, 0.06, 3000), scene = world.scene;
-    const kind = T.def.sky, mine = L.C.carMesh(THREE, car, paint, { low, snow: kind === 'snow' }); scene.add(mine.g); L.F.beams(THREE, mine.g, mine.K, low, world.K.head != null ? world.K.head : kind === 'dusk' ? 0.55 : 0);
+    const kind = T.def.sky, mine = L.C.carMesh(THREE, car, paint, { low, snow: kind === 'snow' }); scene.add(mine.g); if (world.K.neon) mine.red = L.F.tailGlow(THREE, mine.g, mine.K); L.F.beams(THREE, mine.g, mine.K, low, world.K.head != null ? world.K.head : kind === 'dusk' ? 0.55 : 0);
     const cock = L.C.cockpit(THREE, car, paint); cock.g.visible = false; mine.body.parent.add(cock.g);
     const sI = T.startI - 3;
     G = { T, car, paint, low, P: PH.make(car), c: PH.fresh(T.X[sI], T.Z[sI], T.H[sI]), y: T.Y[sI], renderer, camera, scene, world, mine, cock, wrap, keys: {}, ghostRec: [], splits: [], idx: sI, maxIdx: sI, cornerNext: 0, phase: 'count', t0: 0, last: now(), acc: 0, time: 0, cam: CAMS.some((q) => q[0] === CFG.cam) ? CFG.cam : 'chase', tilt: 0, shake: 0, hit: 0, wrongT: 0, dr: { pts: 0, t: 0, idle: 0, mul: 1, total: 0 } };
@@ -365,7 +365,7 @@ const RR = (() => {
     cm.body.rotation.set(c.pit, 0, c.roll); cm.body.position.y = c.hv;
     for (const w of cm.wheels) { w.spin.rotation.x += (c.vx * dt) / cm.K.wheel * (!w.front && inp.hb && spd > 4 ? 0.05 : 1); w.pivot.position.y = w.y + clamp(-c.hv * 0.4 - c.roll * w.s * 0.25, -0.03, 0.03); if (w.front) w.pivot.rotation.y = c.delta || 0; }
     const st = clamp(c.sv * 1.05 + (c.delta || 0) * 1.3, -1.9, 1.9); G.cock.hub.rotation.z = lerp(G.cock.hub.rotation.z, -st, 1 - Math.exp(-dt * 18));
-    cm.mats.tail.color.setRGB(...(inp.brk ? [3.2, 0.12, 0.08] : [0.75, 0.02, 0.02]));
+    cm.mats.tail.color.setRGB(...(inp.brk ? [3.6, 0.14, 0.09] : G.world.K.neon ? [2.3, 0.05, 0.05] : [0.75, 0.02, 0.02]));
   }
   const V = () => (V.a || (V.a = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Euler(0, 0, 0, 'YXZ'), new THREE.Quaternion()]));
   function camera(c, inp, dt, spd) {

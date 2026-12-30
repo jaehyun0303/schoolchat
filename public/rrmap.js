@@ -18,7 +18,7 @@
     // 장소마다 길 모양과 바닥이 달라요. g: 길 모양(아래 build), mu: 바닥이 잡아 주는 정도(1 = 보통 아스팔트)
     { id: 's16', name: '눈꽃 고개', sub: '노을 진 눈길 · 언 호수 위를 달려요 · 미끄러워요', corners: 16, seed: 2512, sky: 'snow', mu: 0.74, g: { wide: 1.5, lim: 1.05, climb: [0.028, 0.02], lake: { at: 7, len: 260 } } },
     { id: 'k18', name: '해안 도로', sub: '바다를 끼고 오르락내리락 · 시원하게 밟아요', corners: 18, seed: 731, sky: 'coast', g: { wide: 1.65, lim: 0.85, run: 40, climb: [0, 0.055] } },
-    { id: 'n20', name: '네온 시티', sub: '비 갠 밤 도시 · 직각 코너 · 살짝 미끄러워요', corners: 20, seed: 88, sky: 'city', mu: 0.93, g: { grid: 1, run: 34, climb: [0, 0] } },
+    { id: 'n20', name: '네온 시티', sub: '비 내리는 밤 도시 · 직각 코너 · 살짝 미끄러워요', corners: 20, seed: 88, sky: 'city', mu: 0.93, g: { grid: 1, run: 34, climb: [0, 0] } },
     { id: 'd14', name: '붉은 협곡', sub: '사막 바위 사이 · 가장 빠른 코스', corners: 14, seed: 4141, sky: 'canyon', mu: 0.96, g: { wide: 2.1, lim: 0.95, run: 95, climb: [0.012, 0.05] } },
     { id: 'b15', name: '벚꽃 길', sub: '꽃잎 날리는 내리막 · 브레이크가 중요해요', corners: 15, seed: 330, sky: 'spring', g: { wide: 1.15, lim: 1.2, climb: [-0.05, 0.025] } }
   ];
