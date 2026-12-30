@@ -580,8 +580,8 @@ class Match {
       for (let k = 0; k < N && !end; k++) {
         const px = s.x, py = s.y; s.x += s.vx * DT / N; s.y += s.vy * DT / N; if (!s.back) s.left -= sp * DT / N;
         if (a.k === 'scrap') this.roll(s); if (a.emp && !u.grip && !u.dead && this.gripShots(u, s)) { end = true; break; }
-        if (orbs.length && !a.shatter) { const o = orbs.find((v) => v.team !== u.team && dist(v, s) < v.fx.orb.r); if (o) { this.deflect(o, s); break; } } // 행성 고리: 쏜 쪽으로 튕겨 보내요
-        if (mirs.length && !a.shatter) { const o = mirs.find((v) => this.mirrored(v, s, u)); if (o) { this.swallow(o, s); break; } }
+        if (orbs.length && !a.shatter) { const o = orbs.find((v) => v.team !== u.team && !v.dead && v.fx.orb && dist(v, s) < v.fx.orb.r); if (o) { this.deflect(o, s); break; } } // 행성 고리: 쏜 쪽으로 튕겨 보내요
+        if (mirs.length && !a.shatter) { const o = mirs.find((v) => v.mir && !v.dead && this.mirrored(v, s, u)); if (o) { this.swallow(o, s); break; } }
         if (this.hexed && !a.shatter) { const h = this.u.find((o) => o.hex && o.team !== u.team && dist(o, s) < o.hex.r); if (h) { this.grab(h, s.dmg, u, s); this.shots.delete(s.id); this.ev.push(['x', s.id]); break; } }
         if (this.icew.length && !a.shatter && !s.back && this.iced(s, u.team)) { end = true; break; }
         if (!s.back && !a.thru && this.wall(s.x, s.y)) {

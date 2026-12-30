@@ -180,6 +180,10 @@ for (const f of P.F) for (const sup of [false, true]) {
   assert.ok(steel > 100); assert.deepEqual(Object.keys(P.MODES).filter((m) => P.mapN(m) > P.MAPN), ['star', 'ko'].filter((m) => P.MODES[m]).sort((a, b) => Object.keys(P.MODES).indexOf(a) - Object.keys(P.MODES).indexOf(b)));
   for (const md of ['star', 'ko']) { assert.equal(P.look(md, P.MAPN + 1).name, '뱀의 초원'); assert.ok(!/[#Mx~]/.test(P.gen(md, P.MAPN + 1).g.join(''))); }
 }
+{ // 별하가 행성 고리를 두른 채 쓰러지는 순간 다른 총알이 날아와도 경기가 안 멈춰요
+  const m = new Match('star', 1, Array.from({ length: 6 }, (_, k) => ({ uid: k + 1, nick: 'u', f: k ? 'magnes' : 'comet', lv: 1, team: k / 3 | 0, kit: { g: P.BY.comet.gad.findIndex((x) => x.k === 'orbit'), s: 0, r: [], h: 0 } }))); m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); m.u.forEach((u, k) => { u.x = 1; u.y = 1 + k; }); const [a, , , e, v] = m.u; a.x = e.x = v.x = 10.5; a.y = 20; e.y = 15; v.y = 14; a.hp = 10; assert.ok(m.gadget(a, 0, -1)); assert.ok(a.fx.veil > m.t && a.fx.orb); // 필살기는 고리를 뚫어요
+  m.bullet(e, { ...e.d.sup, dmg: 9999 }, 10.5, 18.2, Math.PI / 2, true); for (let k = 0; k < 5; k++) m.bullet(v, { k: 'shot', dmg: 1, sp: 6, range: 9, r: 0.2 }, 10.5, 13 + k, Math.PI / 2, false); go(m, 1.5); assert.ok(a.dead);
+}
 { // 매그네스: 벽·철제 벽·쇠로 된 상대·쇠 총알을 띄워서 던지기, 고철 덩어리, 분쇄, 조종, 스타파워 두 가지
   const mg = (fo = 'pencil', g = 0, s = -1) => { const ps = []; for (let k = 0; k < 6; k++) ps.push({ uid: k + 1, nick: 'u', f: k === 0 ? 'magnes' : k === 3 ? fo : 'glue', lv: 9, team: k / 3 | 0, kit: k ? { g: 0, s: -1, r: [], h: 0 } : { g, s, r: [], h: 0 } }); const m = new Match('star', 1, ps); m.wait = 0; m.g = m.g.map((l) => l.map(() => '.')); m.boxes.clear(); m.u.forEach((u, k) => { u.x = 1; u.y = 1 + k; }); const a = m.u[0], e = m.u[3], v = m.u[4]; a.x = e.x = 10.5; a.y = 20; e.y = 15; for (const o of m.u.slice(1)) { o.hp = o.max = 50000; o.regen = Infinity; } return [m, a, e, v]; }, lost = (o) => 50000 - o.hp;
   let [m, a, e, v] = mg(); assert.equal(a.max, 5800); assert.equal(P.relTier(P.BY.magnes.rel), 0, '장전이 매우 느려요'); m.fire(a, 0, -1); go(m, 0.6); assert.equal(lost(e), 700, '쇠가 없으면 700');
