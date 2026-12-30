@@ -430,14 +430,14 @@ const Pop = (() => {
   function nextTab() {
     const at = performance.now(), T = me.evt, X = EVT.NEXT, D = EVT.dday(T), DAY = 864e5, zero = (EVT.DAYS - 1 - X.FROM) * DAY, gone = () => EVT.DAYS * DAY - T.left + performance.now() - at - zero, cv = h('canvas', { 'aria-hidden': 'true' }), got = me.nx && me.nx.id === X.ID ? me.nx.got : [], done = got.includes(D);
     import('/pop/silence.js').then((M) => M.silence(cv, () => ({ go: gone() / ((X.FROM - 1) * DAY), dark: gone() / (X.FROM * DAY) }), { low: !!CFG.low, calm: matchMedia('(prefers-reduced-motion: reduce)').matches })).catch((ex) => console.warn('예고를 못 그렸어요:', ex));
-    const cell = (d) => { const st = got.includes(d) ? 'ok' : d > D ? 'miss' : d === D ? 'now' : ''; return h('div', { class: 'nx-c ' + st + (d ? '' : ' last') }, dlabel(d), lifeIc(), h('b', null, EVT.gift(d).toLocaleString()), d === 0 && h('i', null, '또는 영웅 팡이'), st === 'ok' ? h('em', null, '받았어요') : st === 'miss' ? h('em', null, '지났어요') : st === 'now' ? h('em', null, '오늘') : null); };
     return h('div', { class: 'nx' }, h('div', { class: 'ev-next' }, cv, h('div', { class: 'nx-t' }, h('img', { src: '/pop/silence_title.webp', alt: '침묵의 때가 찾아오기까지' }), dlabel(D))),
-      h('section', null, h('h3', null, '출석 보상', h('small', null, lifeIc(), `${X.LIFE} ${(me.life || 0).toLocaleString()}개`)), D <= X.FROM && h('button', { type: 'button', class: 'pop-start nx-go', disabled: done, onclick: () => (D ? nextGet('life') : nextPick()) }, done ? '오늘 보상을 받았어요' : D ? `오늘 보상 받기 · ${EVT.gift(D)}개` : 'D-Day 보상 고르기'),
-        h('div', { class: 'nx-l' }, Array.from({ length: X.FROM + 1 }, (_, i) => cell(X.FROM - i))), h('p', { class: 'pop-how' }, `하루에 한 번, 그날 보상만 받을 수 있어요. 밤 12시가 지나면 못 받은 보상은 사라져요. ${X.LIFE}는 다음 배너 뽑기에 써요. 돈으로는 살 수 없어요.`)));
+      h('section', null, me.life > 0 && h('h3', null, '내가 모은 것', h('small', null, lifeIc(), `${X.LIFE} ${me.life.toLocaleString()}개`)), D <= X.FROM && h('button', { type: 'button', class: 'pop-start nx-go', disabled: done, onclick: () => (D ? nextGet('life') : nextPick()) }, done ? '오늘 보상을 받았어요' : '오늘 보상 받기'),
+        h('p', { class: 'pop-how' }, '하루에 한 번, 그날 보상만 받을 수 있어요. 밤 12시가 지나면 못 받은 보상은 사라져요.')));
   }
   async function nextGet(pick) {
     if (busy) return; busy = true; let r; try { r = await post('next/claim', { pick }); } catch (ex) { toast(ex.message); busy = false; return; } busy = false; if (!root || G) return;
-    const c = r.claim; sfx('win'); draw(); toast(c.f ? `🎁 영웅 "${BY[c.f].name}"이(가) 친구가 됐어요!` : `${EVT.NEXT.LIFE} ${c.n.toLocaleString()}개를 받았어요!`);
+    const c = r.claim, shut = () => m.remove(), m = h('button', { type: 'button', class: 'pop-open ev-open nx-got', style: `--rc:${c.f ? RAR[3].col : '#39d8d0'}`, onclick: shut }, h('div', { class: 'ev-rays' }), h('div', { class: 'nx-r' }, c.f ? pic(c.f) : lifeIc(), h('b', null, c.f ? BY[c.f].name : EVT.NEXT.LIFE), h('strong', null, c.f ? '새 친구!' : '+' + c.n.toLocaleString()), h('span', null, '받았어요!')), h('i', { class: 'pop-left' }, '눌러서 닫기'));
+    sfx('win'); draw(); root.append(m); m.focus();
   }
   function nextPick() { // D-Day: 정수를 많이 받거나, 아직 없는 영웅 하나
     const shut = () => m.remove(), take = (k) => () => { shut(); nextGet(k); }, m = h('div', { class: 'pop-modal', onclick: (e) => { if (e.target === m) shut(); } });
