@@ -10,17 +10,17 @@ const JOINT = { // 이름: [부모, x, y, z]
 const NAMES = Object.keys(JOINT);
 const C = { teal: 0x1f6f74, deep: 0x124a52, dark: 0x0c3239, purple: 0x5b3488, plum: 0x3a1f5e, wine: 0x7a2f6e, gold: 0xe9ab3c, pale: 0xffdf8a, sky: 0x4fc3e8, ice: 0x8ff2ff, skin: 0xf0b088, blush: 0xd98a62, hair: 0x35343f, hairD: 0x24232c, grey: 0x9a9aa8, leather: 0x7a4c2c, bark: 0x5a3822, wood: 0xa07c56, woodD: 0x7a5a3c, trouser: 0x2c2c3c, white: 0xf3f7fc, ink: 0x0d1424 };
 
-const shape = (THREE, l, depth, bevel = 0.012) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(l.map((v) => new THREE.Vector2(...v))), { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments: 1, steps: 1 }); g.translate(0, 0, -depth / 2); return g; };
+export const shape = (THREE, l, depth, bevel = 0.012) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(l.map((v) => new THREE.Vector2(...v))), { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments: 1, steps: 1 }); g.translate(0, 0, -depth / 2); return g; };
 // 굽은 관: 점들을 잇고 굵기는 rad(0~1)로 정해요
-function pipe(THREE, pts, rad, N = 14, S = 7) {
+export function pipe(THREE, pts, rad, N = 14, S = 7) {
   const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), g = new THREE.TubeGeometry(c, N, 1, S, false), p = g.attributes.position; for (let i = 0; i <= N; i++) { const o = c.getPointAt(i / N), r = rad(i / N); for (let k = 0; k <= S; k++) { const j = i * (S + 1) + k; p.setXYZ(j, o.x + (p.getX(j) - o.x) * r, o.y + (p.getY(j) - o.y) * r, o.z + (p.getZ(j) - o.z) * r); } } g.computeVertexNormals(); return g;
 }
 // 천: at(u, v)로 모양을, U와 V로 칸을 정해요. 칸마다 색을 고를 수 있게 [모양, 칠하기]를 돌려줘요. thick만큼 떨어진 안쪽 면도 같이 만들어요
-function cloth(THREE, B, at, U, V, paint, inner, thick = 0.012, opt = {}) {
+export function cloth(THREE, B, at, U, V, paint, inner, thick = 0.012, opt = {}) {
   for (const back of [0, 1]) { const p = [], cell = []; for (let j = 0; j + 1 < V.length; j++) for (let i = 0; i + 1 < U.length; i++) { const q = [[U[i], V[j]], [U[i + 1], V[j]], [U[i + 1], V[j + 1]], [U[i], V[j + 1]]].map(([u, v]) => at(u, v, back ? thick : 0)); for (const k of back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) p.push(...q[k]); const c = back && inner != null ? inner : paint((U[i] + U[i + 1]) / 2, (V[j] + V[j + 1]) / 2); cell.push(c, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); B.put(g, 0, undefined, undefined, undefined, { line: 0, tone: (_, t) => cell[t], ...opt }); }
 }
-const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), rim = (e, n) => [-1, ...steps(-1 + e, 1 - e, n), 1];
+export const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), rim = (e, n) => [-1, ...steps(-1 + e, 1 - e, n), 1];
 const RUNE = [[[0, 0.5, 0, -0.5], [0, 0.35, 0.3, 0.1], [0, 0, 0.3, -0.25]], [[-0.25, -0.5, -0.25, 0.5], [-0.25, 0.5, 0.25, 0], [0.25, 0, 0.25, -0.5]], [[0, 0.5, 0.3, 0], [0.3, 0, 0, -0.5], [0, -0.5, -0.3, 0], [-0.3, 0, 0, 0.5]], [[-0.3, 0.5, 0.3, 0.2], [0.3, 0.2, -0.3, -0.1], [-0.3, -0.1, 0.3, -0.5]]];
 function rune(THREE, B, k, at, s, rot, col, o = {}) { // 룬 문자 하나. 짧은 막대 몇 개로 그려요
   const M = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(s, s, s)), b = new THREE.BoxGeometry(1, 1, 1); if (o.m) M.premultiply(o.m);
@@ -116,7 +116,7 @@ function sculpt(THREE) {
   staff(THREE, P.Staff, new THREE.Matrix4().makeTranslation(...JOINT.Staff.slice(1))); return P;
 }
 
-function skin(THREE) { // 눈, 가슴 무늬, 구슬, 마법진은 스스로 빛나요
+export function skin(THREE) { // 눈, 가슴 무늬, 구슬, 마법진은 스스로 빛나요
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow;'); };
   m.customProgramCacheKey = () => 'captain'; return m;

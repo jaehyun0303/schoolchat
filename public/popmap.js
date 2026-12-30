@@ -52,6 +52,10 @@
 //   sup.dark 달이 다 검어지는 때(초) · mark 표식(지속, 추가 피해, auto 저절로 터질 때의 비율) · red 하이퍼차지 붉은 달(chain 사슬로 묶는 때, hold 갈라진 뒤 더 묶는 시간, cut 갈라지는 때, ammo 남기는 탄약 비율)
   f('silent', '사일런트 솔트 쿠키', 5, '암살', '말없이 다가가 베고 지나가요. 벤 자리에는 차원의 균열이 벌어져요', 6300 / 1.4, 3.6, 1.35, { k: 'slash', dmg: 1500 / 1.4, sp: 17, range: 2.6, r: 1.1, box: 1 }, 7400, { k: 'moon', name: '검은 달', r: 5, dark: 1, life: 2.6, mark: { t: 3, dmg: 2500 / 1.4, auto: 0.5 }, red: { r: 6, chain: 0.35, hold: 0.4, cut: 1.1, life: 2.6, dmg: 3000 / 1.4, ammo: 0.5 } }, { t: '달의 무게: 달 표식이 있는 상대는 25% 느려지고, 공격이 30% 천천히 다시 차요', moon: { slow: 0.25, lag: 0.3 } });
   f('namu', '천년나무 쿠키', 5, '탱커', '천 년을 산 숲의 수호자. 땅에서 신성한 뿌리를 뻗고, 뿌리는 벽에 튕겨요', 11200 / 1.4, 2.2, 2.5, { k: 'roots', n: 4, dmg: 560 / 1.4, sp: 6.2, range: 7.5, w: 0.85, gap: 0.95, fan: 0.22, bounce: 3, life: 4.8, near: 0.8, heal: 300 / 1.4 }, 7600, { k: 'vein', name: '천 겹의 맥', r: 6, dmg: 800 / 1.4, waves: 3, wait: 0.55, gap: 0.5, life: 3.4, knock: 0.35 }, { t: '깊은 뿌리: 뿌리가 4개에서 6개로 늘고, 맞은 상대가 1.5초 동안 30% 느려져요', roots: 2, rslow: 0.3 });
+  // 매그네스: 숫자는 최고 레벨 기준 ÷ 1.4
+  //   emp 전자기파: 벽·쇠로 된 상대·쇠 총알을 맞히면 붙잡아 띄워요. grab = 붙잡은 것을 던질 때(fly초 날아가서 r칸), hold·lift 들고 있을 수 있는 시간(물건·사람), slab 벽돌·steel 철제 벽·body 던져진 상대·near 그 둘레, back 쇠 총알을 되던질 때의 배수(적어도 low)
+  //   scrap 고철을 wait초 동안 모아서 쏴요. shatter = 보호막을 바로 깨요
+  f('magnes', '매그네스', 5, '마법사', '전자기파로 벽과 쇠붙이를 띄워서 던져요. 쇠로 된 상대도, 날아오는 쇠 총알도 붙잡아요', 5800 / 1.4, 2.65, 3.1, { k: 'shot', emp: 1, dmg: 700 / 1.4, sp: 13.5, range: 7.5, r: 0.42, mk: 26, grab: { range: 7.5, fly: 0.5, r: 1.6, hold: 6, lift: 1.7, slab: 1600 / 1.4, steel: 2100 / 1.4, body: 1700 / 1.4, near: 1100 / 1.4, back: 1.3, low: 1200 / 1.4 } }, 6800, { k: 'scrap', name: '고철 덩어리', dmg: 3600 / 1.4, sp: 9.5, range: 6.2, r: 1.55, wait: 0.55, pierce: 1, knock: 1.3, shatter: 1, mk: 27 }, { t: '자기장 여운: 일반 공격에 맞은 상대가 2초 동안 35% 느려져요', lag: { slow: 0.35, t: 2 } });
   // 관리자만 쓰는 팡이. F에 없어서 상자·뽑기·로봇·도감에는 나오지 않아요
   f('scarlet', '스칼렛 위치', 5, '마법사', '붉은 염력 구체를 던져요. 맞으면 염력이 남아 계속 아파요', 3000, 2.95, 1.6, { k: 'shot', dmg: 1700 / 1.4, sp: 10.5, range: 7.6, r: 0.4, burn: 340 / 1.4 }, 5600, { k: 'hex', name: '카오스 매직', dmg: 1, r: 1.7, t: 5, back: { k: 'shot', sp: 13, range: 15, r: 0.34, home: 99, thru: 1 } }, { t: '염력 보호막: 10초마다 보호막 500을 얻어요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 10 });
   f('doom', '닥터둠', 5, '마법사', '주위의 땅에서 초록 에너지가 솟구쳐요. 벽 너머까지 닿아요', 6000 / 1.4, 2.5, 1.9, { k: 'erupt', dmg: 1400 / 1.4, r: 3.8, range: 3.8, t: 0.05 }, 7500, { k: 'incursion', name: '인커전', dmg: 2200 / 1.4, r: 8, t: 1.7 }, { t: '마녀 소환: 1분마다 마녀 한 명을 불러요. 마녀는 상대를 따라가며 마법을 쏴요 (체력 2000, 공격 350, 셋까지)', witch: { hp: 2000 / 1.4, dmg: 350 / 1.4, rate: 1.3, range: 5.5, spd: 2.5, every: 60, max: 3 } });
@@ -108,10 +112,13 @@
     bang: [{ t: '고리 던지기: 맞은 상대를 1.5초 동안 묶어요. 묶이면 움직이거나 대쉬할 수 없어요 (최고 레벨에서 피해 250)', k: 'bind', aim: 1, dmg: 250 / 1.4, range: 7, sp: 13, r: 0.5, root: 1.5 }, { t: '태풍 부르기: 5초 동안 도는 태풍을 불러요. 안에 든 상대는 빨려 들고, 느려지고, 계속 아파요', k: 'typhoon', aim: 1, range: 5, r: 2.4, s: 5, dps: 170, slow: 0.2, pull: 1 }, { t: '큰 폭탄: 필살기가 터지는 범위가 15% 넓어지고, 변신이 3초 길어져요', supR: 1.15, supT: 3 }, '연쇄 폭발'],
     curls: [{ t: '불화살: 활을 당겨 불화살을 쏴요(400). 어디든 닿으면 크게 터져서 2.6칸 안의 적이 모두 아파요(1400) (최고 레벨 기준)', k: 'arrow', aim: 1, wait: 0.25, dmg: 400 / 1.4, sp: 15, range: 8.5, r: 0.35, mk: 8, blast: { dmg: 1400 / 1.4, r: 2.6, knock: 0.8 } }, { t: '붉은 한 모금: 피를 마시고 5초 동안 35% 빨라지고 공격이 35% 세져요', k: 'blood', wait: 0.6, s: 5, m: 1.35, spd: 1.35 }, { t: '큰 참격: 세 번째 공격의 참격이 60% 커져요', cut: 1.6 }, '끝없는 참격'],
     silent: [{ t: '침묵의 심판: 검을 땅에 꽂아 2.7칸의 침묵의 공간을 만들어요. 꽂는 순간 안에 있던 적은 1.2초 동안 멈추고, 2초 동안 0.5초마다 아파요(250) (최고 레벨 기준)', k: 'hush', r: 2.7, plant: 0.22, s: 2, dps: 500 / 1.4, stun: 1.2 }, { t: '카타콤의 분노: 2.5칸 안에 검은 기운이 하늘에서 세 번 쏟아져요(450씩). 맞은 적은 3초 동안 35% 느려지고, 공격이 40% 천천히 다시 차요 (최고 레벨 기준)', k: 'inkfall', aim: 1, range: 6.5, r: 2.5, s: 1.9, at: 0.5, gap: 0.4, n: 3, dmg: 450 / 1.4, ink: { t: 3, slow: 0.35, lag: 0.4 } }, { t: '갈라진 하늘: 검은 달이 다 물들면 공간까지 베어져요. 차원의 균열이 벌어지며 안에 있는 적에게 1000 피해를 줘요 (최고 레벨 기준)', rift: { dmg: 1000 / 1.4 } }, '붉은 달 (필살기가 붉은 달로 바뀌어요. 6칸 안의 적을 사슬로 묶고, 달이 갈라질 때 함께 갈라서 3000 피해를 줘요. 남은 공격도 절반이 돼요)'],
+    magnes: [{ t: '분쇄 자기장: 1.2초 동안 둘레 7칸 안에서 날아오는 상대 공격을 모두 부숴요. 총알도, 던진 것도 다 부서져요', k: 'grind', r: 7, s: 1.2 }, { t: '무기 조종: 7칸 안에서 쇠 무기를 든 상대를 2.8초 동안 조종해요. 조종당하면 자기 편을 공격해요. 가까이에 쇠 무기를 든 상대가 있어야 해요', k: 'puppet', r: 7, s: 2.8 }, { t: '찌그러뜨리기: 쇠로 된 상대를 맞히면 띄우는 대신 찌그러뜨려요. 피해를 3000 주고, 2.5초 동안 공격하지 못하게 해요 (최고 레벨 기준)', crush: { dmg: 3000 / 1.4, s: 2.5 } }, '자석 폭풍'],
     namu: [{ t: '천년의 숨결: 꿈, 바다, 불, 바람, 얼음의 힘이 섞인 자연의 레이저를 쏴요. 8.5칸 안의 적을 뚫고 벽도 지나가요. 다섯 힘이 차례로 맞아서 모두 2600 피해를 주고, 마지막 얼음에 맞으면 느려져요 (최고 레벨 기준)', k: 'breath', aim: 1, range: 8.5, w: 1.2, n: 5, dmg: 520 / 1.4, fire: 0.42, gap: 0.15, life: 1.55, slow: 0.35 }, { t: '천년의 고목: 겨눈 자리에 9초 동안 체력 4200짜리 고목을 세워요. 상대 총알을 막아 주고, 2.8칸 안의 우리 편은 1초마다 400씩 회복해요. 우리 편이 맞는 피해의 40%도 대신 받아요. 체력이 다하면 부서져요 (최고 레벨 기준)', k: 'tree', r: 2.8, range: 2.8, hp: 4200 / 1.4, s: 9, rate: 0.5, healr: 200 / 1.4, take: 0.4 }, { t: '고목의 축복: 필살기를 쓰면 6칸 안의 우리 편에게 4초 동안 고목의 생명력 방어막을 줘요. 피해를 1800까지 막아요 (최고 레벨 기준)', sap: { n: 1800 / 1.4, s: 4 } }, '세계수의 부름 (필살기가 더 넓어지고 에너지파가 한 번 더 와요)'],
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
   };
   BY.shadow.meter = 5200 / 1.4;
+  // 쇠붙이(매그네스): body = 몸이나 갑옷이 쇠라서 띄울 수 있어요, arm = 쇠 무기를 들어서 조종할 수 있어요. 공격에 fe가 있으면 날아가는 쇠라서 붙잡혀요
+  for (const id of ['magnet', 'eraser', 'stapler', 'snip', 'bulb', 'shadow']) BY[id].metal = { body: 1, arm: 1 }; BY.doom.metal = { body: 1 }; BY.quill.metal = BY.silent.metal = { arm: 1 };
   // 사이보그맨의 수트. atk 그 수트의 공격(rel 다시 채우는 시간) · out 그 수트를 벗을 때 · use 로봇이 갈아입는 거리
   //   cleave 앞으로 곧게 내려베기(w 너비) · hammer 앞쪽 at칸을 내려찍기 · out.k: blast 남은 수트가 터져요, rain 로켓이 쏟아져요, burst 둘레로 에너지, ram 벗은 수트가 달려들어 싸워요
   BY.magnet.modes = [
@@ -121,6 +128,7 @@
     { name: '해머 모드', ic: '🔨', hp: 8000 / 1.4, atk: { k: 'hammer', own: 1, dmg: 1800 / 1.4, range: 3.3, at: 1.9, r: 1.4, wait: 0.34, rest: 0.53, rel: 1.75, stun: 0.5 }, use: 7, out: { k: 'ram', hp: 4000 / 1.4, dmg: 800 / 1.4, rate: 0.7, range: 1.5, spd: 4.6, s: 6 } }
   ];
   for (const x of [...F, ...SOON, ...GONE]) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
+  for (const a of [BY.quill.atk, BY.quill.sup, BY.snip.atk, BY.snip.sup, BY.stapler.atk, BY.stapler.sup, BY.bulb.atk, BY.pencil.atk, BY.pencil.gad[0], BY.eraser.gad[0], BY.magnet.modes[1].atk]) a.fe = 1;
   Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.95 }] });
   Object.assign(BY.doom, { stars: [BY.doom.star, { t: '생명 흡수: 공격이 맞을 때마다 준 피해의 25%만큼 체력을 빼앗아요', leech: 0.25 }], hyper: '둠의 심판', gad: [
     { t: '악령 쏘기: 악령 셋이 적을 쫓아가요(200씩). 맞으면 4초 동안 계속 아프고(800) 앞이 잘 안 보여요 (최고 레벨 기준)', k: 'spirits', aim: 1, n: 3, dmg: 200 / 1.4, sp: 7.5, range: 10, r: 0.34, home: 7, thru: 1, mk: 3, curse: { t: 4, dps: 200 / 1.4 } },
@@ -140,7 +148,7 @@
   // 지금 끼고 있는 것. all = 운영자 (레벨과 상관없이 다 써요)
   function kitOf(o, all) { const lv = all ? 9 : o.lv, u = o.use || {}, one = (k) => (lv < PART[k].lv ? -1 : owns(o, k, u[k] || 0, all) ? u[k] || 0 : 0); return { g: one('g'), s: one('s'), r: (u.r || []).filter((i) => owns(o, 'r', i, all)).slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv && owns(o, 'h', 0, all) ? 1 : 0 }; }
   function botKit(lv, rnd) { const c = () => Math.floor(rnd() * 2), a = Math.floor(rnd() * GEAR.length); return { g: lv >= PART.g.lv ? c() : -1, s: lv >= PART.s.lv ? c() : -1, r: [a, (a + 2) % GEAR.length].slice(0, slots(lv)).map((i) => GEAR[i].id), h: lv >= PART.h.lv ? 1 : 0 }; }
-  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'arms') c.t += 1; if (c.k === 'storm') { c.t = 8; c.atk = { ...a.atk, dmg: a.atk.dmg * 1.15, r: a.atk.r * 1.15 }; } if (c.k === 'quiver') { c.t = 6.5; c.cool = 0.3; } if (c.k === 'shrine') c.end = { dmg: a.end.dmg * 1.25 }; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } if (c.slam) { c.r = a.r; c.slam = { ...a.slam, dmg: a.slam.dmg * 1.25, r: a.slam.r * 1.25, shield: a.slam.shield * 1.5 }; } if (c.full) { c.full *= 1.25; c.far *= 1.2; } if (c.roar) c.roar = { ...a.roar, dmg: a.roar.dmg * 1.25, r: a.roar.r * 1.2 }; return c; }
+  function hyperSup(a) { const c = { ...a }, up = (k, m) => { if (c[k]) c[k] *= m; }; up('dmg', 1.25); up('dps', 1.25); up('heal', 1.3); up('healr', 1.3); up('hp', 1.4); up('r', 1.2); if (c.n > 1) c.n = Math.ceil(c.n * 1.4); if (c.burst > 1) c.burst = Math.ceil(c.burst * 1.4); if (c.k === 'hide' || c.k === 'spin') c.t *= 1.3; if (c.k === 'arms') c.t += 1; if (c.k === 'storm') { c.t = 8; c.atk = { ...a.atk, dmg: a.atk.dmg * 1.15, r: a.atk.r * 1.15 }; } if (c.k === 'quiver') { c.t = 6.5; c.cool = 0.3; } if (c.k === 'shrine') c.end = { dmg: a.end.dmg * 1.25 }; if (c.k === 'tide') { c.trail *= 1.25; c.end = { ...a.end, dmg: a.end.dmg * 1.25, r: a.end.r * 1.15 }; } if (c.k === 'grove') { c.dmg = a.dmg; c.w = 5.2; c.range = 9.4; c.fast = 1; } if (c.slam) { c.r = a.r; c.slam = { ...a.slam, dmg: a.slam.dmg * 1.25, r: a.slam.r * 1.25, shield: a.slam.shield * 1.5 }; } if (c.k === 'scrap') c.range = 7.4; if (c.full) { c.full *= 1.25; c.far *= 1.2; } if (c.roar) c.roar = { ...a.roar, dmg: a.roar.dmg * 1.25, r: a.roar.r * 1.2 }; return c; }
   // 분노한 몸의 휘청거림: 입력 번호로만 정해져서 화면과 서버가 똑같이 흔들려요
   function sway(x, y, n, rage, k) { const a = k * rage ** 1.4 * (Math.sin(n * 0.17) + 0.6 * Math.sin(n * 0.41 + 1)), c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
@@ -218,15 +226,25 @@
     { name: '상', how: '튼튼하고 아파요. 순간이동에 모두 터지기까지 · 공격 12가지', hp: 1.3, dmg: 1.25, gap: 0.85, time: 180, k: ['fan', 'lance', 'warp', 'bolt', 'beam', 'spirit', 'slam', 'safe', 'rain', 'spiral', 'ring'] }
   ] };
 
-  // ----- 맵: '.' 바닥 '#' 벽 'B' 안 부서지는 벽 '"' 풀숲 '~' 물 'x' 힘 상자 -----
+  // ----- 맵: '.' 바닥 '#' 벽 'B' 안 부서지는 벽 'M' 철제 벽(닥터둠의 필살기로만 없어져요) '"' 풀숲 '~' 물 'x' 힘 상자 -----
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   // 맵 번호마다 풍경(biome)과 땅 모양(style)이 정해져 있어요
   const MAPN = 24, BIO = ['초원', '바닷가', '사막', '눈마을', '정글 유적', '과자 나라', '달빛 교실', '화산'], STY = [['자유로운', '들판'], ['굽이치는', '강'], ['두', '호수'], ['세 갈래', '길'], ['숨바꼭질', '숲'], ['오래된', '방'], ['징검다리', '기둥'], ['물 두른', '성'], ['갈지자', '담'], ['둥근', '요새']];
-  const look = (mode, seed) => { const m = Math.max(0, [...Object.keys(MODES), 'raid'].indexOf(mode)), b = (seed * 3 + m * 5) % BIO.length, k = (seed - 1) % STY.length; return { b, k, name: `${BIO[b]} · ${STY[k].join(' ')}` }; };
+  // 뱀의 초원: 벽도 물도 없이 풀숲만 있는 맵. 별 사냥과 녹아웃에만 있고 맨 마지막 번호예요
+  const SNAKE = { star: 1, ko: 1 }, mapN = (mode) => MAPN + (SNAKE[mode] || 0);
+  function snake(W, H) {
+    const cx = (W - 1) / 2, cy = (H - 1) / 2, g = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => {
+      const d = Math.hypot(x - cx, y - cy), s = Math.min(y, H - 1 - y); if (s < 5 || d < 2.6) return '.'; // 나오는 곳과 한가운데는 비워 둬요
+      const [a, b] = y <= cy ? [x, y] : [W - 1 - x, H - 1 - y], w = cx + Math.sin(b * 0.34) * 8.5; // 구불구불한 뱀 길에만 풀이 없어요
+      return Math.abs(a - w) < 1.35 || Math.abs(a - (W - 1 - w)) < 1.35 || [[6, 12], [28, 15], [5, 22], [29, 25]].some(([p, q]) => Math.hypot(a - p, b - q) < 1.9) ? '.' : '"';
+    }));
+    return { W, H, g: g.map((l) => l.join('')), spawns: [[cx + 0.5, H - 1.8], [cx + 0.5, 1.8]], tr: 0 };
+  }
+  const look = (mode, seed) => { if (seed > MAPN && SNAKE[mode]) return { b: 0, k: 4, name: '뱀의 초원' }; const m = Math.max(0, [...Object.keys(MODES), 'raid'].indexOf(mode)), b = (seed * 3 + m * 5) % BIO.length, k = (seed - 1) % STY.length; return { b, k, name: `${BIO[b]} · ${STY[k].join(' ')}` }; };
   // 맵 번호마다 몇 번째 시도에서 알맞은 맵이 나오는지 적어 둔 표. 앞의 시도를 건너뛰어서 바로 만들어요 (gen을 고치면 test/pop.js가 새 표를 알려 줘요)
-  const FIRST = { gem: [1, 13, 153, 0, 181, 1, 0, 8, 16, 2, 2, 36, 142, 1, 5, 12, 6, 0, 43, 3, 6, 25, 14, 3], ball: [2, 19, 128, 1, 30, 9, 1, 12, 21, 1, 0, 37, 132, 2, 156, 0, 1, 2, 3, 0, 3, 2, 87, 2], safe: [2, 19, 128, 1, 30, 9, 1, 12, 21, 1, 3, 37, 132, 2, 156, 17, 1, 2, 3, 0, 3, 2, 87, 2], star: [2, 19, 128, 1, 30, 9, 1, 1, 21, 1, 0, 7, 132, 2, 156, 0, 1, 2, 3, 0, 3, 2, 87, 1], zone: [2, 19, 128, 1, 30, 9, 1, 1, 1, 1, 0, 7, 132, 2, 156, 0, 1, 2, 3, 5, 3, 2, 126, 1], ko: [4, 15, 33, 2, 123, 11, 1, 12, 2, 2, 3, 1, 123, 0, 11, 4, 0, 2, 24, 1, 5, 2, 127, 1], solo: [20, 4, 68, 0, 12, 26, 17, 26, 67, 6, 8, 98, 122, 4, 20, 53, 19, 0, 74, 3, 13, 1, 87, 2], duo: [0, 15, 31, 0, 61, 23, 31, 11, 112, 10, 33, 1, 125, 0, 1, 40, 23, 11, 115, 0, 46, 11, 55, 0], raid: [2, 19, 128, 1, 30, 9, 1, 1, 21, 6, 0, 7, 132, 2, 156, 0, 1, 2, 3, 1, 1, 2, 126, 1] };
+  const FIRST = { gem: [2, 13, 88, 0, 80, 0, 0, 4, 0, 1, 0, 36, 15, 1, 75, 0, 0, 7, 11, 0, 4, 15, 149, 3], ball: [2, 8, 128, 1, 30, 0, 0, 0, 2, 0, 0, 36, 65, 2, 86, 0, 1, 1, 3, 1, 2, 0, 87, 2], safe: [2, 8, 135, 1, 84, 0, 0, 0, 2, 0, 2, 36, 65, 2, 86, 2, 1, 1, 3, 1, 2, 0, 87, 2], star: [2, 8, 91, 1, 30, 0, 0, 0, 2, 0, 0, 36, 65, 2, 86, 0, 1, 1, 3, 1, 2, 0, 87, 1], zone: [2, 8, 91, 1, 30, 0, 0, 0, 1, 0, 0, 36, 65, 2, 86, 0, 1, 1, 3, 1, 2, 0, 87, 1], ko: [0, 15, 131, 2, 123, 0, 0, 12, 2, 2, 0, 1, 5, 0, 135, 2, 0, 2, 24, 1, 0, 2, 62, 1], solo: [2, 5, 31, 0, 12, 0, 0, 1, 14, 6, 3, 1, 62, 2, 72, 0, 0, 0, 49, 3, 3, 0, 34, 2], duo: [0, 5, 20, 0, 32, 4, 1, 0, 35, 1, 6, 1, 30, 0, 71, 1, 3, 11, 81, 0, 0, 15, 63, 0], raid: [2, 8, 91, 1, 30, 0, 0, 0, 2, 0, 0, 71, 65, 2, 86, 0, 1, 1, 3, 1, 1, 2, 87, 1] };
   function gen(mode, seed, all) {
-    const S = MODES[mode].surv, W = S ? 70 : 35, H = S ? 70 : 53;
+    const S = MODES[mode].surv, W = S ? 70 : 35, H = S ? 70 : 53; if (seed > MAPN && SNAKE[mode]) return snake(W, H);
     for (let tr = all ? 0 : (FIRST[mode] || [])[seed - 1] || 0; tr < 200; tr++) {
       const ez = tr < 40 ? 1 : tr < 110 ? 0.75 : 0.5, rnd = mulberry(seed * 1009 + tr * 7919 + mode.length * 31), g = Array.from({ length: H }, () => Array(W).fill('.')), R = (n) => Math.floor(rnd() * n);
       const twins = (x, y) => (S ? [[x, y], [W - 1 - y, x], [W - 1 - x, H - 1 - y], [y, H - 1 - x]] : [[x, y], [W - 1 - x, H - 1 - y]]);
@@ -259,14 +277,18 @@
       if (S) { const m = MODES[mode].teams; for (let q = 0; q < m; q++) { const a = q / m * 6.2832 + 0.3, x = Math.round(cx + Math.sin(a) * (cx - 3.5)), y = Math.round(cy + Math.cos(a) * (cy - 3.5)); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (g[y + j] && g[y + j][x + i]) g[y + j][x + i] = '.'; spawns.push([x + 0.5, y + 0.5]); } } else spawns.push([cx + 0.5, H - (mode === 'ball' ? 4.5 : 1.8)], [cx + 0.5, mode === 'ball' ? 4.5 : mode === 'raid' ? cy - 6.5 : 1.8]); // 축구는 벽이 생기는 줄(5칸째부터)에 몸이 걸치지 않게
       // 한 칸짜리 길은 지나가기 힘들어요. 모든 바닥이 2×2 빈자리에 들어가게 벽을 깎아요
       const free = (c) => c === '.' || c === '"', at2 = (x, y) => free((g[y] || [])[x]), room = (x, y) => at2(x, y) && at2(x + 1, y) && at2(x, y + 1) && at2(x + 1, y + 1);
-      const wide = (x, y) => room(x, y) || room(x - 1, y) || room(x, y - 1) || room(x - 1, y - 1); let thin = 1;
-      for (let t = 0; t < 30 && thin; t++) { thin = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!at2(x, y) || wide(x, y)) continue; thin++; let best = null, n = 9; for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => [x + a + i, y + b + j]).filter(([i, j]) => !at2(i, j)); if (c.length < n && c.every(([i, j]) => g[j] && g[j][i] && !'BS'.includes(g[j][i]))) { n = c.length; best = c; } } if (best) for (const [i, j] of best) for (const [a, b] of twins(i, j)) if (!'BS'.includes(g[b][a])) g[b][a] = '.'; } }
+      const in2 = (x, y) => room(x, y) || room(x - 1, y) || room(x, y - 1) || room(x - 1, y - 1), rt = (x, y) => !at2(x + 1, y) || room(x, y) || room(x, y - 1), dn = (x, y) => !at2(x, y + 1) || room(x, y) || room(x - 1, y); let thin = 1; // 옆 칸, 아래 칸으로 넘어가는 자리도 두 칸 넓이여야 해요
+      for (let t = 0; t < 40 && thin; t++) { thin = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!at2(x, y)) continue; const go = !in2(x, y) ? [[0, 0], [-1, 0], [0, -1], [-1, -1]] : !rt(x, y) ? [[0, 0], [0, -1]] : !dn(x, y) ? [[0, 0], [-1, 0]] : null; if (!go) continue; thin++; let best = null, n = 9; for (const [a, b] of go) { const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => [x + a + i, y + b + j]).filter(([i, j]) => !at2(i, j)); if (c.length < n && c.every(([i, j]) => g[j] && g[j][i] && !'BS'.includes(g[j][i]))) { n = c.length; best = c; } } if (best) for (const [i, j] of best) for (const [a, b] of twins(i, j)) if (!'BS'.includes(g[b][a])) g[b][a] = '.'; } }
       if (thin) continue;
+      { // 벽 몇 덩어리는 철제 벽이 돼요 (짝이 되는 자리도 같이)
+        const did = new Set(), L = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (g[y][x] !== '#' || did.has(y * W + x)) continue; const l = [[x, y]]; did.add(y * W + x); for (let k = 0; k < l.length; k++) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = l[k][0] + i, b = l[k][1] + j; if ((g[b] || [])[a] === '#' && !did.has(b * W + a)) { did.add(b * W + a); l.push([a, b]); } } if (l.length > 1) L.push(l); }
+        let left = Math.round(g.flat().filter((c) => c === '#').length * 0.24); while (left > 0 && L.length) { const l = L.splice(R(L.length), 1)[0].slice(0, 5); if (g[l[0][1]][l[0][0]] !== '#') continue; for (const [x, y] of l) for (const [a, b] of twins(x, y)) if (g[b][a] === '#') { g[b][a] = 'M'; left--; } }
+      }
       // 두 칸 넓이로 모든 곳이 이어져 있는지 확인
       const seen = new Set(), q = [Math.floor(spawns[0][1]) * W + Math.floor(spawns[0][0])]; if (!room(q[0] % W, Math.floor(q[0] / W))) continue; seen.add(q[0]); let open = 0;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (room(x, y)) open++;
       for (let k = 0; k < q.length; k++) { const x = q[k] % W, y = Math.floor(q[k] / W); for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < W && b < H && room(a, b) && !seen.has(b * W + a)) { seen.add(b * W + a); q.push(b * W + a); } }
-      const walls = g.flat().filter((c) => c === '#').length / (W * H); if (seen.size !== open || walls < (tr < 120 ? 0.065 : 0.04) || walls > 0.21) continue;
+      const walls = g.flat().filter((c) => c === '#' || c === 'M').length / (W * H); if (seen.size !== open || walls < (tr < 60 ? 0.065 : tr < 120 ? 0.052 : 0.04) || walls > 0.21) continue;
       return { W, H, g: g.map((l) => l.join('')), spawns, tr };
     }
     throw new Error('맵을 만들지 못했어요');
@@ -280,7 +302,7 @@
   const nearest = (me, list, rg, g) => { let best = null, bs = 1e9; for (const o of list) { const d = Math.hypot(o.x - me.x, o.y - me.y); if (d >= rg) continue; const s = d + (g && !clear(g, me, o) ? 100 : 0); if (s < bs) { bs = s; best = o; } } return best; };
   // 겨눠서 놓는 것(포탑, 장판, 고목)은 이만큼 멀리까지
   const CAST = 4;
-  const solid = (c) => c === '#' || c === 'B' || c === '~' || c === 'x' || c === 'S' || c === '^' || c === undefined;
+  const solid = (c) => c === '#' || c === 'B' || c === 'M' || c === '~' || c === 'x' || c === 'S' || c === '^' || c === undefined;
   function free(g, x, y, swim) { for (const a of [-HALF, HALF]) for (const b of [-HALF, HALF]) { const l = g[Math.floor(y + b)], c = l && l[Math.floor(x + a)]; if (!l || (solid(c) && !(swim && c === '~'))) return false; } return true; } // swim = 물 위도 걸어요
   function out(g, o) { // 벽에 끼었으면 가장 가까운 빈 곳으로 빼 줘요
     for (let r = 0.1; r < 3; r += 0.1) for (let k = 0; k < 16; k++) { const x = o.x + Math.cos(k * Math.PI / 8) * r, y = o.y + Math.sin(k * Math.PI / 8) * r; if (free(g, x, y, o.swim)) { o.x = x; o.y = y; return; } }
@@ -310,5 +332,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, GONE, swap, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { rootLines, KICK, BALLR, MAPN, mapN, BIO, look, RAR, F, ADM, SOON, GONE, swap, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });

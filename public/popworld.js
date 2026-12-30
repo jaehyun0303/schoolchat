@@ -76,7 +76,7 @@ window.PopWorld = (() => {
     else for (let k = 0; k < many * 1.6; k++) { c.globalAlpha = 0.3 + R() * 0.3; c.strokeStyle = T.l[k % 3]; c.lineWidth = px * 0.04; const x = R() * X, y = R() * Y, v = G.flip ? -1 : 1; for (const q of [-0.09, 0, 0.09]) { c.beginPath(); c.moveTo(x + q * px * 0.5, y); c.lineTo(x + q * px * 1.4, y - v * px * (0.13 + R() * 0.08)); c.stroke(); } }
     const each = (k, f) => (cell[k] || []).forEach(([x, y]) => f((x + 0.5) * px, (y + 0.5) * px, x, y));
     each('"', (x, y) => blob(x, y, px * 0.95, T.b[0], 0.6)); each('~', (x, y) => blob(x, y, px * 1.25, T.sh, 0.75)); c.globalAlpha = 1; each('~', (x, y) => { c.fillStyle = T.sh; c.beginPath(); c.arc(x, y, px * 0.74, 0, 7); c.fill(); });
-    const sx = sh ? 0 : G.flip ? -0.3 : 0.3, sy = sh ? 0 : G.flip ? 0.28 : -0.28; for (const k of ['#', 'B', 'x']) each(k, (x, y) => blob(x + sx * px, y + sy * px, px * 0.98, '#20163a', sh ? 0.38 : 0.55)); // 벽 밑 그늘
+    const sx = sh ? 0 : G.flip ? -0.3 : 0.3, sy = sh ? 0 : G.flip ? 0.28 : -0.28; for (const k of ['#', 'B', 'M', 'x']) each(k, (x, y) => blob(x + sx * px, y + sy * px, px * 0.98, '#20163a', sh ? 0.38 : 0.55)); // 벽 밑 그늘
     c.globalAlpha = 1; o.mark(c, px); const gt = own(new THREE.CanvasTexture(cv)); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = low ? 2 : 6;
     const floor = new THREE.Mesh(own(new THREE.PlaneGeometry(W, H)), own(new THREE.MeshLambertMaterial({ map: gt }))); floor.rotation.x = -Math.PI / 2; if (G.flip) floor.rotation.z = Math.PI; floor.position.set(W / 2, 0, H / 2); floor.receiveShadow = sh; floor.userData.under = 1; s.add(floor);
     { // 바깥 땅과 테두리
@@ -102,6 +102,12 @@ window.PopWorld = (() => {
     const wput = (x, y, k, v, z, e) => { v.set(Tx(x + 0.5), 0, Ty(y + 0.5)); z.set(1, 0.97 + fr(x, y, 5) * 0.07, 1); e.set(0, Math.floor(fr(x, y, 3) * turn) * (turn === 2 ? Math.PI : Math.PI / 2), 0); };
     G.walls = inst(cell['#'], wg, vm, 1, wput); shade(G.walls, cell['#'], 1);
     const bw = inst(cell.B, wg, vm, 1, (x, y, k, v, z, e) => { wput(x, y, k, v, z, e); z.y = 1.22; }); shade(bw, cell.B, 0.62);
+    // 철제 벽: 어느 풍경이든 똑같이 생겨서 한눈에 알아봐요. 못이 박힌 강철판에 노란 줄
+    const ST = [[box, '#5f6c7d', 0, 0.5, 0, 0.98, 1, 0.98], [box, '#8896a8', 0, 1.03, 0, 1.02, 0.12, 1.02], [box, '#a9b7c7', 0, 1.1, 0, 0.74, 0.05, 0.74], [box, '#46525f', 0, 0.06, 0, 1.02, 0.14, 1.02]];
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) ST.push([box, '#74828f', x * 0.46, 0.52, z * 0.46, 0.12, 1.0, 0.12], [cyl, '#d5dee8', x * 0.4, 1.11, z * 0.4, 0.06, 0.06, 0.06]);
+    for (const d of [1, -1]) { ST.push([box, '#7d8b9b', 0, 0.52, d * 0.49, 0.1, 0.92, 0.04, 0, 0, 0.72], [box, '#7d8b9b', 0, 0.52, d * 0.49, 0.1, 0.92, 0.04, 0, 0, -0.72]); if (!low) ST.push([box, '#7d8b9b', d * 0.49, 0.52, 0, 0.04, 0.92, 0.1, 0.72], [box, '#7d8b9b', d * 0.49, 0.52, 0, 0.04, 0.92, 0.1, -0.72]); }
+    for (let k = -1; k < 2; k++) ST.push([box, k ? '#f2b632' : '#3a4048', k * 0.2, 1.135, 0, 0.13, 0.03, 0.6, 0, 0.6, 0]);
+    G.steelG = lump(ST, 0.3); G.steelM = vm; G.steel = inst(cell.M, G.steelG, vm, 1, (x, y, k, v, z, e) => { v.set(Tx(x + 0.5), 0, Ty(y + 0.5)); z.set(1, 1, 1); e.set(0, (x + y) % 2 ? Math.PI / 2 : 0, 0); });
 
     // ----- 풀숲: 잎을 겹겹이 세우고 바람에 흔들어요 -----
     const blade = own((() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.42, 0.55, 0.12, 0.42, 0.55, 0.12, 0, 1, 0.42], 3)); g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]); return g; })()), bl = [], [b0, b1] = T.b;
