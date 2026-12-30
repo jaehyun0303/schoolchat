@@ -39,7 +39,7 @@
   //   meter = 데미지 미터가 가득 차는 데 드는 받은 피해 · sup: dmg·r 미터가 비었을 때, full·far 가득일 때, heal 가득일 때 회복. 그 사이는 미터에 비례해요
   f('shadow', '블랙 재규어', 4, '암살', '겨눈 쪽으로 파고들며 할퀴어요. 맞을수록 갑옷에 힘이 쌓여요', 7600 / 1.4, 3.6, 1.9, { k: 'dash', dmg: 1450 / 1.4, range: 3.2, sp: 14, r: 0.8, box: 1, claw: 1 }, 5400, { k: 'vent', name: '재규어의 포효', r: 2.2, far: 3.6, dmg: 500 / 1.4, full: 3600 / 1.4, heal: 3800 / 1.4, knock: 1.1, wait: 0.2 }, { t: '가벼운 발: 더 빨라져요', spd: 1.07 });
 // 별하는 별똥이의 자리(id 'comet')를 이어받았어요. 숫자는 최고 레벨 기준 ÷ 1.4
-  f('comet', '별하', 5, '저격', '우주 마법으로 혜성을 멀리 쏴요. 아주 아프지만 가늘어서 맞히기 어려워요', 3600 / 1.4, 2.7, 2.2, { k: 'shot', dmg: 2300 / 1.4, sp: 18, range: 11, r: 0.17 }, 7000, { k: 'nova', name: '초신성', dmg: 900 / 1.4, gap: 0.15, n: 7, w: 1.3, range: 99, brk: 1, wind: 0.95, life: 1.05, sky: { r: 4.5, t: 4, wait: 0.45, link: 1.4, stun: 1.5, dmg: 2000 / 1.4 } }, { t: '별빛 보호막: 60초마다 보호막이 500으로 채워져요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 60, w0: 1, fill: 1 });
+  f('comet', '별하', 3, '저격', '우주 마법으로 혜성을 멀리 쏴요. 아주 아프지만 가늘어서 맞히기 어려워요', 3400 / 1.4, 2.7, 2.2, { k: 'shot', dmg: 2150 / 1.4, sp: 18, range: 11, r: 0.17 }, 7000, { k: 'nova', name: '초신성', dmg: 850 / 1.4, gap: 0.15, n: 7, w: 1.3, range: 99, brk: 1, wind: 0.95, life: 1.05, sky: { r: 4.5, t: 4, wait: 0.45, link: 1.4, stun: 1.5, dmg: 2000 / 1.4 } }, { t: '별빛 보호막: 60초마다 보호막이 500으로 채워져요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 60, w0: 1, fill: 1 });
   // 미스틱플라워 쿠키는 째깍이의 자리(id 'tick')를 이어받았어요. id가 같아서 가지고 있던 레벨·트로피·부품이 그대로예요
   f('tick', '미스틱플라워 쿠키', 5, '지원', '밀가루 안개를 부채꼴로 뿌려요. 적은 계속 아프고, 우리 편은 계속 회복해요. 멀리 겨눌수록 좁아져요', 7800 / 1.4, 2.6, 1.75, { k: 'mist', dmg: 200 / 1.4, dps: 240 / 1.4, heal: 480 / 1.4, range: 6.5, near: 3.2, h: 0.76, h2: 0.23, t: 7, hold: 2 }, 7600, { k: 'arms', name: '허무의 손길', dmg: 700 / 1.4, gap: 0.5, r: 4.8, t: 5 }, { t: '끝없는 손길: 필살기가 2초 더 길어져요', armsT: 2 });
   // 바다요정 쿠키. 예전 '책마루' 자리라서 id가 book이에요 (가진 사람의 레벨·트로피·부품이 그대로 이어져요). 숫자는 최고 레벨 기준 ÷ 1.4
@@ -47,7 +47,7 @@
   f('bang', '레제', 5, '무술가', '폭탄 무술가! 붙어서 치고, 크게 터뜨리면 변신해요', 5400, 3.75, 1.05, { k: 'arc', dmg: 1500, range: 2.8, ang: 120 }, 6200, { k: 'morph', name: '폭탄 변신', dmg: 2600, r: 4.4, brk: 1, t: 10, atk: { k: 'lob', dmg: 1500, range: 6.2, t: 0.45, r: 1.9, rel: 1.9 } }, { t: '마지막 폭탄: 나를 쓰러뜨린 적에게 폭탄 표식이 붙어요. 3초 뒤에 터져요 (최고 레벨에서 피해 300)', bomb: 300 / 1.4, bombT: 3 });
   f('shibuki', '시부키', 5, '사수', '유부초밥을 던져요. 끝까지 날아가면 여러 조각으로 퍼져요', 5500, 3.1, 1.5, { k: 'shot', dmg: 1500, sp: 10, range: 6.4, r: 0.34, split: { n: 5, spread: 150, dmg: 143, sp: 9, range: 2.2, r: 0.2 } }, 5600, { k: 'grove', name: '보랏빛 죽순', dmg: 321, range: 7.8, w: 3.6, t: 4 }, { t: '죽순 표식: 필살기에 맞은 상대에게 표식이 남아 일반 공격이 30% 더 아파요. 죽순 안에서는 느려져요', mark: 0.3, gslow: 0.25 });
   // 컬스: 근접 무술가. 숫자는 최고 레벨 기준 ÷ 1.4. 평타는 세 번이 한 묶음이고 세 번째(cut)는 날아가는 참격이에요
-  f('curls', '컬스', 5, '돌격', '가까이 붙어서 주먹, 돌려차기! 세 번째 공격에는 먹빛 참격이 날아가요', 8300 / 1.4, 3.4, 1.3, { k: 'fist', range: 2.3, hits: [{ dmg: 1300 / 1.4, range: 2.3, ang: 115 }, { dmg: 1400 / 1.4, range: 2.6, ang: 155 }], cut: { k: 'shot', dmg: 1900 / 1.4, sp: 13, range: 6.5, r: 1, pierce: 1, mk: 7 } }, 7600, { k: 'shrine', name: '먹빛 신사', dmg: 550 / 1.4, gap: 0.3, hits: 14, wait: 0.8, r: 5, end: { dmg: 1800 / 1.4 } }, { t: '신사의 공포: 필살기에 맞은 상대는 겁을 먹어요. 2초 동안 30% 느려지고, 주는 피해가 30% 줄어요', fear: { t: 2, slow: 0.3 } });
+  f('curls', '컬스', 3, '돌격', '가까이 붙어서 주먹, 돌려차기! 세 번째 공격에는 먹빛 참격이 날아가요', 7500 / 1.4, 3.4, 1.3, { k: 'fist', range: 2.3, hits: [{ dmg: 1150 / 1.4, range: 2.3, ang: 115 }, { dmg: 1250 / 1.4, range: 2.6, ang: 155 }], cut: { k: 'shot', dmg: 1600 / 1.4, sp: 13, range: 6.5, r: 1, pierce: 1, mk: 7 } }, 7600, { k: 'shrine', name: '먹빛 신사', dmg: 490 / 1.4, gap: 0.3, hits: 14, wait: 0.8, r: 5, end: { dmg: 1800 / 1.4 } }, { t: '신사의 공포: 필살기에 맞은 상대는 겁을 먹어요. 2초 동안 30% 느려지고, 주는 피해가 30% 줄어요', fear: { t: 2, slow: 0.3 } });
 // 사일런트 솔트 쿠키: 숫자는 최고 레벨 기준 ÷ 1.4. 이펙트(pop/geum_vfx3d.js)의 크기와 시간도 모두 여기 값을 써요
 //   sup.dark 달이 다 검어지는 때(초) · mark 표식(지속, 추가 피해, auto 저절로 터질 때의 비율) · red 하이퍼차지 붉은 달(chain 사슬로 묶는 때, hold 갈라진 뒤 더 묶는 시간, cut 갈라지는 때, ammo 남기는 탄약 비율)
   f('silent', '사일런트 솔트 쿠키', 5, '암살', '말없이 다가가 베고 지나가요. 벤 자리에는 차원의 균열이 벌어져요', 6300 / 1.4, 3.6, 1.35, { k: 'slash', dmg: 1500 / 1.4, sp: 17, range: 2.6, r: 1.1, box: 1 }, 7400, { k: 'moon', name: '검은 달', r: 5, dark: 1, life: 2.6, mark: { t: 3, dmg: 2500 / 1.4, auto: 0.5 }, red: { r: 6, chain: 0.35, hold: 0.4, cut: 1.1, life: 2.6, dmg: 3000 / 1.4, ammo: 0.5 } }, { t: '달의 무게: 달 표식이 있는 상대는 25% 느려지고, 공격이 30% 천천히 다시 차요', moon: { slow: 0.25, lag: 0.3 } });
@@ -57,7 +57,9 @@
   f('doom', '닥터둠', 5, '마법사', '주위의 땅에서 초록 에너지가 솟구쳐요. 벽 너머까지 닿아요', 6000 / 1.4, 2.5, 1.9, { k: 'erupt', dmg: 1400 / 1.4, r: 3.8, range: 3.8, t: 0.05 }, 7500, { k: 'incursion', name: '인커전', dmg: 2200 / 1.4, r: 8, t: 1.7 }, { t: '마녀 소환: 1분마다 마녀 한 명을 불러요. 마녀는 상대를 따라가며 마법을 쏴요 (체력 2000, 공격 350, 셋까지)', witch: { hp: 2000 / 1.4, dmg: 350 / 1.4, rate: 1.3, range: 5.5, spd: 2.5, every: 60, max: 3 } });
   const ADM = F.splice(F.findIndex((x) => x.id === 'scarlet')); for (const x of ADM) x.adm = 1;
   const SOON = [].map((id) => F.splice(F.findIndex((x) => x.id === id), 1)[0]); // 아직 안 나온 팡이: 상자·도감·로봇·관리자 어디에도 안 나와요. 낼 때 이 목록에서만 빼면 돼요
-  const BY = Object.create(null); [...F, ...ADM, ...SOON].forEach((x, i) => { x.i = i; BY[x.id] = x; });
+  // 자리를 물려준 팡이: 이제 팡팡에는 안 나와요(전략전에는 그대로). 가지고 있던 사람의 레벨·트로피·부품은 SWAP의 새 팡이가 이어받아요
+  const SWAP = { cotton: 'comet', compa: 'curls' }, GONE = Object.keys(SWAP).map((id) => F.splice(F.findIndex((x) => x.id === id), 1)[0]);
+  const BY = Object.create(null); [...F, ...ADM, ...SOON, ...GONE].forEach((x, i) => { x.i = i; BY[x.id] = x; });
   // 보스 레이드에 나오는 상대. 사람이 고를 수는 없어요 (hp는 1레벨 셋이 싸울 때 기준)
   const CREW = [
     // 보스 레이드의 보스(storm)는 닥터둠, 부하(stormling)는 마녀예요. 관리자의 닥터둠(doom)과는 숫자가 달라요
@@ -118,7 +120,7 @@
     { name: '에너지 블레이드 모드', ic: '⚔️', hp: 6500 / 1.4, atk: { k: 'cleave', own: 1, dmg: 1700 / 1.4, range: 5.2, w: 1.5, wait: 0.22, rel: 1.2 }, use: 3.4, out: { k: 'burst', dmg: 1800 / 1.4, r: 4, wait: 0.22, knock: 1.2 } },
     { name: '해머 모드', ic: '🔨', hp: 8000 / 1.4, atk: { k: 'hammer', own: 1, dmg: 1800 / 1.4, range: 3.3, at: 1.9, r: 1.4, wait: 0.34, rest: 0.53, rel: 1.75, stun: 0.5 }, use: 7, out: { k: 'ram', hp: 4000 / 1.4, dmg: 800 / 1.4, rate: 0.7, range: 1.5, spd: 4.6, s: 6 } }
   ];
-  for (const x of [...F, ...SOON]) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
+  for (const x of [...F, ...SOON, ...GONE]) { const [a, b, s, h] = KIT[x.id]; x.gad = [a, b]; x.stars = [x.star, s]; x.hyper = h; }
   Object.assign(BY.scarlet, { stars: [BY.scarlet.star], hyper: '혼돈의 마법', gad: [{ t: '염력 내려찍기: 가까운 적을 밀쳐내고(500), 들어올렸다가 내려찍어요(900). 가까이에 적이 있어야 해요 (최고 레벨 기준)', k: 'lift', r: 3.4, dmg: 500 / 1.4, slam: 900 / 1.4, knock: 1.1, wait: 0.3, s: 0.95 }] });
   Object.assign(BY.doom, { stars: [BY.doom.star, { t: '생명 흡수: 공격이 맞을 때마다 준 피해의 25%만큼 체력을 빼앗아요', leech: 0.25 }], hyper: '둠의 심판', gad: [
     { t: '악령 쏘기: 악령 셋이 적을 쫓아가요(200씩). 맞으면 4초 동안 계속 아프고(800) 앞이 잘 안 보여요 (최고 레벨 기준)', k: 'spirits', aim: 1, n: 3, dmg: 200 / 1.4, sp: 7.5, range: 10, r: 0.34, home: 7, thru: 1, mk: 3, curse: { t: 4, dps: 200 / 1.4 } },
@@ -160,6 +162,17 @@
   const pick = (l, rnd) => { let s = rnd() * l.reduce((a, x) => a + rare(x), 0); return l.find((x) => (s -= rare(x)) < 0) || l[0]; };
   // 빌린 팡이(lend)는 내 것이 아니에요. grant: 진짜 내 팡이로 만들기 (빌려 쓰던 레벨과 트로피는 이어져요)
   const own = (p, id) => !!(Object.hasOwn(p.f, id) && !p.f[id].lend), grant = (p, id) => { if (p.f[id]) delete p.f[id].lend; else { p.f[id] = (p.kept && p.kept[id]) || { lv: 1, pp: 0, tr: 0 }; if (p.kept) delete p.kept[id]; } };
+  function swap(p) { // 솜사 → 별하, 콤파 → 컬스. 둘 다 있으면 합쳐요: 레벨은 높은 쪽, 트로피와 파워 포인트는 더하고, 낮은 쪽에 쓴 코인은 돌려줘요
+    for (const [a, b] of Object.entries(SWAP)) {
+      for (const k of ['f', 'kept']) {
+        const x = p[k] && Object.hasOwn(p[k], a) && p[k][a]; if (!x) continue; delete p[k][a]; const lent = k === 'kept' || !!x.lend; delete x.lend; const box = p.f[b] || !lent ? p.f : (p.kept = p.kept || {}), y = box[b] || (box === p.f && p.kept && p.kept[b]) || null; if (box === p.f && p.kept) delete p.kept[b];
+        if (!y) { box[b] = x; continue; } const [hi, lo] = x.lv > y.lv ? [x, y] : [y, x], own = {}; for (const o of [x, y]) for (const g in o.own || {}) own[g] = [...new Set([...(own[g] || []), ...o.own[g]])];
+        const n = { ...hi, tr: x.tr + y.tr, pp: 0 }; if (Object.keys(own).length) n.own = own; n.pp = Math.min(ppLeft(n), hi.pp + lo.pp + UP.slice(0, lo.lv - 1).reduce((s, u) => s + u.pp, 0)); if (y.lend && lent) n.lend = 1; else delete n.lend; p.coins += UP.slice(0, lo.lv - 1).reduce((s, u) => s + u.coin, 0); box[b] = n;
+      }
+      if (p.sel === a) p.sel = Object.hasOwn(p.f, b) ? b : 'pencil';
+    }
+    return p;
+  }
   const oddsOf = (p, id) => { const x = BY[id], l = F.filter((y) => y.rar === x.rar && !own(p, y.id)); return own(p, id) ? 0 : ODDS[x.rar] * rare(x) / l.reduce((a, y) => a + rare(y), 0); };
   function roll(p, k, rnd) { // 가진 것(p.f)을 바꾸고 나온 것 목록을 돌려줘요
     const out = [];
@@ -297,5 +310,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { rootLines, KICK, BALLR, MAPN, BIO, look, RAR, F, ADM, SOON, GONE, swap, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });
