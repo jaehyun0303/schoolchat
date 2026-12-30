@@ -7,7 +7,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS fc_clubs_name ON fc_clubs(name);
 CREATE TABLE IF NOT EXISTS fc_market (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, p INTEGER NOT NULL, e INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS fc_market_uid ON fc_market(uid);
 CREATE TABLE IF NOT EXISTS fc_sales (id INTEGER PRIMARY KEY AUTOINCREMENT, p INTEGER NOT NULL, e INTEGER NOT NULL, price INTEGER NOT NULL, at INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS fc_sales_p ON fc_sales(p, id DESC);`;
+CREATE INDEX IF NOT EXISTS fc_sales_p ON fc_sales(p, id DESC);
+CREATE TABLE IF NOT EXISTS fc_lends (user_id INTEGER NOT NULL, p INTEGER NOT NULL, PRIMARY KEY (user_id, p));`;
 const rnd = () => crypto.randomInt(0, 2 ** 40) / 2 ** 40, day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const MAXC = 300, MAXL = 10, FEE = 0.05, SLOT = 6 * 3600e3, PVPDAY = 5;
 const seeded = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -23,7 +24,9 @@ module.exports = function createFc({ client, get, run, all, sendTo, nickOf, isAd
   async function load(uid) {
     const r = await get('SELECT name, data FROM fc_clubs WHERE user_id = ?', [uid]); if (!r) return null; const c = JSON.parse(r.data); c.name = r.name;
     if (c.day !== day()) { c.day = day(); c.q = {}; c.qd = []; c.gift = false; c.pvp = 0; } c.adm = await isAdmin(uid) || undefined;
-    if (c.adm) { const has = new Set(c.cards.filter((x) => x.adm).map((x) => x.p)); for (const p of D.PL) if (!has.has(p.id)) c.cards.push({ i: ++c.n, p: p.id, e: 0, adm: 1 }); } else if (c.cards.some((x) => x.adm)) c.cards = c.cards.filter((x) => !x.adm);
+    if (c.adm) { const has = new Set(c.cards.filter((x) => x.adm).map((x) => x.p)); for (const p of D.PL) if (!has.has(p.id)) c.cards.push({ i: ++c.n, p: p.id, e: 0, adm: 1 }); } else { // 운영자가 빌려준 선수: 빌리는 동안만 있어요
+      const l = new Set((await all('SELECT p FROM fc_lends WHERE user_id = ? ORDER BY p', [uid])).map((x) => x.p).filter((p) => D.PL[p])); if (l.size || c.cards.some((x) => x.adm)) { c.cards = c.cards.filter((x) => !x.adm || (x.lend && l.delete(x.p))); for (const p of l) c.cards.push({ i: ++c.n, p, e: 0, adm: 1, lend: 1 }); }
+    }
     c.xi = c.xi.map((i) => (c.cards.some((x) => x.i === i) ? i : null)); return c;
   }
   const cards = (c) => { const M = new Map(c.cards.map((x) => [x.i, x])); return c.xi.map((i) => M.get(i) || null); }, squad = (c) => D.lineup(c.form, cards(c));
@@ -44,7 +47,7 @@ module.exports = function createFc({ client, get, run, all, sendTo, nickOf, isAd
   // ---------- 이적시장 ----------
   const shopAt = (slot) => { const r = seeded(slot * 7919 + 13), out = []; for (const [t, n] of [[1, 3], [2, 5], [3, 3], [4, 1]]) for (let k = 0; k < n; k++) { const l = D.POOL[t].filter((p) => !out.some((o) => o.p === p.id)), p = l[Math.floor(r() * l.length)]; out.push({ p: p.id, e: 0, price: Math.round(D.value({ p: p.id }) * (1.15 + r() * 0.5) / 10) * 10 }); } return out; };
   const card = (b, c) => c.cards.find((x) => x.i === Number(b.i));
-  const free = (c, x) => (x.adm ? '운영자 선수는 옮길 수 없어요.' : c.xi.includes(x.i) ? '선발 명단에 있는 선수예요. 먼저 빼 주세요.' : x.lock ? '잠근 선수예요. 자물쇠를 먼저 풀어 주세요.' : null);
+  const free = (c, x) => (x.lend ? '빌린 선수는 팔거나 재료로 쓸 수 없어요.' : x.adm ? '운영자 선수는 옮길 수 없어요.' : c.xi.includes(x.i) ? '선발 명단에 있는 선수예요. 먼저 빼 주세요.' : x.lock ? '잠근 선수예요. 자물쇠를 먼저 풀어 주세요.' : null);
 
   // ---------- 리그 ----------
   function opp(c, others) { const T = D.DIV[c.div - 1]; if (others.length && rnd() < 0.4) { const o = others[Math.floor(rnd() * others.length)]; try { const x = JSON.parse(o.data); x.name = o.name; const t = teamOf(x); if (t.players.every(Boolean)) return { ...t, owner: o.nickname, lv: T.lv }; } catch { /* 컴퓨터 구단으로 */ } } return { ...D.rivalTeam(D.rival(T.o + Math.floor(rnd() * 3) - 1, rnd)), lv: T.lv }; }
@@ -83,7 +86,7 @@ module.exports = function createFc({ client, get, run, all, sendTo, nickOf, isAd
     act('pack', (c, b) => { const k = String(b.k); if (!Object.hasOwn(D.PACK, k)) return '없는 팩이에요.'; const P = D.PACK[k]; if (room(c) < P.k) return `선수를 ${MAXC}명까지 가질 수 있어요. 먼저 정리해 주세요.`; c.packs = c.packs || {}; const had = c.packs[k] > 0; if (had) c.packs[k]--; else { if (c.coins < P.c) return '코인이 부족해요.'; c.coins -= P.c; } const own = new Set(c.cards.map((x) => x.p)); return { got: D.roll(k, c, rnd).map((g) => { const nw = !own.has(g.p); own.add(g.p); return { ...add(c, g.p), nw }; }), free: had }; });
     act('sell', (c, b) => { const l = Array.isArray(b.l) ? [...new Set(b.l.map(Number))].slice(0, 100) : [], xs = l.map((i) => card({ i }, c)); if (!xs.length || xs.some((x) => !x)) return '없는 선수예요.'; for (const x of xs) { const no = free(c, x); if (no) return no; } const coin = xs.reduce((a, x) => a + D.quick(x), 0), S2 = new Set(l); c.cards = c.cards.filter((x) => !S2.has(x.i)); c.coins += coin; return { coin, n: xs.length }; });
     act('lock', (c, b) => { const x = card(b, c); if (!x) return '없는 선수예요.'; x.lock = x.lock ? undefined : 1; return {}; });
-    act('up', (c, b) => { const x = card(b, c); if (!x) return '없는 선수예요.'; if ((x.e || 0) >= D.MAXE) return '이미 최고 단계예요.'; const l = Array.isArray(b.l) ? [...new Set(b.l.map(Number))] : [], ms = l.map((i) => card({ i }, c)); if (!ms.length || ms.length > 5 || ms.some((m) => !m || m === x)) return '재료 선수를 1~5명 골라 주세요.'; for (const m of ms) { const no = free(c, m); if (no) return no; } const cost = D.upCost(x); if (c.coins < cost) return '코인이 부족해요.';
+    act('up', (c, b) => { const x = card(b, c); if (!x) return '없는 선수예요.'; if (x.lend) return '빌린 선수는 강화할 수 없어요.'; if ((x.e || 0) >= D.MAXE) return '이미 최고 단계예요.'; const l = Array.isArray(b.l) ? [...new Set(b.l.map(Number))] : [], ms = l.map((i) => card({ i }, c)); if (!ms.length || ms.length > 5 || ms.some((m) => !m || m === x)) return '재료 선수를 1~5명 골라 주세요.'; for (const m of ms) { const no = free(c, m); if (no) return no; } const cost = D.upCost(x); if (c.coins < cost) return '코인이 부족해요.';
       const pct = D.upChance(x, ms, x.luck || 0), ok = rnd() * 100 < pct, S2 = new Set(l); c.coins -= cost; c.cards = c.cards.filter((m) => !S2.has(m.i)); if (ok) { x.e = (x.e || 0) + 1; delete x.luck; } else x.luck = Math.min(40, (x.luck || 0) + 8); return { ok, pct, card: x }; });
     act('gift', (c) => { if (c.gift) return '오늘은 이미 받았어요.'; c.gift = true; c.coins += 500; return { coin: 500 }; });
     act('quest', (c, b) => { const q = D.QUEST.find((x) => x.k === b.k); if (!q || c.qd.includes(q.k)) return '이미 받았어요.'; if ((c.q[q.k] || 0) < q.at) return '아직 다 못 했어요.'; c.qd.push(q.k); c.coins += q.c; return { coin: q.c }; });
@@ -91,6 +94,14 @@ module.exports = function createFc({ client, get, run, all, sendTo, nickOf, isAd
     act('start', async (c, b, uid) => { if (cards(c).some((x) => !x)) return '선발 11명을 먼저 채워 주세요.'; const half = Number(b.half); if (!D.HALF[half]) return '경기 시간을 다시 골라 주세요.'; let lost = null; if (c.cur) lost = record(c, 0, 0, 3, true) || true; const others = await all('SELECT c.name, c.data, u.nickname FROM fc_clubs c JOIN users u ON u.id = c.user_id WHERE c.user_id != ? AND c.ovr BETWEEN ? AND ? ORDER BY RANDOM() LIMIT 5', [uid, D.DIV[c.div - 1].o - 4, D.DIV[c.div - 1].o + 4]);
       const A = teamOf(c), B = opp(c, others); B.kit = D.away(A.kit, B.kit); c.cur = { id: crypto.randomBytes(8).toString('hex'), at: Date.now(), half, lv: B.lv }; return { id: c.cur.id, teams: [A, B], lv: B.lv, lost }; });
     act('end', (c, b) => { const m = c.cur; if (!m || m.id !== b.id) return '이미 끝난 경기예요.'; delete c.cur; const gf = clamp(Number(b.gf) | 0, 0, 20), ga = clamp(Number(b.ga) | 0, 0, 20); if (b.quit) { return { w: 0, coin: 0, season: record(c, 0, Math.min(gf, 3), Math.max(3, ga), true) }; } if (!fast && Date.now() - m.at < m.half * 2 * 800) return '경기가 너무 빨리 끝났어요.'; const w = gf > ga ? 2 : gf === ga ? 1 : 0, coin = D.reward(w, gf, m.half, m.lv, true); c.coins += coin; return { w, coin, season: record(c, w, gf, ga, true) }; });
+    // 운영자 선수 빌려주기 (운영자만)
+    app.get('/api/fc/lends', auth, wrap(async (req, res) => { if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); res.json({ ids: (await all('SELECT user_id FROM fc_lends WHERE p = ?', [Number(req.query.p)])).map((r) => r.user_id) }); }));
+    app.post('/api/fc/lend', auth, wrap(async (req, res) => {
+      if (!(await isAdmin(req.user.id))) return bad(res, '관리자만 할 수 있어요.'); const b = req.body || {}, uid = Number(b.uid), p = b.p, on = b.on === true; if (!Number.isInteger(p) || !D.PL[p] || !Number.isInteger(uid)) return bad(res, '없는 선수예요.');
+      if (!(await get('SELECT 1 AS y FROM users WHERE id = ?', [uid]))) return bad(res, '없는 친구예요.'); if (await isAdmin(uid)) return bad(res, '관리자는 이미 다 가지고 있어요.');
+      const did = await lock(uid, async () => { const had = !!(await get('SELECT 1 AS y FROM fc_lends WHERE user_id = ? AND p = ?', [uid, p])); if (had === on) return null; await run(on ? 'INSERT OR IGNORE INTO fc_lends (user_id, p) VALUES (?,?)' : 'DELETE FROM fc_lends WHERE user_id = ? AND p = ?', [uid, p]); const c = await load(uid); if (c) await save(uid, c); return { c }; });
+      if (did) S(uid, { a: 'lend', p, on, me: show(did.c) }); res.json({ on });
+    }));
     // 이적시장
     app.get('/api/fc/market', auth, wrap(async (req, res) => { const slot = Math.floor(Date.now() / SLOT), rows = await all('SELECT m.id, m.uid, m.p, m.e, m.price, m.at, u.nickname, c.name FROM fc_market m JOIN users u ON u.id = m.uid JOIN fc_clubs c ON c.user_id = m.uid ORDER BY m.id DESC LIMIT 300'); res.json({ slot, end: (slot + 1) * SLOT, shop: shopAt(slot), list: rows.map((r) => ({ id: r.id, p: r.p, e: r.e, price: r.price, nick: r.nickname, club: r.name, mine: r.uid === req.user.id || undefined })) }); }));
     app.get('/api/fc/price', auth, wrap(async (req, res) => { const p = Number(req.query.p); if (!D.PL[p]) return bad(res, '없는 선수예요.'); res.json({ l: (await all('SELECT e, price, at FROM fc_sales WHERE p = ? ORDER BY id DESC LIMIT 12', [p])).map((r) => ({ e: r.e, price: r.price, at: r.at })) }); }));
@@ -102,6 +113,6 @@ module.exports = function createFc({ client, get, run, all, sendTo, nickOf, isAd
         await client.batch([put(uid, c), put(m.uid, s), { sql: 'DELETE FROM fc_market WHERE id = ?', args: [id] }, { sql: 'INSERT INTO fc_sales (p, e, price, at) VALUES (?,?,?,?)', args: [m.p, m.e, m.price, now] }], 'write'); S(m.uid, { a: 'sold', p: m.p, e: m.e, coin, by: c.name, coins: s.coins }); return { got, me: show(c) }; }); return typeof r === 'string' ? bad(res, r) : res.json(r); }));
     app.get('/api/fc/rank', auth, wrap(async (req, res) => { const rows = await all('SELECT c.user_id, c.name, c.data, c.div, c.pts, c.ovr, c.wins, u.nickname FROM fc_clubs c JOIN users u ON u.id = c.user_id ORDER BY c.div, c.pts DESC, c.wins DESC, c.ovr DESC, c.user_id LIMIT 50'); res.json({ list: rows.map((r) => { const d = JSON.parse(r.data); return { id: r.user_id, nick: r.nickname, name: r.name, crest: d.crest, div: r.div, pts: r.pts, ovr: r.ovr, w: d.w, d: d.d, l: d.l, cups: d.cups || 0, on: isOnline(r.user_id) || undefined, me: r.user_id === req.user.id || undefined }; }) }); }));
   }
-  async function removeUser(t, uid) { leave(uid); await t.execute({ sql: 'DELETE FROM fc_clubs WHERE user_id = ?', args: [uid] }); await t.execute({ sql: 'DELETE FROM fc_market WHERE uid = ?', args: [uid] }); }
+  async function removeUser(t, uid) { leave(uid); await t.execute({ sql: 'DELETE FROM fc_clubs WHERE user_id = ?', args: [uid] }); await t.execute({ sql: 'DELETE FROM fc_market WHERE uid = ?', args: [uid] }); await t.execute({ sql: 'DELETE FROM fc_lends WHERE user_id = ?', args: [uid] }); }
   return { init, routes, ws, drop, removeUser, load, save, lock };
 };
