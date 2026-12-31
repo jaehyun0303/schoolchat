@@ -432,7 +432,6 @@ const Pop = (() => {
   }
   // ----- 신념의 체스말 -----
   const FCOL = { c: '아직 답하지 않은 말', b: '검은 말', g: '초록 말' }, faithMod = () => import('/pop/faith.js');
-  function faithOddsBox() { const X = EVT.FAITH, o = EVT.faithOdds(me); return h('div', { class: 'fa-odds' }, X.OUT.map((f) => h('div', null, h('u', { 'aria-hidden': 'true' }, pic(f)), h('span', null, X.NICK[f]), h('b', null, +o[f].toFixed(3) + '%')))); }
   function faithTab() {
     const X = EVT.FAITH, D = EVT.dday(me.evt), o = EVT.faithOf(me), q = EVT.faithQ(D), won = o.w === D, mine = o.a[D];
     const cvs = X.Q.map((_, i) => { const d = X.FROM - i, c = o.a[d] || 'c', cv = h('canvas', { role: 'img', 'aria-label': `D-${d} ${FCOL[c]}` }); faithMod().then((M) => M.piece(cv, i, c)).catch((ex) => console.warn('체스말을 못 그렸어요:', ex)); const an = (-108 + i * 36) * Math.PI / 180, y = Math.sin(an), x = Math.cos(an) * (Math.abs(y) > 0.1 ? 0.88 : 1.04), on = d === D; // 돌길을 따라 둥글게. 오늘의 말은 가운데 제단 위에
@@ -440,14 +439,14 @@ const Pop = (() => {
     return h('div', { class: 'fa' }, h('div', { class: 'fa-top' }, h('h2', null, '신념의 체스말'), h('ol', null, cvs)),
       h('section', { class: 'fa-q' }, !q ? h('p', { class: 'fa-t' }, D > X.FROM ? `D-${X.FROM}에 첫 번째 질문이 열려요.` : '모든 질문이 끝났어요.') : [h('h3', null, `D-${D}의 질문`), mine || won ? h('p', { class: 'fa-t' }, q[0]) : h('p', { class: 'fa-t' }, X.READY ? `오늘 ${X.BOSS}을 깨면 질문이 열려요.` : `${X.BOSS}이 곧 찾아와요. 깨면 오늘의 질문이 열려요.`),
         mine ? h('p', { class: 'fa-ok ' + mine }, mine === 'b' ? '말이 검은색으로 물들었어요.' : '말이 초록색으로 물들었어요.') : won && [1, 2].map((i) => h('button', { type: 'button', class: 'fa-a', onclick: () => faithAsk(D, i - 1, q) }, q[i]))]),
-      h('section', { class: 'fa-p' }, h('h3', null, '다음 배너에서 나올 확률'), h('p', null, h('b', null, '선택에 따라 다음 배너에서 특정 팡이를 뽑을 확률이 높아져요.')), faithOddsBox(), h('p', { class: 'pop-how' }, `뽑기 한 번에 나올 확률이에요. 셋을 더한 전설 확률은 언제나 ${X.LEG}%라서, 하나가 오르면 다른 쪽은 내려가요. 답은 한 번 고르면 바꿀 수 없고, 밤 12시가 지나면 그날 질문은 사라져요.`)));
+      h('section', { class: 'fa-p' }, h('p', null, h('b', null, '선택에 따라 다음 배너에서 특정 팡이를 뽑을 확률이 높아져요.')), h('p', { class: 'pop-how' }, '답은 한 번 고르면 바꿀 수 없고, 밤 12시가 지나면 그날 질문은 사라져요.')));
   }
   function faithAsk(d, i, q) { // 바꿀 수 없으니 한 번 더 물어봐요
     const shut = () => m.remove(), m = h('div', { class: 'pop-modal', onclick: (e) => { if (e.target === m) shut(); } }, h('div', { class: 'pop-win fa-w' }, h('h2', null, '이 답으로 정할까요?'), h('p', null, q[i + 1]), h('p', { class: 'pop-how' }, '한 번 정하면 바꿀 수 없어요.'), h('button', { type: 'button', class: 'pop-start', onclick: () => { shut(); faithGo(d, i); } }, '정하기'), h('button', { type: 'button', class: 'pop-sub', onclick: shut }, '더 생각하기'))); root.append(m);
   }
   async function faithGo(d, i) {
-    if (busy) return; busy = true; const was = EVT.faithOdds(me); let r; try { r = await post('faith/answer', { d, i }); } catch (ex) { toast(ex.message); busy = false; return; } busy = false; if (!root || G) return;
-    const c = r.ans.c, now = EVT.faithOdds(me), X = EVT.FAITH, cv = h('canvas', { 'aria-hidden': 'true' }), line = h('div', { class: 'fa-r' }, h('b', null, c === 'b' ? '검은 말' : '초록 말'), X.OUT.map((f) => h('p', { class: now[f] > was[f] ? 'up' : 'dn' }, X.NICK[f], h('i', null, `${+was[f].toFixed(3)}% → ${+now[f].toFixed(3)}%`)))), m = h('button', { type: 'button', class: 'pop-open ev-open fa-open ' + c, onclick: () => { if (line.classList.contains('on')) { m.remove(); draw(); } } }, cv, line, h('i', { class: 'pop-left' }, '눌러서 닫기'));
+    if (busy) return; busy = true; let r; try { r = await post('faith/answer', { d, i }); } catch (ex) { toast(ex.message); busy = false; return; } busy = false; if (!root || G) return;
+    const c = r.ans.c, X = EVT.FAITH, cv = h('canvas', { 'aria-hidden': 'true' }), line = h('div', { class: 'fa-r' }, h('b', null, c === 'b' ? '검은 말' : '초록 말'), h('p', null, '다음 배너에서 특정 팡이를 뽑을 확률이 높아졌어요.')), m = h('button', { type: 'button', class: 'pop-open ev-open fa-open ' + c, onclick: () => { if (line.classList.contains('on')) { m.remove(); draw(); } } }, cv, line, h('i', { class: 'pop-left' }, '눌러서 닫기'));
     root.append(m); m.focus(); sfx(c === 'g' ? 'sea' : 'sup'); try { await (await faithMod()).turn(cv, X.FROM - r.ans.d, c); } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } line.classList.add('on'); sfx('win');
   }
   function nextTab() {

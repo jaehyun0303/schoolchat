@@ -27,7 +27,7 @@ const near = (q, x, now, max) => [x, ...q.filter((y) => y !== x && Math.abs(y.tr
 const botRar = (tr) => (tr < 30 ? 1 : tr < 100 ? 3 : tr < 250 ? 4 : 5);
 const botLv = (lv, tr) => Math.max(1, Math.min(9, Math.round((lv + Math.min(9, 1 + tr / 75)) / 2) + Math.floor(Math.random() * 3) - 1));
 
-const FKEY = 'bgbggbgbbg'; // 신념의 체스말: D-10부터, 첫 번째 답의 색 (b 검정, g 초록). 화면에는 보내지 않아요
+const { KEY: FKEY } = require('./popfaith.js');
 module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isAdmin = async () => false, isOnline = () => false, speed = 1, evStart = Number(process.env.POP_EVENT_START) || E.START }) {
   const evNow = () => E.at(Date.now(), evStart); // 이벤트 기간이 아니면 null
   const gifts = new Map(), lends = new Map(); // uid → [팡이]. gifts = 관리자 팡이와 선물, lends = 빌려준 보통 팡이
