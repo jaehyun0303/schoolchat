@@ -12,7 +12,7 @@ const safe = (x, z) => x > -140.5 && x < -24 && Math.abs(z) < 115; // map.js의 
 // 저장은 정해진 모양만 받아요
 function tidy(d, old = null, now = Date.now()) {
   d = d && typeof d === 'object' ? d : {}; const o = { m: Math.max(0, Math.min(CAP, Math.floor(fin(d.m, CAP)))), g: [...new Set((Array.isArray(d.g) ? d.g : []).filter((k) => GUNS.includes(k)))], look: lookOf(d.look), sh: [...new Set((Array.isArray(d.sh) ? d.sh : []).filter((n) => Number.isInteger(n) && n >= 0 && n < 24))].sort((a, b) => a - b), best: {}, car: null, n: Math.max(0, Math.min(1e6, d.n | 0)) };
-  for (const k of ['car', 'boat', 'jet', 'jump', 'taxi']) { const v = fin(d.best && d.best[k], 1e6); if (v > 0) o.best[k] = r2(v); } if (d.car && KINDS.slice(0, 7).includes(d.car[0])) o.car = [d.car[0], Math.max(0, Math.min(9, d.car[1] | 0))];
+  for (const k of ['car', 'boat', 'jet', 'jump', 'taxi', 'hwy', 'isle']) { const v = fin(d.best && d.best[k], 1e6); if (v > 0) o.best[k] = r2(v); } if (d.car && KINDS.slice(0, 7).includes(d.car[0])) o.car = [d.car[0], Math.max(0, Math.min(9, d.car[1] | 0))];
   if (old) { const mins = Math.max(0.5, Math.min(30, (now - (old.at || now)) / 60e3)); o.m = Math.min(o.m, old.d.m + Math.round(EARN * mins)); o.sh = [...new Set([...old.d.sh, ...o.sh])].sort((a, b) => a - b); }
   return o;
 }
