@@ -1871,6 +1871,11 @@ const Kart = (() => {
       h('p', { class: 'kt-gnote' }, '카트를 뽑는 건전지는 이렇게 모아요:'), h('ul', { class: 'kt-earn' }, KartGacha.WHERE.map(([i, n, t]) => h('li', null, `${i} ${n}: ${t}`)))
     ], 'sheet-sm');
   }
+  // 관리자: 랭크 바로잡기
+  function fixRank(r) {
+    openSheet(`${r.nickname} 님 랭크 바꾸기`, () => [h('p', { class: 'kt-gnote' }, `지금 ${KM.tierOf(r.rp).name} ${r.rp}점 · ${r.games}판 ${r.wins}승. 고른 랭크의 시작 점수로 바뀌어요.`),
+      ...KM.TIERS.map((t) => h('button', { type: 'button', class: 'kt-gb', style: 'width:100%;height:42px;margin-top:8px', onclick: async () => { try { await api('/api/kart/rank', { user: r.userId, tier: t.id }); toast(`${r.nickname} 님을 ${t.name}(으)로 바꿨어요.`); openRanking(); } catch (ex) { toast(ex.message); } } }, `${t.icon} ${t.name}`))], 'sheet-sm');
+  }
   async function openRanking() {
     let data = null;
     try { data = await api('/api/kart/ranking'); } catch (ex) { return toast(ex.message); }
@@ -1884,7 +1889,7 @@ const Kart = (() => {
         data.list.length ? h('ol', { class: 'kt-rlist' }, data.list.map((r) => {
           const rt = KM.tierOf(r.rp);
           return h('li', { class: r.userId === S.me.id ? 'me' : '' }, h('b', null, r.rank), h('span', null, r.nickname),
-            h('em', { style: `color:${rt.c}` }, badge(rt), `${rt.name} ${r.rp}`), h('i', null, `${r.games}판 ${r.wins}승`));
+            h('em', { style: `color:${rt.c}` }, badge(rt), `${rt.name} ${r.rp}`), h('i', null, `${r.games}판 ${r.wins}승`), m.admin && h('button', { type: 'button', class: 'kt-rfix', onclick: () => fixRank(r) }, '바꾸기'));
         })) : h('p', { class: 'kt-gnote' }, '아직 순위가 없어요. 첫 랭크전의 주인공이 되어 보세요!')
       ];
     });

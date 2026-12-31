@@ -43,6 +43,11 @@ const assert = require('node:assert/strict'), fs = require('fs'), path = require
   const now = Date.now; Date.now = () => G.SEASON.end + 5000; await set(1, { kb: 5, bat: 500 }); assert.match((await call(1, P + 'draw', { kind: 'boss', n: 1 })).error, /끝났어요/); assert.match((await call(1, P + 'craft', { kind: 'kb', n: 1 })).error, /만들 수 없어요/); assert.ok(!(await shop.pub(1)).bank.open); assert.ok((await shop.pub(1)).owned.includes('dragon'));
   await call(3, P + 'grant', { user: 4, kart: 'dragon' }); assert.ok((await shop.pub(4)).owned.includes('dragon')); await call(3, P + 'grant', { user: 4, kart: 'dragon', take: true }); assert.ok(!(await shop.pub(4)).owned.includes('dragon')); Date.now = now;
   assert.match((await call(4, P + 'buy', { kart: 'dragon' })).error, /살 수 없는/); assert.match((await call(4, P + 'equip', { kart: 'dragon' })).error, /가지고 있지 않은/);
+  // 배치전 기준: 다 이기면 골드, 다 지면 몇 판을 해도 브론즈. 예전 기록도 고쳐요
+  const rk = async (id, ranks) => { await run('INSERT INTO users VALUES (?,?,?)', [id, 'r' + id, 'r']); let o; for (const k of ranks) o = (await shop.reward(Array.from({ length: 6 }, (_, i) => (i + 1 === k ? { uid: id, rank: k, time: 9e4 } : { uid: -1 - i, rank: i + 1, time: 9e4, bot: 1000 + (i - 2) * 50 })), true, 'item'))[id]; return o.tier; };
+  assert.equal(await rk(21, [1, 1, 1, 1, 1]), '골드'); assert.equal(await rk(22, [1, 1, 6, 1, 1]), '골드'); assert.equal(await rk(23, [1, 6, 1, 6, 1]), '실버'); assert.equal(await rk(24, [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]), '브론즈');
+  await run("DELETE FROM kart_meta"); await run('UPDATE kart_profile SET rp = 1249 WHERE user_id = 21'); await run('UPDATE kart_profile SET rp = 1350, best_rp = 1350 WHERE user_id = 24'); await shop.init(); assert.equal((await shop.pub(21)).tier, '골드'); assert.equal((await shop.pub(24)).tier, '브론즈');
+  assert.equal((await call(1, P + 'rank', { user: 21, tier: 'bronze' })).code, 403); await call(3, P + 'rank', { user: 21, tier: 'bronze' }); await shop.init(); assert.equal((await shop.pub(21)).tier, '브론즈', '고친 랭크는 서버가 다시 켜져도 그대로');
   // 특별 능력
   for (const k of K.KARTS) { const a = K.abilOf(k.id); if (a.slots) assert.equal(K.slotsOf(k.id), a.slots); for (const [x, y] of a.conv || []) { assert.ok(K.ITEMS[x] && K.ITEMS[y]); assert.equal(K.conv(k.id, x, () => 0), y); } }
   console.log('카트 센터 테스트 통과'); process.exit(0);

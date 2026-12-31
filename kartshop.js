@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS kart_bank (
   kb INTEGER NOT NULL DEFAULT 0,
   data TEXT NOT NULL DEFAULT '{}'
 );
+CREATE TABLE IF NOT EXISTS kart_meta (k TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS kart_draws (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
@@ -57,8 +58,13 @@ module.exports = function createKartShop({ client, get, run, all }) {
     for (const sql of ADD_COLS) { try { await client.execute(sql); } catch { /* 이미 있어요 */ } }
     // place: 배치전을 몇 판 했는지. 예전에 달린 랭크전도 쳐줘요
     await run('UPDATE kart_profile SET place = MIN(?, ranked_games) WHERE place < 0', [K.PLACE]);
-    // 배치전에서 한 번도 못 이기면 브론즈까지만이에요(PLACE_ZERO). 규칙이 생기기 전에 더 높이 간 기록은 처음 점수로 돌려요
-    await run('UPDATE kart_profile SET rp = ?, best_rp = ? WHERE ranked_wins = 0 AND ranked_games <= ? AND rp > ?', [START.rp, START.rp, K.PLACE, K.PLACE_ZERO]);
+    // 랭크전에서 한 번도 못 이기면 브론즈까지만이에요(PLACE_ZERO). 규칙이 생기기 전에 더 높이 간 기록은 몇 판을 했든 처음 점수로 돌려요
+    await run('UPDATE kart_profile SET rp = ?, best_rp = ? WHERE ranked_wins = 0 AND rp > ?', [START.rp, START.rp, K.PLACE_ZERO]);
+    // 배치전을 거의 다 이기고도 실버였던 사람을 새 기준으로 올려요 (한 번만)
+    if ((await run("INSERT OR IGNORE INTO kart_meta (k) VALUES ('place-win')")).changes) {
+      await run('UPDATE kart_profile SET rp = ? WHERE ranked_games >= ? AND ranked_wins = ranked_games AND rp < ?', [K.PLACE_WIN[5], K.PLACE, K.PLACE_WIN[5]]);
+      for (const w of [3, 4]) await run('UPDATE kart_profile SET rp = ? WHERE ranked_games = ? AND ranked_wins = ? AND rp < ?', [K.PLACE_WIN[w], K.PLACE, w, K.PLACE_WIN[w]]);
+    }
   }
   const parse = (t, d) => { try { return JSON.parse(t); } catch { return d; } };
   async function items(uid) {
@@ -217,7 +223,8 @@ module.exports = function createKartShop({ client, get, run, all }) {
       if (ranked && n >= 2) {
         rp = Math.max(0, p.rp + drp[r.uid]);
         if (won(r) && !alone) rw.gems += 3;
-        const placing = place < K.PLACE; if (placing) { rp = Math.min(p.ranked_wins || won(r) ? Math.max(K.PLACE_MAX, p.rp) : K.PLACE_ZERO, rp); place++; done = place === K.PLACE; }
+        const placing = place < K.PLACE; if (placing) { rp = Math.min(p.ranked_wins || won(r) ? Math.max(K.PLACE_MAX, p.rp) : K.PLACE_ZERO, rp); place++; done = place === K.PLACE; if (done) rp = Math.max(rp, K.PLACE_WIN[Math.min(5, p.ranked_wins + (won(r) ? 1 : 0))]); }
+        else if (!p.ranked_wins && !won(r)) rp = Math.min(rp, K.PLACE_ZERO);
         drp[r.uid] = rp - p.rp;
         const top = place < K.PLACE ? p.best_rp : Math.max(p.best_rp, rp), n0 = K.TIERS.indexOf(K.tierOf(p.best_rp)), n1 = K.TIERS.indexOf(K.tierOf(top)); // 배치전이 끝나야 최고 기록이 돼요
         if (n1 > n0) { const g = 50 * (n1 - n0); rw.gems += g; rw.bat += G.TIER * (n1 - n0); rw.notes.push(`${K.TIERS[n1].name} 첫 달성 +${g}💎 +${G.TIER * (n1 - n0)}🔋`); }
@@ -295,6 +302,13 @@ module.exports = function createKartShop({ client, get, run, all }) {
       if (req.body.take) { await run('DELETE FROM kart_owned WHERE user_id = ? AND kart_id = ?', [uid, k.id]); return res.json({ ok: true }); }
       const had = await get('SELECT 1 AS x FROM kart_owned WHERE user_id = ? AND kart_id = ?', [uid, k.id]); if (had) return bad(res, '이미 가지고 있어요.');
       await run('INSERT OR IGNORE INTO kart_owned (user_id, kart_id, created_at) VALUES (?,?,?)', [uid, k.id, Date.now()]); res.json({ ok: true });
+    }));
+    // 관리자: 랭크 바로잡기. 그 랭크의 시작 점수로 바꿔요
+    app.post('/api/kart/rank', auth, wrap(async (req, res) => {
+      if (!await isAdmin(req.user.id)) return bad(res, '관리자만 할 수 있어요.', 403);
+      const uid = Number(req.body.user), t = K.TIERS.find((x) => x.id === String(req.body.tier || '')), p = Number.isInteger(uid) && await get('SELECT rp, best_rp FROM kart_profile WHERE user_id = ?', [uid]);
+      if (!p || !t) return bad(res, '사람과 랭크를 골라 주세요.');
+      const rp = t.rp || START.rp; await run('UPDATE kart_profile SET rp = ?, best_rp = ?, place = ? WHERE user_id = ?', [rp, rp < p.rp ? rp : Math.max(p.best_rp, rp), K.PLACE, uid]); res.json({ ok: true, rp });
     }));
     // 꾸미기·펫 사기
     app.post('/api/kart/item/buy', auth, wrap(async (req, res) => {
