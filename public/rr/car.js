@@ -9,10 +9,11 @@ const SHAPE = {
   atlas: { zf: 2.2, zr: -2.12, deck: [[-2.12, 0.86], [-1.85, 0.94], [-1.3, 0.93], [-0.4, 0.88], [0.7, 0.80], [1.35, 0.70], [1.95, 0.52], [2.2, 0.42]], belt: [[-2.12, 0.80], [-1.4, 0.90], [-0.4, 0.80], [0.7, 0.74], [1.35, 0.72], [2.2, 0.42]], wide: [[-2.12, 0.86], [-1.35, 0.965], [-0.3, 0.87], [0.6, 0.885], [1.4, 0.94], [2.2, 0.80]], low: [[-2.12, 0.34], [-1.7, 0.19], [1.8, 0.14], [2.2, 0.15]], roof: [[-1.95, 0.93], [-1.3, 1.03], [-0.55, 1.13], [0.0, 1.145], [0.32, 1.09], [1.24, 0.74]], cab: [[-1.95, 0.42], [-0.6, 0.5], [0.2, 0.52], [1.24, 0.62]], a: 0.34, c: -0.62, b: null, door: [0.62, -0.5], lamp: 'slit', wheel: 0.345, rim: 10 }
 };
 
+let LOD = 1; // 멀리 있는 차는 면을 줄여서 빚어요
 function parts(THREE) { // 조각을 재질별로 모아 한 덩어리로
   const B = {}, V = THREE.Vector3;
   const add = (mat, geo, m) => { if (m) geo.applyMatrix4(m); const b = B[mat] || (B[mat] = { P: [], N: [], I: [] }), p = geo.attributes.position, n = geo.attributes.normal, o = b.P.length / 3; for (let i = 0; i < p.count; i++) { b.P.push(p.getX(i), p.getY(i), p.getZ(i)); b.N.push(n.getX(i), n.getY(i), n.getZ(i)); } if (geo.index) for (let i = 0; i < geo.index.count; i++) b.I.push(geo.index.getX(i) + o); else for (let i = 0; i < p.count; i++) b.I.push(i + o); geo.dispose(); };
-  const surf = (nu, nv, f, out, cut) => { const p = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; for (const t of [[a, a + 1, b], [a + 1, b + 1, b]]) if (!cut || !cut(t.reduce((q, k) => q + p[k * 3 + 1], 0) / 3, t.reduce((q, k) => q + p[k * 3 + 2], 0) / 3, i / nu)) ix.push(...t); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal, c = out || [0, 0.55, 0]; let q = 0; for (let i = 0; i < n.count; i++) q += n.getX(i) * (p[i * 3] - c[0]) + n.getY(i) * (p[i * 3 + 1] - c[1]) + n.getZ(i) * (p[i * 3 + 2] - c[2]); if (q < 0) { for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; g.setIndex(ix); g.computeVertexNormals(); } return g; };
+  const surf = (nu, nv, f, out, cut) => { if (LOD < 1) { nu = Math.max(1, nu > 3 ? Math.round(nu * LOD) : nu); nv = Math.max(1, nv > 3 ? Math.round(nv * LOD) : nv); } const p = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; for (const t of [[a, a + 1, b], [a + 1, b + 1, b]]) if (!cut || !cut(t.reduce((q, k) => q + p[k * 3 + 1], 0) / 3, t.reduce((q, k) => q + p[k * 3 + 2], 0) / 3, i / nu)) ix.push(...t); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal, c = out || [0, 0.55, 0]; let q = 0; for (let i = 0; i < n.count; i++) q += n.getX(i) * (p[i * 3] - c[0]) + n.getY(i) * (p[i * 3 + 1] - c[1]) + n.getZ(i) * (p[i * 3 + 2] - c[2]); if (q < 0) { for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; g.setIndex(ix); g.computeVertexNormals(); } return g; };
   const at = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(s, s, s));
   const done = (mats, shadow) => Object.entries(B).map(([k, b]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.N, 3)); g.setIndex(b.I); const m = new THREE.Mesh(g, mats[k]); m.castShadow = shadow && k !== 'head' && k !== 'tail'; m.name = k; return m; });
   return { add, surf, at, done };
@@ -80,7 +81,7 @@ function bodyOf(THREE, car, K) {
   if (car.spoiler) { const wy = K.lamp === 'slit' ? 1.2 : 1.33, wz = K.zr + 0.2, sp = Wr * 0.96; add('dark', surf(18, 10, (u, v) => { const a = v * Math.PI * 2, x = lerp(-sp, sp, u), c = Math.cos(a), th = Math.sin(a) * 0.016 * (1 - c * 0.45); return [x, wy + th - c * 0.03 + 0.02 * (x / sp) ** 2, wz - c * 0.145]; }, [0, wy, wz])); for (const s of [1, -1]) { add('paint', new THREE.BoxGeometry(0.014, 0.15, 0.33), at(s * sp, wy - 0.005, wz)); add('dark', new THREE.BoxGeometry(0.022, wy - deck(wz) + 0.02, 0.12), at(s * Wr * 0.52, (wy + deck(wz)) / 2 - 0.01, wz, -0.12)); } }
   else add('paint', surf(18, 4, (u, v) => { const x = lerp(-Wr * 0.86, Wr * 0.86, u); return [x, deck(K.zr + 0.1) + 0.012 + 0.045 * Math.sin(v * Math.PI * 0.62), K.zr + 0.16 - v * 0.17 + 0.1 * (x / Wr) ** 2]; }));
   if (K.lamp === 'slit') for (const s of [1, -1]) { add('dark', surf(6, 8, (u, v) => hull(lerp(-0.52, -0.86, v) + 0.1 * u, lerp(0.56, 0.78, u), s, 0.004))); for (let i = 0; i < 4; i++) add('trim', surf(4, 2, (u, v) => hull(-0.58 - i * 0.07 - v * 0.018 + 0.1 * u, lerp(0.57, 0.77, u), s, 0.012))); }
-  if (K.lamp === 'blade') { add('dark', surf(10, 6, (u, v) => { const x = lerp(-0.2, 0.2, u), z = lerp(1.0, 1.36, v); return [x, deck(z) + 0.055 * Math.sin(v * Math.PI) ** 0.6 * (1 - (x / 0.21) ** 6), z]; })); add('seam', new THREE.BoxGeometry(0.34, 0.035, 0.01), at(0, deck(1.36) + 0.026, 1.355)); }
+  if (K.lamp === 'blade' && !K.plain) { add('dark', surf(10, 6, (u, v) => { const x = lerp(-0.2, 0.2, u), z = lerp(1.0, 1.36, v); return [x, deck(z) + 0.055 * Math.sin(v * Math.PI) ** 0.6 * (1 - (x / 0.21) ** 6), z]; })); add('seam', new THREE.BoxGeometry(0.34, 0.035, 0.01), at(0, deck(1.36) + 0.026, 1.355)); }
   return { Q, pipes: pipes.map((x) => [x, yr0 + 0.05, K.zr - 0.08]), hull, K };
 }
 function wheelOf(THREE, K) { // 타이어 + 휠 + 브레이크
@@ -93,7 +94,11 @@ function wheelOf(THREE, K) { // 타이어 + 휠 + 브레이크
 }
 
 const paintKey = {};
-export function carMesh(THREE, car, paint, { ghost, low, snow } = {}) {
+export function carMesh(THREE, car, paint, { ghost, low, snow, lod = 1 } = {}) {
+  LOD = lod; try { return mesh(THREE, car, paint, { ghost, low, snow }); } finally { LOD = 1; }
+}
+export { SHAPE };
+function mesh(THREE, car, paint, { ghost, low, snow }) {
   const K = SHAPE[car.id] || SHAPE.swan, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const S = (c, m, r, o = {}) => { const q = low && !o.keep ? new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r }) : new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r }); return q; };
   const flake = ['e8e9ee', 'f2c230'].includes(Number(paint).toString(16)) ? 0.25 : 0.55, pm = low ? S(paint, flake * 0.7, 0.3) : new THREE.MeshPhysicalMaterial({ color: paint, metalness: flake, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25 });

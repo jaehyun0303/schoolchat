@@ -38,7 +38,7 @@ export function particles(THREE, scene, low, tint) {
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 8; scene.add(pts); let n = 0;
   const put = (o) => { const i = n++ % N; P[i] = { ...o, t: 0 }; pos.set(o.p, i * 3); };
   return {
-    smoke: (p, v, k = 1) => put({ kind: 0, p, v: [v[0] * 0.18 + (Math.random() - 0.5) * 1.4, 0.5 + Math.random() * 0.9, v[1] * 0.18 + (Math.random() - 0.5) * 1.4], life: 0.9 + Math.random() * 0.8, s0: 0.5, s1: 3.4, a: 0.15 * k, c: [0.62, 0.63, 0.66] }),
+    put, smoke: (p, v, k = 1) => put({ kind: 0, p, v: [v[0] * 0.18 + (Math.random() - 0.5) * 1.4, 0.5 + Math.random() * 0.9, v[1] * 0.18 + (Math.random() - 0.5) * 1.4], life: 0.9 + Math.random() * 0.8, s0: 0.5, s1: 3.4, a: 0.15 * k, c: [0.62, 0.63, 0.66] }),
     dust: (p, v) => put({ kind: 0, p, v: [v[0] * 0.12, 0.8, v[1] * 0.12], life: 0.8, s0: 0.3, s1: 2.2, a: 0.16, c: [0.45, 0.39, 0.3] }),
     // 바퀴가 튀기는 것: 눈가루 · 모래 · 물보라 · 꽃잎. 고운 가루는 뿌옇게 퍼지고 알갱이는 포물선으로 떨어져요
     kick: (p, v, k, what) => { const Z = { snow: [[0.95, 0.97, 1.02], 0.34, 3.3, 3], canyon: [[0.86, 0.58, 0.36], 0.17, 3.2, 1], city: [[0.42, 0.4, 0.5], 0.13, 2.8, 1], spring: [[1, 0.72, 0.82], 0, 0, 1], river: [[0.95, 0.95, 0.93], 0.26, 2.7, 0] }[what]; if (!Z) return; const j = () => Math.random() - 0.5;

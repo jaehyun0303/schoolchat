@@ -13,6 +13,7 @@ const createGames = require('./games');
 const createKartShop = require('./kartshop');
 const createRacerR = require('./racerr');
 const createSkyIsle = require('./skyisle');
+const createPlaza = require('./plaza');
 const createPop = require('./popgame');
 const createFc = require('./fcgame');
 const createTactic = require('./tactic');
@@ -56,6 +57,7 @@ const fc = createFc({ client, get, run, all, sendTo: (...a) => sendTo(...a), nic
 const tactic = createTactic({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isOnline: (id) => isOnline(id) });
 const stock = createStock({ get });
 const skyIsle = createSkyIsle({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id) });
+const plaza = createPlaza({ client, get, run, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isBlocked: (a, b) => isBlocked(a, b) });
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -157,6 +159,7 @@ async function initDb() {
   await kartShop.init();
   await racerR.init();
   await skyIsle.init();
+  await plaza.init();
   await pop.init();
   await fc.init();
   await tactic.init();
@@ -655,6 +658,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
   const dms = (await all(`SELECT c.id FROM convs c JOIN members m ON m.conv_id = c.id WHERE c.kind = 'dm' AND m.user_id = ?`, [id])).map((r) => r.id);
   const rooms = (await all(`SELECT c.id FROM convs c JOIN members m ON m.conv_id = c.id WHERE c.kind = 'room' AND m.user_id = ?`, [id])).map((r) => r.id);
   await skyIsle.leave(id);
+  await plaza.leave(id);
   const t = await client.transaction('write');
   try {
     await t.execute({ sql: 'DELETE FROM images WHERE name IN (SELECT image FROM messages WHERE user_id = ? AND image IS NOT NULL)', args: [id] });
@@ -664,6 +668,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await kartShop.removeUser(t, id);
     await racerR.removeUser(t, id);
     await skyIsle.removeUser(t, id);
+    await plaza.removeUser(t, id);
     await pop.removeUser(t, id);
     await fc.removeUser(t, id);
     await tactic.removeUser(t, id);
@@ -1383,6 +1388,7 @@ async function validMentions(convId, uid, text, ids) {
 async function handleWs(uid, m) {
   if (m.type === 'game' && m.action === 'mv') return games.fast(uid, m);
   if (m.type === 'sky') return skyIsle.ws(uid, m);
+  if (m.type === 'plaza') return plaza.ws(uid, m);
   if (m.type === 'pop') return pop.ws(uid, m);
   if (m.type === 'fc') return fc.ws(uid, m);
   if (m.type === 'tac') return tactic.ws(uid, m);
@@ -1481,6 +1487,7 @@ wss.on('connection', (ws) => {
     if (set.size === 0) {
       sockets.delete(uid);
       skyIsle.leave(uid).catch(() => {});
+      plaza.leave(uid).catch(() => {});
       pop.drop(uid);
       fc.drop(uid);
       tactic.drop(uid);
@@ -1510,6 +1517,6 @@ if (require.main === module) {
     server.listen(PORT, () => console.log(`디톡 서버 실행 중: http://localhost:${PORT} (사용자 ${n}명, 저장소: ${REMOTE ? 'Turso' : '로컬 파일'})`));
   }).catch((e) => { console.error('DB 연결 실패:', e.message); process.exit(1); });
   // 서버를 새로 올릴 때(배포) 하늘섬 세계를 저장하고 꺼요
-  process.once('SIGTERM', () => { Promise.race([Promise.all([handover.bye(), skyIsle.saveAll(), flushReads(), tetris.flush()]), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)); });
+  process.once('SIGTERM', () => { Promise.race([Promise.all([handover.bye(), skyIsle.saveAll(), plaza.saveAll(), flushReads(), tetris.flush()]), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)); });
 }
 module.exports = { server, ready };

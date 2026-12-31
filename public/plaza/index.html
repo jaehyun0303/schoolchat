@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>디톡 광장</title>
+<meta name="theme-color" content="#1b1147"><link rel="icon" href="/icon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="디톡 광장 화면"></canvas>
+<div id="tags"></div><canvas id="jetc" hidden></canvas>
+<div id="hud" hidden>
+  <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitm"></div>
+  <div id="tr"><div id="stars" aria-label="수배 단계"></div><div id="money">₩0</div><div id="gun"></div><div id="who"></div></div>
+  <div id="mapbox"><canvas id="mm" width="380" height="250" aria-label="작은 지도"></canvas><div id="bars"><i id="hp"><b></b></i><i id="ar"><b></b></i></div></div>
+  <div id="place"></div><div id="spd" hidden><b></b><span></span><em></em></div>
+  <div id="job" hidden></div><div id="tip"></div><div id="ban"></div><div id="act" hidden></div><div id="arr" hidden><b></b></div>
+  <div id="chat"><div id="log" aria-live="polite"></div><form id="cf" hidden><input id="ci" maxlength="80" autocomplete="off" placeholder="하고 싶은 말 (엔터로 보내기)" aria-label="채팅"></form></div>
+  <div id="keys"></div>
+  <div id="tbar"><button id="bChat" aria-label="채팅">💬</button><button id="bMenu" aria-label="메뉴">☰</button></div>
+</div>
+<div id="touch" hidden><div id="stick"><i></i></div><div id="tb"></div></div>
+<div id="red"></div><div id="white"></div>
+<div id="big" class="sheet" hidden><div><canvas id="bm" aria-label="큰 지도"></canvas><button class="x" aria-label="지도 닫기">✕</button><p>누르면 그곳에 표시가 생겨요</p></div></div>
+<div id="menu" class="sheet" hidden><div id="mbox"></div></div>
+<div id="load"><div class="ttl"><small>DTALK</small><h1>디톡 광장</h1><p id="lt">도시를 짓고 있어요</p><i><b></b></i></div></div>
+<script src="/touch.js"></script><script src="/perf.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

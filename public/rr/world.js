@@ -15,7 +15,7 @@ export function tex(THREE, w, h, draw, rep, srgb = true) {
 const css = (v, a = 1) => `rgba(${v >> 16 & 255},${v >> 8 & 255},${v & 255},${a})`;
 
 // ----- 하늘: 구름까지 한 장으로 미리 그려 두고 둥근 천장에 붙여요. 차에 비치는 풍경도 여기서 나와요 -----
-function sky(THREE, gl, K, low) {
+export function sky(THREE, gl, K, low) {
   const col = (h) => new THREE.Color(h), rt = new THREE.WebGLRenderTarget(low ? 1024 : 2048, low ? 512 : 1024, { type: THREE.HalfFloatType, generateMipmaps: false }); rt.texture.wrapS = THREE.RepeatWrapping;
   const dir = new THREE.Vector3(...K.sunDir).normalize();
   const m = new THREE.ShaderMaterial({ depthTest: false, uniforms: { a: { value: col(K.top) }, b: { value: col(K.mid) }, c: { value: col(K.low) }, cl: { value: col(K.cloud) }, cd: { value: col(K.cloudLow) }, s: { value: col(K.sun) }, d: { value: dir }, st: { value: K.stars } },
