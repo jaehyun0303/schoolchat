@@ -339,6 +339,7 @@ function buildApp() {
   el.rail = h('nav', { class: 'rail', 'aria-label': '메인 메뉴' },
     h('div', { class: 'logo-mark' }, svg(IC.chat, 24, '#fff', 2)),
     chatBtn, railBtn('friends', '친구', IC.friends), railBtn('settings', '설정', IC.settings),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 광장 가기', title: '디톡 광장 (차·배·전투기 오픈월드)', onclick: openPlaza }, h('span', { style: 'font-size:22px' }, '🌇')),
     h('button', { class: 'rail-b rail-racer', 'aria-label': '디톡 레이서 로비로 가기', title: '디톡 레이서 로비로 가기', onclick: openRacerLobby }, h('span', { style: 'font-size:22px' }, '🏎️')),
     h('button', { class: 'rail-b rail-rr', 'aria-label': '디톡 레이서 R 열기', title: '디톡 레이서 R (리얼 드리프트)', onclick: () => RR.open() }, h('span', { class: 'rr-railic' }, 'R')),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '밤의 학교 로비로 가기', title: '밤의 학교 (임포스터 찾기)', onclick: openSpyLobby }, h('span', { style: 'font-size:22px' }, '🕵️')),
@@ -369,7 +370,8 @@ function buildApp() {
   const grid = h('div', { class: 'gm-grid', id: 'gm-grid' }, G8.map(([ic, name, k, go, tip]) => h('button', { type: 'button', class: 'gm-b gm-' + k, title: tip, 'aria-label': tip, onclick: () => go() }, h('span', null, ic), h('b', null, name))));
   const foldBtn = h('button', { type: 'button', class: 'gm-h', 'aria-controls': 'gm-grid', onclick: () => { try { localStorage.setItem('games-fold', fold() ? '0' : '1'); } catch { grid.hidden = !grid.hidden; return; } drawFold(); } });
   const drawFold = () => { const f = fold(); grid.hidden = f; foldBtn.setAttribute('aria-expanded', String(!f)); fill(foldBtn, h('span', null, '🎮 게임·주식'), h('i', null, f ? '펼치기 ▾' : '접기 ▴')); };
-  drawFold(); el.games = h('div', { class: 'gm' }, foldBtn, grid);
+  const plaza = h('button', { type: 'button', class: 'gm-plaza', 'aria-label': '디톡 광장 들어가기', onclick: openPlaza }, h('b', null, '디톡 광장'), h('i', null, '차·배·전투기를 타고 게임 문으로'), h('span', null, '들어가기'));
+  drawFold(); el.games = h('div', { class: 'gm' }, plaza, foldBtn, grid);
   // 전략전 홍보 배너: 한 번 열거나 닫으면 다시 안 나와요
   const seenTac = () => { try { return localStorage.getItem('promo-tac') === '2'; } catch { return false; } }, endTac = () => { try { localStorage.setItem('promo-tac', '2'); } catch { /* 이번에만 닫아요 */ } const b = el.games.querySelector('.gm-ad'); if (b) b.remove(); };
   if (!seenTac()) el.games.prepend(h('div', { class: 'gm-ad' }, h('button', { type: 'button', class: 'go', onclick: () => { endTac(); Tactic.open(); } }, h('b', null, '전략전이 새로워졌어요'), h('i', null, '회전초밥, 증강, 도구 합치기'), h('span', null, '해 보기')), h('button', { type: 'button', class: 'x', 'aria-label': '배너 닫기', onclick: endTac }, '✕')));
@@ -938,6 +940,7 @@ function showPatchNotes(all) {
     h('div', { class: 'pn' }, list.map((n, i) => h('section', { class: 'pn-i' + (!all || i === 0 ? ' new' : '') },
       h('div', { class: 'pn-h' }, h('b', null, n.title), h('span', null, n.date.replace(/-/g, '.'))),
       n.play === 'fps' && (!all || i === 0) && h('button', { type: 'button', class: 'pn-play', onclick: openFps }, h('b', null, '테스트 모드 하기'), h('i', null, '디톡 FPS · 16인 생존과 5대5')),
+      n.play === 'plaza' && (!all || i === 0) && h('button', { type: 'button', class: 'pn-play', onclick: openPlaza }, h('b', null, '디톡 광장 들어가기'), h('i', null, '차·배·전투기를 타고 친구를 만나요')),
       h('ul', null, n.items.map((t) => h('li', null, t)))))),
     dol && dolForm(),
     h('button', { class: dol ? 'btn-line' : 'btn-install', onclick: closeSheet }, dol ? '닫기' : '확인')
@@ -1673,6 +1676,16 @@ if ('serviceWorker' in navigator) {
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (S.me && el.app) renderSide(); });
 window.addEventListener('appinstalled', () => { installEvt = null; if (S.me && el.app) renderSide(); toast('앱이 설치됐어요!'); });
+function openPlaza() { location.href = '/plaza/index.html'; } // 디톡 광장도 화면을 통째로 써요
+// 광장의 게임 문(/?play=이름)으로 나오면 그 게임을 바로 열어요
+function playFrom(k) {
+  const f = { kart: openRacerLobby, spy: openSpyLobby, rr: () => RR.open(), pop: () => Pop.open(), sky: () => Sky.open(), fc: () => FC.open(), bb: () => BB.open(), tac: () => Tactic.open(), stock: () => Stock.open(), chess: playChess }[k];
+  if (!f) return; let n = 0; const go = () => { if ((!S.ws || S.ws.readyState !== 1) && n++ < 40) return setTimeout(go, 100); f(); }; go(); // 서버와 이어진 다음에 열어요
+}
+function playChess() {
+  const L = sortedConvs().filter((c) => isOpenRoom(c) && !/로비$/.test(c.name)).slice(0, 12); if (!L.length) return toast('채팅방에 들어가면 체스를 둘 수 있어요');
+  openSheet('♟️ 체스', () => [h('p', { class: 'seg-hint', style: 'margin:0 0 12px' }, '어느 채팅방에서 둘까요? 혼자면 AI와 둘 수 있어요.'), L.map((c) => h('button', { class: 'g-card', onclick: () => { closeSheet(); openConv(c.id); wsSend({ type: 'game', convId: c.id, action: 'create', kind: 'chess' }); } }, h('span', { class: 'mem-t' }, h('b', null, convName(c)))))]);
+}
 function openFps() { location.href = '/fps/index.html'; } // FPS 테스트 모드는 화면을 통째로 쓰는 따로 있는 페이지예요
 function openTetris() { window.open('https://tetris-arcade-w55w.vercel.app/', '_blank', 'noopener'); } // 테트리스는 따로 있는 사이트라 새 창으로 열어요
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -1682,6 +1695,7 @@ async function boot() {
   // 초대 링크(/?join=코드)로 들어오면 로그인한 뒤에 그 방으로 들어가요
   const jc = new URLSearchParams(location.search).get('join');
   if (jc) { try { sessionStorage.setItem('join', jc); } catch { /* 무시 */ } history.replaceState(null, '', '/'); }
+  const play = new URLSearchParams(location.search).get('play');
   try {
     await api('/api/state'); // 로그인 여부 확인
   } catch (ex) {
@@ -1698,7 +1712,7 @@ async function boot() {
   refreshPush();
   Stock.resume();
   if (S.me.nickMust) showNickGate();
-  showPatchNotes(false);
+  if (play) { history.replaceState(null, '', '/'); playFrom(play); } else showPatchNotes(false);
   const wanted = Number(new URLSearchParams(location.search).get('conv'));
   if (wanted && S.convs.has(wanted)) { history.replaceState(null, '', '/'); openConv(wanted); }
   let join = null;
