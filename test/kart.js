@@ -270,7 +270,7 @@ assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], 
   const l1 = (await call(A.cookie, '/api/kart/lobby', {})).json.id, l2 = (await call(adm.cookie, '/api/kart/lobby', {})).json.id;
   assert.ok(l1 && l1 === l2, '레이서 로비는 하나');
   // 팬텀이 제일 좋은 카트이고 유료(젬)
-  const best = K.KARTS.slice().sort((x, y) => (y.spd + y.acc + y.gauge + (y.boost || 1)) - (x.spd + x.acc + x.gauge + (x.boost || 1)))[0];
+  const best = K.KARTS.filter((k) => !k.g).sort((x, y) => (y.spd + y.acc + y.gauge + (y.boost || 1)) - (x.spd + x.acc + x.gauge + (x.boost || 1)))[0];
   assert.equal(best.id, 'phantom'); assert.ok(best.price.gem, '최고 카트는 젬 카트');
 
   // --- 팀전 · 초대 ---

@@ -1613,7 +1613,7 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 }
 /* 휴대폰 세로 */
 @media (max-width:700px) and (orientation:portrait){
-  .kl-tl{top:calc(max(10px,env(safe-area-inset-top)) + 48px);left:14px}.kl-card .av{width:48px!important;height:48px!important}.kl-tr{left:12px;right:12px;top:max(10px,env(safe-area-inset-top))}.kl-cash{margin-right:auto}.kl-rds{gap:6px;margin-top:12px}
+  .kl-tl{top:calc(max(10px,env(safe-area-inset-top)) + 48px);left:14px}.kl-card .av{width:48px!important;height:48px!important}.kl-tr{left:12px;right:12px;top:max(10px,env(safe-area-inset-top))}.kl-cash{margin-right:auto;gap:4px}.kl-cash>*{padding:0 8px 0 6px;gap:3px;font-size:12.500px}.kl-cash .kl-ic{display:none}.kl-rds{gap:6px;margin-top:12px}
   .kl-side{top:calc(max(10px,env(safe-area-inset-top)) + 56px);right:12px;gap:12px}.kl-tick{display:none}
   .kl-foot{flex-direction:column-reverse;height:auto;gap:12px;left:12px;right:12px}.kl-bar{height:58px;flex:none}.kl-bt{flex-direction:column;gap:3px;font-size:11.5px!important}.kl-bt .kl-ic{width:21px;height:21px}.kl-go{height:58px}.kl-bl{left:12px;right:12px;width:auto;bottom:calc(152px + max(14px,env(safe-area-inset-bottom)))}
   .kl-rh{right:12px;left:12px}.kl-cnt{margin-left:auto}.kl-mid{top:calc(max(14px,env(safe-area-inset-top)) + 58px);left:12px;right:12px}.kl-trk{width:100%}.kl-trk em{margin-left:auto}

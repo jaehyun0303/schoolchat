@@ -235,23 +235,96 @@
   //  drift 드리프트 성격(1보다 크면 날카롭게 확 꺾이고 금방 펴져요, 작으면 묵직하게 천천히 돌고 길게 미끄러져요)
   // price: { coin } 레이스로 버는 코인, { gem } 젬(유료 재화). need: 살 수 있는 최소 RP(티어)
   const KARTS = [
-    { id: 'basic', name: '디톡 기본 카트', desc: '처음 받는 카트. 모든 게 보통이라 연습하기 좋아요.', price: null, tint: null, flame: 0x66ccff,
+    { id: 'basic', cls: 'speed', name: '디톡 기본 카트', desc: '처음 받는 카트. 모든 게 보통이라 연습하기 좋아요.', price: null, tint: null, flame: 0x66ccff,
       spd: 1, acc: 1, turn: 1, gauge: 1, weight: 1, drift: 1 },
-    { id: 'bolt', name: '번개 스쿠터', desc: '가볍고 출발이 빨라요. 대신 몸싸움에 약해서 잘 튕겨 나가요.', price: { coin: 1500 }, tint: 0xFFD23F, flame: 0xFFE066,
+    { id: 'bolt', cls: 'speed', name: '번개 스쿠터', desc: '가볍고 출발이 빨라요. 대신 몸싸움에 약해서 잘 튕겨 나가요.', price: { coin: 1500 }, tint: 0xFFD23F, flame: 0xFFE066,
       spd: 1.01, acc: 1.06, turn: 1.02, gauge: 1, weight: 0.78, drift: 1.12 },
-    { id: 'drift', name: '드리프트 킹', desc: '드리프트가 아주 날카롭게 꺾이고 게이지가 빨리 차요. 최고 속도는 보통.', price: { coin: 3000 }, tint: 0x3DDC97, flame: 0x7CFFB2,
+    { id: 'drift', cls: 'speed', name: '드리프트 킹', desc: '드리프트가 아주 날카롭게 꺾이고 게이지가 빨리 차요. 최고 속도는 보통.', price: { coin: 3000 }, tint: 0x3DDC97, flame: 0x7CFFB2,
       spd: 1, acc: 1.01, turn: 1.05, gauge: 1.07, weight: 0.9, drift: 1.28 },
-    { id: 'comet', name: '혜성', desc: '직선에서 제일 빨라요. 드리프트는 묵직해서 일찍 꺾어야 해요.', price: { coin: 6000 }, tint: 0x5B8CFF, flame: 0x9DB8FF,
+    { id: 'comet', cls: 'speed', name: '혜성', desc: '직선에서 제일 빨라요. 드리프트는 묵직해서 일찍 꺾어야 해요.', price: { coin: 6000 }, tint: 0x5B8CFF, flame: 0x9DB8FF,
       spd: 1.04, acc: 1.01, turn: 0.97, gauge: 1.01, weight: 1.05, drift: 0.86 },
-    { id: 'thunder', name: '썬더 R', desc: '몸싸움 최강 탱크. 부딪히면 상대를 밀어내요. 가속과 드리프트는 둔해요. 골드부터.', price: { coin: 12000 }, need: 1300, tint: 0xFF7A1A, flame: 0xFFB26B,
+    { id: 'thunder', cls: 'hybrid', abil: { fast: 0.2 }, name: '썬더 R', desc: '몸싸움 최강 탱크. 부딪히면 상대를 밀어내요. 가속과 드리프트는 둔해요. 골드부터.', price: { coin: 12000 }, need: 1300, tint: 0xFF7A1A, flame: 0xFFB26B,
       spd: 1.03, acc: 0.98, turn: 0.99, gauge: 1.03, weight: 1.4, drift: 0.8 },
-    { id: 'legend', name: '레전드', desc: '빈틈없는 올라운더. 코인으로 살 수 있는 카트 중 제일 좋아요. 다이아부터.', price: { coin: 25000 }, need: 1750, tint: 0xE8E8F0, flame: 0xFFFFFF,
+    { id: 'legend', cls: 'hybrid', abil: { more: 0.1 }, name: '레전드', desc: '빈틈없는 올라운더. 코인으로 살 수 있는 카트 중 제일 좋아요. 다이아부터.', price: { coin: 25000 }, need: 1750, tint: 0xE8E8F0, flame: 0xFFFFFF,
       spd: 1.04, acc: 1.04, turn: 1.03, gauge: 1.04, boost: 1.03, weight: 1.12, drift: 1.05 },
-    { id: 'nova', name: '노바 ✨', desc: '무지개 불꽃. 날렵한 드리프트와 빠른 게이지, 대신 가벼워서 몸싸움은 약해요.', price: { gem: 300 }, tint: 0xFF5FD2, flame: 'rainbow',
+    { id: 'nova', cls: 'speed', name: '노바 ✨', desc: '무지개 불꽃. 날렵한 드리프트와 빠른 게이지, 대신 가벼워서 몸싸움은 약해요.', price: { gem: 300 }, tint: 0xFF5FD2, flame: 'rainbow',
       spd: 1.03, acc: 1.04, turn: 1.04, gauge: 1.06, boost: 1.04, weight: 0.85, drift: 1.2 },
-    { id: 'phantom', name: '팬텀 👑', desc: '최고의 카트. 속도·가속·게이지·부스터가 모두 제일 높고 몸싸움도 강해요. 드리프트는 살짝 날카로워요.', price: { gem: 600 }, tint: 0x7B3FFF, flame: 0xB57BFF, glow: true,
-      spd: 1.06, acc: 1.06, turn: 1.05, gauge: 1.08, boost: 1.08, weight: 1.25, drift: 1.08 }
+    { id: 'phantom', cls: 'speed', name: '팬텀 👑', desc: '최고의 카트. 속도·가속·게이지·부스터가 모두 제일 높고 몸싸움도 강해요. 드리프트는 살짝 날카로워요.', price: { gem: 600 }, tint: 0x7B3FFF, flame: 0xB57BFF, glow: true,
+      spd: 1.06, acc: 1.06, turn: 1.05, gauge: 1.08, boost: 1.08, weight: 1.25, drift: 1.08 },
+    // ----- 뽑기로 얻는 카트 (rar: R 희귀·E 영웅·L 전설·B 대장, g: 'n' 일반 뽑기·'boss' 대장 센터). 모양은 kart-shapes.js -----
+    { id: 'dragon', cls: 'speed', rar: 'B', g: 'boss', name: '적룡', desc: '붉은 용의 심장을 얹은 대장 카트. 부스터를 쓰면 불꽃 날개가 활짝 펴져요.', price: null, tint: 0xD3121F, flame: 0xFF7A1E,
+      spd: 1.07, acc: 1.06, turn: 1.05, gauge: 1.1, boost: 1.1, weight: 1.3, drift: 1.1 },
+    { id: 'swallow', cls: 'speed', rar: 'R', g: 'n', name: '제비 스프린터', desc: '가볍고 날렵한 뾰족코 카트. 급커브에서 확 꺾여요.', price: null, tint: 0x1FB6A8, flame: 0x7CF5E6,
+      spd: 1.03, acc: 1.04, turn: 1.03, gauge: 1.03, boost: 1.02, weight: 0.82, drift: 1.18 },
+    { id: 'breeze', cls: 'speed', rar: 'R', g: 'n', name: '하늬바람', desc: '바람을 가르는 유선형. 쭉 뻗은 길을 좋아해요.', price: null, tint: 0x58C4F6, flame: 0xBDEBFF,
+      spd: 1.04, acc: 1.02, turn: 1.01, gauge: 1.03, boost: 1.02, weight: 0.95, drift: 1 },
+    { id: 'cheetah', cls: 'speed', rar: 'R', g: 'n', name: '치타 러너', desc: '출발이 정말 빨라요. 부딪힌 뒤에도 금방 다시 달려요.', price: null, tint: 0xF2A93B, flame: 0xFFD27A,
+      spd: 1.03, acc: 1.07, turn: 1.02, gauge: 1.02, boost: 1, weight: 0.9, drift: 1.1 },
+    { id: 'arrow', cls: 'speed', rar: 'E', g: 'n', name: '은빛 화살', desc: '길고 낮은 은색 몸체. 게이지가 빨리 차요.', price: null, tint: 0xC9D3E2, flame: 0x8FD0FF,
+      spd: 1.05, acc: 1.03, turn: 1.02, gauge: 1.05, boost: 1.04, weight: 0.95, drift: 1.08 },
+    { id: 'shark', cls: 'speed', rar: 'E', g: 'n', name: '청새리', desc: '등지느러미로 길을 가르는 묵직한 스피드 카트.', price: null, tint: 0x1D4FA8, flame: 0x4AD8FF,
+      spd: 1.05, acc: 1.03, turn: 1.02, gauge: 1.04, boost: 1.05, weight: 1.2, drift: 0.92 },
+    { id: 'meteor', cls: 'speed', rar: 'L', g: 'n', name: '유성우', desc: '별똥별 꼬리를 단 카트. 드리프트와 게이지가 모두 뛰어나요.', price: null, tint: 0x5B2BE0, flame: 0xC79BFF,
+      spd: 1.06, acc: 1.05, turn: 1.04, gauge: 1.07, boost: 1.07, weight: 1, drift: 1.15 },
+    { id: 'eclipse', cls: 'speed', rar: 'L', g: 'n', name: '일식', desc: '검은 몸에 불타는 고리. 부스터가 가장 길어요.', price: null, tint: 0x17181F, flame: 0xFF9A2E,
+      spd: 1.06, acc: 1.04, turn: 1.04, gauge: 1.08, boost: 1.09, weight: 1.2, drift: 1 },
+    { id: 'bee', cls: 'item', rar: 'R', g: 'n', name: '꿀벌 배달부', desc: '붕붕! 아이템을 하나 더 물어 오는 부지런한 꿀벌.', price: null, tint: 0xFFC81E, flame: 0xFFE98A,
+      spd: 1.01, acc: 1.03, turn: 1.02, gauge: 1, boost: 1, weight: 0.85, drift: 1.1, abil: { start: ['banana'], more: 0.15 } },
+    { id: 'turtle', cls: 'item', rar: 'R', g: 'n', name: '거북 대장', desc: '단단한 등딱지로 공격을 튕겨 내요.', price: null, tint: 0x3E9E4F, flame: 0x9DFFA8,
+      spd: 1.0, acc: 1, turn: 1, gauge: 1, boost: 1, weight: 1.35, drift: 0.9, abil: { start: ['shield'], def: { all: 0.15 } } },
+    { id: 'octo', cls: 'item', rar: 'R', g: 'n', name: '먹물 문어', desc: '바나나 대신 먹물을 뿜어요. 먹물은 나한테 안 통해요.', price: null, tint: 0xD9468F, flame: 0xFF9AD0,
+      spd: 1.01, acc: 1.01, turn: 1.03, gauge: 1, boost: 1, weight: 1, drift: 1.05, abil: { conv: [['banana', 'ink', 0.5]], def: { ink: 1 } } },
+    { id: 'snow', cls: 'item', rar: 'R', g: 'n', name: '눈사람 썰매', desc: '맞아도 툭툭 털고 금방 일어나요.', price: null, tint: 0xEAF4FF, flame: 0xA8E4FF,
+      spd: 1.01, acc: 1.02, turn: 1, gauge: 1, boost: 1, weight: 1.1, drift: 0.85, abil: { fast: 0.4 } },
+    { id: 'pirate', cls: 'item', rar: 'E', g: 'n', name: '해적 선장', desc: '아이템을 세 개까지 실어요. 출발할 때 미사일도 하나!', price: null, tint: 0x7A4326, flame: 0xFFB35A,
+      spd: 1.02, acc: 1.02, turn: 1.01, gauge: 1.01, boost: 1, weight: 1.2, drift: 0.95, abil: { slots: 3, start: ['missile'] } },
+    { id: 'pumpkin', cls: 'item', rar: 'E', g: 'n', name: '호박 마차', desc: '열 번 중 세 번은 아이템이 두 개씩 나와요.', price: null, tint: 0xF07A1C, flame: 0xB6FF5A,
+      spd: 1.02, acc: 1.02, turn: 1.02, gauge: 1.01, boost: 1, weight: 1.05, drift: 1, abil: { more: 0.3, start: ['water'] } },
+    { id: 'alchemy', cls: 'item', rar: 'E', g: 'n', name: '연금술사', desc: '바나나를 미사일로, 먹물을 번개로 바꿔요.', price: null, tint: 0x2F9E8F, flame: 0x7CFFD0,
+      spd: 1.02, acc: 1.02, turn: 1.02, gauge: 1.01, boost: 1, weight: 0.95, drift: 1.08, abil: { conv: [['banana', 'missile', 0.5], ['ink', 'zap', 0.3]] } },
+    { id: 'thief', cls: 'item', rar: 'L', g: 'n', name: '괴도 실크햇', desc: '아이템을 먹을 때 앞사람 것을 슬쩍! 미사일도 잘 피해요.', price: null, tint: 0x2A2440, flame: 0xE7C35A,
+      spd: 1.03, acc: 1.03, turn: 1.03, gauge: 1.02, boost: 1, weight: 0.95, drift: 1.15, abil: { slots: 3, steal: 0.35, def: { flip: 0.3 } } },
+    { id: 'storm', cls: 'item', rar: 'L', g: 'n', name: '먹구름 대장', desc: '바나나가 번개로 변하기도 해요. 번개는 나한테 안 통해요.', price: null, tint: 0x4A5878, flame: 0xFFF27A,
+      spd: 1.03, acc: 1.02, turn: 1.02, gauge: 1.02, boost: 1, weight: 1.15, drift: 1, abil: { slots: 3, conv: [['banana', 'zap', 0.3]], def: { zap: 1 } } },
+    { id: 'crab', cls: 'hybrid', rar: 'R', g: 'n', name: '붉은 집게', desc: '바나나를 밟아도 안 미끄러져요.', price: null, tint: 0xE8452C, flame: 0xFFA07A,
+      spd: 1.02, acc: 1.03, turn: 1.03, gauge: 1.02, boost: 1.01, weight: 1.15, drift: 1.05, abil: { def: { spin: 1 } } },
+    { id: 'mint', cls: 'hybrid', rar: 'R', g: 'n', name: '박하 로켓', desc: '아이템 부스터가 더 오래 가요.', price: null, tint: 0x7BE8C4, flame: 0xD8FFF2,
+      spd: 1.03, acc: 1.03, turn: 1.01, gauge: 1.02, boost: 1.02, weight: 0.9, drift: 1.05, abil: { long: 1.2 } },
+    { id: 'owl', cls: 'hybrid', rar: 'R', g: 'n', name: '밤부엉이', desc: '물풍선 절반은 휙 피해요.', price: null, tint: 0x6A4FA0, flame: 0xCDB5FF,
+      spd: 1.02, acc: 1.03, turn: 1.03, gauge: 1.03, boost: 1.01, weight: 0.95, drift: 1.12, abil: { def: { trap: 0.5 } } },
+    { id: 'wolf', cls: 'hybrid', rar: 'E', g: 'n', name: '은빛 늑대', desc: '미사일 절반을 뿌리쳐요. 달리기도 빨라요.', price: null, tint: 0x8FA3BF, flame: 0x9BE1FF,
+      spd: 1.04, acc: 1.04, turn: 1.03, gauge: 1.04, boost: 1.03, weight: 1.05, drift: 1.1, abil: { def: { flip: 0.5 } } },
+    { id: 'mecha', cls: 'hybrid', rar: 'E', g: 'n', name: '철갑 로봇', desc: '방어막을 켠 채 출발하고, 맞아도 빨리 일어나요.', price: null, tint: 0x3F7BE0, flame: 0x7FE9FF,
+      spd: 1.03, acc: 1.03, turn: 1.02, gauge: 1.03, boost: 1.03, weight: 1.4, drift: 0.88, abil: { start: ['shield'], fast: 0.25 } },
+    { id: 'stag', cls: 'hybrid', rar: 'E', g: 'n', name: '달빛 사슴', desc: '아이템 부스터가 길고, 가끔 아이템을 하나 더 얻어요.', price: null, tint: 0x2FA7A0, flame: 0xC9FFF6,
+      spd: 1.04, acc: 1.03, turn: 1.04, gauge: 1.04, boost: 1.03, weight: 0.98, drift: 1.15, abil: { long: 1.25, more: 0.1 } },
+    { id: 'tiger', cls: 'hybrid', rar: 'L', g: 'n', name: '백호', desc: '아이템 세 칸! 나를 맞힌 상대에게 되갚아 줘요.', price: null, tint: 0xF3F5FA, flame: 0x6FC8FF,
+      spd: 1.05, acc: 1.05, turn: 1.04, gauge: 1.05, boost: 1.05, weight: 1.2, drift: 1.1, abil: { slots: 3, back: 0.3 } },
+    { id: 'raven', cls: 'hybrid', rar: 'L', g: 'n', name: '폭풍 까마귀', desc: '모든 공격을 가끔 피하고, 앞사람 아이템을 낚아채요.', price: null, tint: 0x23263A, flame: 0x8B7BFF,
+      spd: 1.05, acc: 1.04, turn: 1.05, gauge: 1.05, boost: 1.04, weight: 0.95, drift: 1.18, abil: { steal: 0.2, def: { all: 0.15 } } }
   ];
+  // ----- 카트 종류와 아이템전 능력 -----
+  // abil: slots 아이템 칸, start 들고 출발하는 아이템, conv [바뀔 것, 바뀐 것, 확률], def 막을 확률(맞는 종류별·all), fast 빨리 일어나기,
+  //       more 아이템을 하나 더 얻을 확률, steal 앞사람 아이템을 가져올 확률, back 나를 맞힌 상대를 되갚을 확률, long 아이템 부스터 길이
+  const CLS = { speed: { name: '스피드', icon: '⚡', c: '#39b6ff', desc: '스피드전에 강해요' }, item: { name: '아이템', icon: '🎁', c: '#ffb02e', desc: '아이템전 특별 능력' }, hybrid: { name: '하이브리드', icon: '🔷', c: '#b478ff', desc: '능력도 있고 빠르기도 해요' } };
+  const EFF = { spin: '바나나', trap: '물풍선', flip: '미사일', zap: '번개', ink: '먹물' };
+  const abilOf = (id) => kartOf(id).abil || {};
+  const defOf = (id, eff) => { const d = abilOf(id).def; return d ? Math.max(d[eff] || 0, d.all || 0) : 0; };
+  const slotsOf = (id) => abilOf(id).slots || 2;
+  const conv = (id, it, rnd) => { for (const [a, b, p] of abilOf(id).conv || []) if (a === it && (rnd || Math.random)() < p) return b; return it; };
+  function abilText(id) {
+    const a = abilOf(id), o = [], P = (v) => `${Math.round(v * 100)}%`, I = (k) => `${ITEMS[k].icon} ${ITEMS[k].name}`;
+    if (a.slots) o.push(`아이템 칸 ${a.slots}개`);
+    if (a.start) o.push(`${a.start.map(I).join(', ')} 들고 출발`);
+    for (const [x, y, p] of a.conv || []) o.push(`${I(x)} → ${I(y)} ${P(p)}`);
+    if (a.more) o.push(`아이템 하나 더 ${P(a.more)}`);
+    if (a.steal) o.push(`앞사람 아이템 가져오기 ${P(a.steal)}`);
+    for (const k in a.def || {}) o.push(k === 'all' ? `모든 공격 막기 ${P(a.def[k])}` : a.def[k] >= 1 ? `${EFF[k]} 안 통함` : `${EFF[k]} 막기 ${P(a.def[k])}`);
+    if (a.back) o.push(`맞으면 되갚기 ${P(a.back)}`);
+    if (a.fast) o.push(`${P(a.fast)} 빨리 일어나기`);
+    if (a.long) o.push(`아이템 부스터 ${P(a.long - 1)} 길게`);
+    return o;
+  }
   // 화면에 보여 줄 말
   const driftWord = (v) => (v >= 1.25 ? '아주 날카로움' : v >= 1.15 ? '날카로움' : v >= 1.06 ? '약간 날카로움' : v > 0.95 ? '보통' : v > 0.89 ? '약간 묵직함' : v > 0.83 ? '묵직함' : '아주 묵직함');
   const weightWord = (v) => (v >= 1.3 ? '아주 강함' : v >= 1.1 ? '강함' : v > 0.92 ? '보통' : v > 0.82 ? '약함' : '아주 약함');
@@ -299,7 +372,12 @@
     { id: 'f_green', slot: 'flame', name: '초록 불꽃', v: 0x4DFF88, price: { coin: 600 } },
     { id: 'f_purple', slot: 'flame', name: '보라 불꽃', v: 0xB57BFF, price: { coin: 600 } },
     { id: 'f_gold', slot: 'flame', name: '황금 불꽃', v: 0xFFD34D, price: { coin: 1000 } },
-    { id: 'f_rainbow', slot: 'flame', name: '무지개 불꽃', v: 'rainbow', price: { gem: 120 } }
+    { id: 'f_rainbow', slot: 'flame', name: '무지개 불꽃', v: 'rainbow', price: { gem: 120 } },
+    // 적룡 센터에서만 나와요
+    { id: 'p_dragon', slot: 'paint', name: '용비늘 진홍', v: 0xB30F1E, glow: true, price: null, g: 'boss' },
+    { id: 'w_dragon', slot: 'wheel', name: '용염 휠', v: 0xFF6A1F, glow: true, price: null, g: 'boss' },
+    { id: 's_dragon', slot: 'sticker', name: '용 문장', v: '🐉', price: null, g: 'boss' },
+    { id: 'f_dragon', slot: 'flame', name: '용의 숨결', v: 0xFF4A12, price: null, g: 'boss' }
   ];
   // ----- 펫(땅에서 따라와요)과 플라잉펫(카트 위에 떠서 따라와요) -----
   // 효과는 아주 작아요. 랭킹전에서는 성능 효과(block·start·inst·boost)가 꺼지고, 코인 보너스(coin)만 남아요.
@@ -312,7 +390,9 @@
     { id: 'star', slot: 'fly', name: '꼬마 별', icon: '⭐', desc: '출발 부스터가 0.1초 길어져요.', eff: { start: 0.1 }, price: { coin: 2500 }, c: 0xFFD34D },
     { id: 'plane', slot: 'fly', name: '종이비행기', icon: '✈️', desc: '순간 부스터가 0.05초 길어져요.', eff: { inst: 0.05 }, price: { coin: 3500 }, c: 0xF4F6FB },
     { id: 'cloud', slot: 'fly', name: '아기 구름', icon: '☁️', desc: '부스터가 0.1초 길어져요.', eff: { boost: 0.1 }, price: { coin: 5000 }, c: 0xFFFFFF },
-    { id: 'owl', slot: 'fly', name: '황금 부엉이', icon: '🦉', desc: '최고의 플라잉펫. 부스터 0.15초 + 출발 부스터 0.1초 길어지고, 코인도 20% 더 받아요.', eff: { boost: 0.15, start: 0.1, coin: 0.2 }, price: { gem: 250 }, c: 0xF5C518 }
+    { id: 'owl', slot: 'fly', name: '황금 부엉이', icon: '🦉', desc: '최고의 플라잉펫. 부스터 0.15초 + 출발 부스터 0.1초 길어지고, 코인도 20% 더 받아요.', eff: { boost: 0.15, start: 0.1, coin: 0.2 }, price: { gem: 250 }, c: 0xF5C518 },
+    { id: 'dragonet', slot: 'pet', name: '아기 적룡', icon: '🐲', desc: '공격을 15% 확률로 막고, 코인도 15% 더 받아요.', eff: { block: 0.15, coin: 0.15 }, price: null, g: 'boss', c: 0xD8232E },
+    { id: 'orb', slot: 'fly', name: '불꽃 여의주', icon: '🔮', desc: '부스터 0.15초 + 순간 부스터 0.05초 길어지고, 코인도 15% 더 받아요.', eff: { boost: 0.15, inst: 0.05, coin: 0.15 }, price: null, g: 'boss', c: 0xFF6A2A }
   ];
   const SLOTS = ['paint', 'wheel', 'sticker', 'flame', 'pet', 'fly'];
   const shopItem = (id) => DECOS.find((d) => d.id === id) || PETS.find((d) => d.id === id) || null;
@@ -381,7 +461,7 @@
     return L;
   }
 
-  const api = { retireMs, spread, TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, PLACE, PLACE_MAX, PLACE_ZERO, tierBar, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
+  const api = { retireMs, spread, TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, PLACE, PLACE_MAX, PLACE_ZERO, tierBar, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, CLS, abilOf, defOf, slotsOf, conv, abilText, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

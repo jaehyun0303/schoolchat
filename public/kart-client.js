@@ -6,7 +6,7 @@ const Kart = (() => {
   const KM = window.KartMap;
   let PH = KM.PHYS; // 레이스 중에는 내가 장착한 카트 성능으로 바뀌어요
   let V = null;
-  let THREE = null, GLTF = null;
+  let THREE = null, GLTF = null, KS = null; // KS: 뽑기 카트 모양(kart-shapes.js)
   const MODELS = {}; // 이름 → THREE.Object3D | false
   const MODEL_FILES = ['kart', 'kart_lite', 'itembox', 'banana', 'balloon', 'missile', 'tree'];
   const MODEL_SIZE = { kart: 2.6, kart_lite: 2.6, itembox: 1.7, banana: 1.1, balloon: 1.6, missile: 1.6, tree: 7 };
@@ -61,6 +61,7 @@ const Kart = (() => {
     if (loading) return loading;
     loading = (async () => {
       THREE = await import('/vendor/three/build/three.module.js');
+      const ks = import('/kart-shapes.js').catch(() => null);
       const have = await Promise.all(MODEL_FILES.map((n) => fetch(`/kart/models/${n}.glb`, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));
       if (have.some(Boolean)) {
         try {
@@ -73,6 +74,7 @@ const Kart = (() => {
           await Promise.all(MODEL_FILES.map((n, i) => (have[i] ? GLTF.loadAsync(`/kart/models/${n}.glb`).then((gl) => { MODELS[n] = fitModel(gl.scene, n, cfg[n.replace('_lite', '')] || {}); }).catch(() => { MODELS[n] = false; }) : null)));
         } catch { /* 모델 없이 기본 도형으로 */ }
       }
+      KS = await ks;
     })();
     return loading;
   }
@@ -364,7 +366,8 @@ const Kart = (() => {
 
   // ---------- 카트 ----------
   // lite: 가벼운 기기에서 다른 사람 카트는 조각이 적은 모델로 그려요 (모양은 같아요)
-  function kartMesh(color, lookRaw, lite) {
+  // stage: 로비·카트 센터처럼 반사가 있는 전시 화면. own: 내가 타는 카트
+  function kartMesh(color, lookRaw, lite, { stage = false, own = false } = {}) {
     const look = KM.lookOf(lookRaw), kd = KM.kartOf(look.kart);
     const paintIt = KM.shopItem(look.paint), wheelIt = KM.shopItem(look.wheel), stickIt = KM.shopItem(look.sticker), flameIt = KM.shopItem(look.flame);
     const tint = paintIt ? paintIt.v : kd.tint, glowOn = paintIt ? !!paintIt.glow : !!kd.glow;
@@ -372,9 +375,13 @@ const Kart = (() => {
     const col = new THREE.Color(color);
     const paint = new THREE.MeshLambertMaterial({ color: col }), dark = new THREE.MeshLambertMaterial({ color: 0x23252f }), metal = new THREE.MeshLambertMaterial({ color: 0xc9ccd6 });
     const wheels = [];
-    const md = (lite && model('kart_lite')) || model('kart');
+    const sp = KS && KS.has(kd.id) ? KS.make(kd.id, { tint, glow: glowOn && !!paintIt, rim: wheelIt ? wheelIt.v : null, stage }) : null;
+    const md = !sp && ((lite && model('kart_lite')) || model('kart'));
     if (md && lite) md.traverse((o) => { if (o.isMesh) o.material = liteMat(o.material); });
-    if (md) {
+    if (sp) {
+      body.add(sp.mesh, ...sp.wheels); wheels.push(...sp.wheels);
+      const glow = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.8, 30), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; body.add(glow);
+    } else if (md) {
       body.add(md);
       // 카트마다 몸체 색과 빛을 다르게 (같은 모델을 같이 쓰니까 재질은 복사해서 바꿔요)
       if (tint != null) md.traverse((o) => {
@@ -414,35 +421,42 @@ const Kart = (() => {
     if (stickIt) {
       const tex = canvasTex(128, 128, (c, w, hh) => { c.font = '96px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(stickIt.v, w / 2, hh / 2 + 6); });
       const sm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      if (sp) { // 뽑기 카트는 모양이 제각각이라 뒤쪽 깃발에 붙여요
+        const card = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.03), new THREE.MeshLambertMaterial({ color: 0xffffff })), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.3, 6), metal); pole.position.set(-0.92, 1.25, -1.25); card.position.set(-0.6, 1.62, -1.25); body.add(pole, card);
+        for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), sm); p.position.set(-0.6, 1.62, -1.25 + s * 0.025); p.rotation.y = s > 0 ? 0 : Math.PI; body.add(p); }
+      } else {
       const back = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), sm); back.position.set(0, md ? 0.95 : 0.98, md ? -1.12 : -1.57); back.rotation.y = Math.PI; body.add(back);
       const top = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), sm); top.position.set(0, md ? 0.82 : 0.66, md ? 1.0 : 1.3); top.rotation.x = -Math.PI / 2 + 0.3; body.add(top);
+      }
     }
     // 운전하는 디톡 마스코트
-    const drv = new THREE.Group(); drv.position.set(0, md ? 1.3 : 1.3, md ? 0.48 : -0.3); body.add(drv);
-    if (md) drv.scale.setScalar(0.86); // 모델 속 운전자의 헬멧 자리에 마스코트 머리를 씌워요
+    const drv = new THREE.Group(); drv.position.set(0, sp ? 1.42 : 1.3, sp ? -0.12 : md ? 0.48 : -0.3); body.add(drv);
+    if (md || sp) drv.scale.setScalar(0.86); // 모델 속 운전자의 헬멧 자리에 마스코트 머리를 씌워요
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), paint); head.scale.y = 0.92; drv.add(head);
     const white = new THREE.MeshBasicMaterial({ color: 0xffffff }), black = new THREE.MeshBasicMaterial({ color: 0x1b1d2a }), pinkM = new THREE.MeshBasicMaterial({ color: 0xff9db8 });
-    for (const sx of [-0.2, 0.2]) {
+    for (const sx of sp && sp.helm ? [] : [-0.2, 0.2]) {
       const e = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), white); e.position.set(sx, 0.08, 0.47); drv.add(e);
       const pu = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), black); pu.position.set(sx, 0.08, 0.58); drv.add(pu);
       const ch = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), pinkM); ch.position.set(sx * 1.7, -0.1, 0.43); ch.scale.set(1, 0.6, 0.4); drv.add(ch);
       const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 8), dark); horn.position.set(sx * 1.3, 0.52, 0); horn.rotation.z = -sx * 1.2; drv.add(horn);
     }
     { const keep = [drv.position.clone(), drv.scale.clone()], up = drv.parent; up.remove(drv); drv.position.set(0, 0, 0); drv.scale.setScalar(1); const l = bake([drv]); if (l[0] !== drv) { drv.clear(); drv.add(...l); } drv.position.copy(keep[0]); drv.scale.copy(keep[1]); up.add(drv); }
+    if (sp && sp.helm) drv.add(sp.helm);
     // 바닥 그림자
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.5, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.06; sh.scale.set(0.8, 1.15, 1); g.add(sh);
     // 부스터 불꽃
     const flameM = new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     const flame = new THREE.Group();
-    for (const ex of [-0.35, 0.35]) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.4, 8), flameM); f.rotation.x = -Math.PI / 2; f.position.set(ex, 0.5, -2.2); flame.add(f); }
+    for (const [ex, ey, ez] of sp ? sp.exh : [[-0.35, 0.5, -1.5], [0.35, 0.5, -1.5]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.4, 8), flameM); f.rotation.x = -Math.PI / 2; f.position.set(ex, ey, ez - 0.7); flame.add(f); }
     flame.visible = false; body.add(flame);
     // 방어막·물방울
     const shield = new THREE.Mesh(new THREE.SphereGeometry(2.1, 18, 12), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, transparent: true, opacity: 0.25, depthWrite: false }));
     shield.position.y = 0.9; shield.visible = false; g.add(shield);
     const bubble = new THREE.Mesh(new THREE.SphereGeometry(2.0, 18, 12), new THREE.MeshLambertMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.45, depthWrite: false }));
     bubble.position.y = 1; bubble.visible = false; g.add(bubble);
-    const km = { g, body, sh, wheels, flame, flameM, shield, bubble, drv, flameC: flameIt ? flameIt.v : kd.flame, look };
+    const km = { g, body, sh, wheels, flame, flameM, shield, bubble, drv, flameC: flameIt ? flameIt.v : kd.flame, look, shape: !!sp };
+    if (sp && kd.id === 'dragon') { km.wing = KS.dragonFx({ low: lite || (V && V.low), own }); body.add(km.wing.g); } // 🐉 부스터를 쓰면 불꽃 날개
     km.petM = petMesh(look.pet); km.flyM = petMesh(look.fly);
     return km;
   }
@@ -520,6 +534,7 @@ const Kart = (() => {
       }
       add(new THREE.ConeGeometry(0.05, 0.14, 4), beak, 0, 0.03, 0.34, null, [Math.PI / 2, 0, 0]);
     }
+    if (KS && (id === 'dragonet' || id === 'orb')) inner.add(KS.pet(id));
     g.scale.setScalar(it.slot === 'fly' ? 0.7 : 0.8);
     g.userData = { slot: it.slot, id, init: false, jump: 0 };
     return g;
@@ -707,7 +722,7 @@ const Kart = (() => {
   const colOf = (uid, k) => { const t = teamOf(uid); return t == null ? colorOf(k) : KM.TEAMS[t].c; }; // 팀전에서는 팀 색
   function addKart(p) {
     const addPets = (km) => { if (km.petM) V.scene.add(km.petM); if (km.flyM) V.scene.add(km.flyM); };
-    if (p.uid === S.me.id) { const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart); if (V.boat) V.boat.dress(km, colOf(p.uid, p.k)); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
+    if (p.uid === S.me.id) { const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart, false, { own: true }); if (V.boat) V.boat.dress(km, colOf(p.uid, p.k)); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
     if (V.others.has(p.uid)) return;
     const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart, V.low); addPets(km); if (V.boat) V.boat.dress(km, colOf(p.uid, p.k));
     const lab = labelSprite(nm(p.uid), colOf(p.uid, p.k)); lab.position.y = 2.6; km.g.add(lab);
@@ -835,8 +850,8 @@ const Kart = (() => {
   }
   function renderItems() {
     if (!V.H) return;
-    const it = V.items;
-    fill(V.H.items, [0, 1].map((i) => h('div', { class: 'kt-slot' + (i === 0 ? ' main' : '') + (it[i] ? ' has' : '') }, it[i] ? KM.ITEMS[it[i]].icon : '')),
+    const it = V.items, n = V.st.mode === 'speed' || !V.mine ? 2 : KM.slotsOf(V.mine.look.kart);
+    fill(V.H.items, Array.from({ length: n }, (_, i) => h('div', { class: 'kt-slot' + (i === 0 ? ' main' : '') + (it[i] ? ' has' : '') }, it[i] ? KM.ITEMS[it[i]].icon : '')),
       !isTouch() && h('span', { class: 'kt-key' }, 'Ctrl'));
   }
   function drawMiniBase() {
@@ -941,7 +956,7 @@ const Kart = (() => {
     gsend(V.g, { action: 'use' });
   }
   // 부스터 2.5초. 쓰는 중에 또 쓰면 시간이 더해져요
-  function useBoost() { const me = V.me; me.boostT = Math.min(PH.boostStack, Math.max(0, me.boostT) + PH.boostTime); sfx('boost'); }
+  function useBoost() { const me = V.me; me.boostT = Math.min(PH.boostStack, Math.max(0, me.boostT) + PH.boostTime * (V.st.mode === 'speed' ? 1 : KM.abilOf(V.mine.look.kart).long || 1)); sfx('boost'); }
   // Alt: 맨 앞 아이템 버리기 (아이템전)
   function dropItem() {
     if (V.phase !== 'race' || V.me.fin || V.st.mode !== 'item' || !V.items.length) return;
@@ -1009,6 +1024,14 @@ const Kart = (() => {
     if (d.k === 'lock') { V.lockT = d.ms / 1000; return; }
     if (d.k === 'ink') { feed(`🦑 ${who(d.uid)} 님의 먹물!`); return; }
     if (d.k === 'zap') { feed(`⚡ ${who(d.uid)} 님의 번개!`); V.flashT = 0.35; return; }
+    if (d.k === 'abil') { // 카트 특별 능력
+      const mine = d.uid === S.me.id, kn = KM.kartOf(mine ? V.mine.look.kart : (V.others.get(d.uid) || {}).kart || 'basic').name, I = (x) => (KM.ITEMS[x] ? KM.ITEMS[x].icon : '');
+      if (d.t === 'steal' && d.to === S.me.id) flash(`${I(d.it)} ${who(d.uid)} 님이 아이템을 가져갔어요!`, 'blue', 1300);
+      else if (d.t === 'back' && d.to === S.me.id) flash(`${who(d.uid)} 님의 되갚기!`, 'blue', 1100);
+      else if (mine) { flash({ def: `✨ ${kn}이(가) 공격을 막았어요!`, back: '✨ 되갚기! 공격한 사람도 빙글', more: '✨ 아이템 하나 더!', steal: `✨ ${I(d.it)} 아이템을 가져왔어요!`, conv: `✨ ${I(d.it)}(으)로 바뀌었어요!` }[d.t] || '✨ 특별 능력!', 'cyan', 1100); if (d.t !== 'conv') sfx('inst'); }
+      else if (d.t === 'def' || d.t === 'steal') feed(`✨ ${who(d.uid)} 님의 ${kn}: ${d.t === 'def' ? '공격을 막았어요' : '아이템 가져가기'}`);
+      return;
+    }
     if (d.k === 'petblock') {
       const it = KM.shopItem(d.pet), km = d.uid === S.me.id ? V.mine : V.others.get(d.uid) && V.others.get(d.uid).km;
       if (km && km.petM) km.petM.userData.jump = 0.6;
@@ -1421,7 +1444,7 @@ const Kart = (() => {
     km.shield.visible = !!o.shield;
     if (o.shield) km.shield.material.opacity = 0.2 + Math.sin(now() / 90) * 0.06;
     const s = o.shrink ? 0.6 : 1; g.scale.setScalar(lerp(g.scale.x, s, 0.2));
-    km.flame.visible = !!o.boost;
+    km.flame.visible = !!o.boost; if (km.wing) km.wing.tick(!!o.boost && !o.inst, o.dt || 0.016);
     if (o.boost) { const fl = 0.8 + Math.random() * 0.5; km.flame.scale.set(1, 1, fl * (o.inst ? 0.6 : 1)); km.flameM.color.set(o.inst ? 0xfff07a : km.flameC === 'rainbow' ? new THREE.Color().setHSL((now() / 900) % 1, 0.9, 0.62) : km.flameC); }
     const spin = (o.spd || 0) * o.dt * 2.6;
     for (const w of km.wheels) w.children.forEach((c) => { c.rotation.x += spin; });
@@ -1562,6 +1585,7 @@ const Kart = (() => {
     if (V.au) { try { V.au.ac.close(); } catch { /* */ } }
     if (V.post) V.post.dispose(); if (V.tn) V.tn.dispose();
     if (V.renderer) { V.renderer.dispose(); V.renderer.forceContextLoss?.(); }
+    if (KS) KS.fresh();
     if (V.scene) V.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); });
     V.ready = false;
     V = null;
@@ -1600,55 +1624,65 @@ const Kart = (() => {
     if (!r) return null;
     loadMe(true);
     return h('div', { class: 'kt-rw' }, r.drp != null && rankMove(r),
-      h('div', { class: 'kt-rw-row' }, r.coins > 0 && h('b', null, `🪙 +${r.coins}`), r.gems > 0 && h('b', null, `💎 +${r.gems}`),
+      h('div', { class: 'kt-rw-row' }, r.coins > 0 && h('b', null, `🪙 +${r.coins}`), r.gems > 0 && h('b', null, `💎 +${r.gems}`), r.bat > 0 && h('b', null, `🔋 +${r.bat}`),
         ),
       (r.notes || []).map((n) => h('p', null, n)));
   }
   // 막대 길이: 카트들 사이에서 어느 정도인지 (lo~hi 범위를 15~100%로)
-  const RANGE = { spd: [0.99, 1.06], acc: [0.97, 1.07], turn: [0.96, 1.06], gauge: [0.99, 1.08], boost: [0.99, 1.08], weight: [0.75, 1.42], drift: [0.78, 1.3] };
+  const RANGE = { spd: [0.99, 1.07], acc: [0.97, 1.07], turn: [0.96, 1.06], gauge: [0.99, 1.1], boost: [0.99, 1.1], weight: [0.75, 1.42], drift: [0.78, 1.3] };
   const statBar = (label, key, v, word) => h('div', { class: 'kt-st' }, h('span', null, label),
     h('i', null, h('u', { style: `width:${Math.round(15 + 85 * clamp((v - RANGE[key][0]) / (RANGE[key][1] - RANGE[key][0]), 0, 1))}%` })), h('em', null, word || ''));
-  async function openGarage() {
+  // 카트 이름표: 등급과 종류
+  const kartTags = (k) => { const R = k.rar && KartGacha.RAR[k.rar], c = KM.CLS[k.cls]; return h('span', { class: 'kt-tags' }, R && h('em', { style: `--c:${R.c}` }, R.n), h('em', { class: 'c', style: `--c:${c.c}` }, `${c.icon} ${c.name}`)); };
+  const kartStats = (k) => [statBar('속도', 'spd', k.spd), statBar('가속', 'acc', k.acc), statBar('핸들', 'turn', k.turn), statBar('게이지', 'gauge', k.gauge), statBar('부스터', 'boost', k.boost || 1),
+    statBar('몸싸움', 'weight', k.weight, KM.weightWord(k.weight)), statBar('드리프트', 'drift', k.drift, KM.driftWord(k.drift))];
+  let garTab = 'own';
+  async function openGarage(tab0) {
+    if (typeof tab0 === 'string') garTab = tab0;
     await loadMe(true);
+    let sel = null; const pv = decoPreview();
+    const act = async (url, k, msg) => { try { W.me = await api(url, { kart: k.id }); W.at = Date.now(); toast(msg); refreshSheet(); } catch (ex) { toast(ex.message); } };
+    const TABS = [['own', '내 카트'], ['all', '전체'], ...Object.entries(KM.CLS).map(([k, c]) => [k, `${c.icon} ${c.name}`])], ORD = { B: 0, L: 1, E: 2, R: 3 };
     const draw = () => {
       const m = W.me;
       if (!m) return h('p', null, '정보를 불러오지 못했어요.');
-      const bestTier = KM.tierOf(Math.max(m.rp, 0));
+      const own = new Set(m.owned), list = KM.KARTS.filter((k) => (garTab === 'own' ? own.has(k.id) : garTab === 'all' || k.cls === garTab)).sort((a, b) => (ORD[a.rar] ?? 4) - (ORD[b.rar] ?? 4)), k = list.find((x) => x.id === sel) || list.find((x) => x.id === m.equipped) || list[0]; sel = k && k.id;
+      if (k) pv.look = { ...(m.look || {}), kart: k.id };
+      const button = () => {
+        if (m.equipped === k.id) return h('button', { type: 'button', class: 'kt-gb on', disabled: true }, '장착 중');
+        if (own.has(k.id)) return h('button', { type: 'button', class: 'kt-gb', onclick: () => act('/api/kart/equip', k, '장착했어요!') }, '장착');
+        if (k.g) return k.g === 'boss' && !KartGacha.open() ? h('button', { type: 'button', class: 'kt-gb', disabled: true }, '기간 끝') : h('button', { type: 'button', class: 'kt-gb buy', onclick: () => { closeSheet(); KartCenter.open(k.g === 'boss' ? 'boss' : 'normal'); } }, '🔑 뽑으러 가기');
+        if (k.need && Math.max(m.rp, m.bestRp || 0) < k.need) return h('button', { type: 'button', class: 'kt-gb', disabled: true }, `🔒 ${KM.tierOf(k.need).name} 이상`);
+        const cost = k.price.gem ? `💎 ${k.price.gem}` : `🪙 ${fmtN(k.price.coin)}`;
+        return h('button', { type: 'button', class: 'kt-gb buy' + (k.price.gem ? ' gem' : ''), onclick: () => { if (confirm(`'${k.name}'을(를) ${cost}에 살까요?`)) act('/api/kart/buy', k, `'${k.name}' 구매 완료! 바로 장착했어요.`); } }, cost);
+      };
+      const ab = k ? KM.abilText(k.id) : [];
       return [
-        h('div', { class: 'kt-gh' }, h('span', { class: 'kt-coin' }, '🪙 ' + fmtN(m.coins)), h('span', { class: 'kt-gem' }, '💎 ' + fmtN(m.gems)),
-          h('button', { type: 'button', class: 'kt-charge', onclick: openCharge }, '💎 충전')),
-        h('p', { class: 'kt-gnote' }, '코인은 레이스를 달리면 모여요. 등수가 높을수록, 랭크전일수록 많이 받아요.'),
-        h('div', { class: 'kt-garage' }, KM.KARTS.map((k) => {
-          const own = m.owned.includes(k.id), on = m.equipped === k.id;
-          const locked = !own && k.need && Math.max(m.rp, m.bestRp || 0) < k.need && bestTier.rp < k.need;
-          const sw = k.tint == null ? '#E5484D' : '#' + k.tint.toString(16).padStart(6, '0');
-          let btn;
-          if (on) btn = h('button', { type: 'button', class: 'kt-gb on', disabled: true }, '장착 중');
-          else if (own) btn = h('button', { type: 'button', class: 'kt-gb', onclick: () => act('/api/kart/equip', k, '장착했어요!') }, '장착');
-          else if (locked) btn = h('button', { type: 'button', class: 'kt-gb', disabled: true }, `🔒 ${KM.tierOf(k.need).name} 이상`);
-          else btn = h('button', { type: 'button', class: 'kt-gb buy' + (k.price.gem ? ' gem' : ''), onclick: () => {
-            const cost = k.price.gem ? `💎 ${k.price.gem}` : `🪙 ${fmtN(k.price.coin)}`;
-            if (confirm(`'${k.name}'을(를) ${cost}에 살까요?`)) act('/api/kart/buy', k, `'${k.name}' 구매 완료! 바로 장착했어요.`);
-          } }, k.price.gem ? `💎 ${k.price.gem}` : `🪙 ${fmtN(k.price.coin)}`);
-          return h('div', { class: 'kt-gc' + (on ? ' on' : '') + (k.price && k.price.gem ? ' premium' : '') },
-            h('div', { class: 'kt-gsw', style: `--sw:${sw}` }, h('span', null, '🏎️')),
-            h('div', { class: 'kt-gi' }, h('b', null, k.name), h('i', null, k.desc),
-              statBar('속도', 'spd', k.spd), statBar('가속', 'acc', k.acc), statBar('핸들', 'turn', k.turn), statBar('게이지', 'gauge', k.gauge), statBar('부스터', 'boost', k.boost || 1),
-              statBar('몸싸움', 'weight', k.weight, KM.weightWord(k.weight)), statBar('드리프트', 'drift', k.drift, KM.driftWord(k.drift))),
-            btn);
-        }))
+        h('div', { class: 'kt-gh' }, h('span', { class: 'kt-coin' }, '🪙 ' + fmtN(m.coins)), h('span', { class: 'kt-gem' }, '💎 ' + fmtN(m.gems)), h('span', { class: 'kt-bat' }, '🔋 ' + fmtN(m.bank.bat)),
+          h('button', { type: 'button', class: 'kt-charge', onclick: () => { closeSheet(); KartCenter.open(); } }, '🔑 카트 센터')),
+        h('div', { class: 'kt-dtabs' }, TABS.map(([id, l]) => h('button', { type: 'button', class: garTab === id ? 'on' : '', onclick: () => { garTab = id; refreshSheet(); } }, id === 'own' ? `${l} ${own.size}/${KM.KARTS.length}` : l))),
+        garTab !== 'own' && garTab !== 'all' && h('p', { class: 'kt-gnote' }, KM.CLS[garTab].desc),
+        k && h('div', { class: 'kt-gd' }, h('div', { class: 'kt-gdv' }, pv.el), h('div', { class: 'kt-gi' }, h('b', null, k.name), kartTags(k), h('i', null, k.desc),
+          ab.length > 0 && h('div', { class: 'kt-ab' }, h('strong', null, '아이템전 특별 능력'), ab.map((x) => h('span', null, x))), kartStats(k), button(), m.admin && k.id !== 'basic' && h('button', { type: 'button', class: 'kt-gb kt-grant', onclick: () => openGrant(k) }, '🎁 이 카트 주기'))),
+        h('div', { class: 'kt-gg' }, list.map((x) => h('button', { type: 'button', class: 'kt-gt' + (x.id === sel ? ' on' : '') + (own.has(x.id) ? '' : ' no'), style: `--c:${x.rar ? KartGacha.RAR[x.rar].c : '#9aa3bd'}`, onclick: () => { sel = x.id; refreshSheet(); } },
+          h('img', { src: `/kart/shot/${x.id}.webp`, alt: '', loading: 'lazy' }), h('b', null, x.name), h('i', null, KM.CLS[x.cls].icon), m.equipped === x.id && h('u', null, '장착'))))
       ];
     };
-    const act = async (url, k, msg) => {
-      try { W.me = await api(url, { kart: k.id }); W.at = Date.now(); toast(msg); openSheet('🏁 차고 · 카트 상점', draw); }
-      catch (ex) { toast(ex.message); }
-    };
-    openSheet('🏁 차고 · 카트 상점', draw);
+    openSheet('🏁 차고 · 카트 상점', draw, 'kt-gsheet');
+  }
+  // 운영자: 카트 주기·돌려받기
+  function openGrant(k) {
+    let q = '';
+    const go = async (u, take) => { if (!confirm(`${u.nickname} 님${take ? `의 '${k.name}'을(를) 돌려받을까요?` : `에게 '${k.name}'을(를) 줄까요?`}`)) return; try { await api('/api/kart/grant', { user: u.id, kart: k.id, take }); toast(take ? '돌려받았어요.' : '줬어요!'); } catch (ex) { toast(ex.message); } };
+    openSheet(`🎁 ${k.name} 주기`, () => [
+      h('input', { class: 'kt-gq', type: 'search', placeholder: '이름 찾기', value: q, oninput: (e) => { q = e.target.value; const v = q.trim().toLowerCase(); for (const r of e.target.nextSibling.children) r.hidden = !r.dataset.n.includes(v); } }),
+      h('div', { class: 'kt-gu' }, [...S.users.values()].map((u) => h('div', { 'data-n': `${u.nickname} ${u.username || ''}`.toLowerCase() }, h('b', null, u.nickname), h('button', { type: 'button', class: 'kt-gb', onclick: () => go(u, false) }, '주기'), h('button', { type: 'button', class: 'kt-gb', onclick: () => go(u, true) }, '돌려받기'))))
+    ], 'sheet-sm');
   }
   // ---------- 🎨 꾸미기 · 펫 ----------
   const DECO_TABS = [['paint', '🎨 도색'], ['wheel', '🛞 휠'], ['sticker', '⭐ 스티커'], ['flame', '🔥 불꽃'], ['pet', '🐶 펫'], ['fly', '🦉 플라잉펫']];
   const hex = (v) => '#' + Number(v).toString(16).padStart(6, '0');
-  const price = (it) => (it.price.gem ? `💎 ${it.price.gem}` : `🪙 ${fmtN(it.price.coin)}`);
+  const price = (it) => (!it.price ? '🔑 대장 센터' : it.price.gem ? `💎 ${it.price.gem}` : `🪙 ${fmtN(it.price.coin)}`);
   // 3D 미리보기: 장착한 것 + 지금 눌러 본 것을 빙글빙글 돌려서 보여 줘요
   function decoPreview() {
     const el = h('div', { class: 'kt-pv' }, h('div', { class: 'kt-spin' }));
@@ -1722,11 +1756,12 @@ const Kart = (() => {
             h('button', { type: 'button', class: 'kt-gb' + (!on ? ' on' : ''), disabled: !on, onclick: () => act('/api/kart/item/equip', { slot: tab, item: null }, '기본으로 바꿨어요.') }, !on ? '사용 중' : '사용')),
           list.map((it) => {
             const has = own.has(it.id), using = on === it.id;
-            return h('div', { class: 'kt-dc' + (using ? ' on' : '') + (it.price.gem ? ' premium' : '') + (trying && trying.id === it.id ? ' try' : ''),
+            return h('div', { class: 'kt-dc' + (using ? ' on' : '') + (!it.price || it.price.gem ? ' premium' : '') + (trying && trying.id === it.id ? ' try' : ''),
               onclick: (e) => { if (e.target.closest('button')) return; trying = has ? null : it; refreshSheet(); } },
               swatch(it), h('b', null, it.name), it.desc && h('i', null, it.desc),
               using ? h('button', { type: 'button', class: 'kt-gb on', disabled: true }, '장착 중')
                 : has ? h('button', { type: 'button', class: 'kt-gb', onclick: () => act('/api/kart/item/equip', { slot: tab, item: it.id }, `'${it.name}' 장착!`) }, '장착')
+                  : !it.price ? h('button', { type: 'button', class: 'kt-gb buy', disabled: !KartGacha.open(), onclick: () => { closeSheet(); KartCenter.open('boss'); } }, KartGacha.open() ? price(it) : '기간 끝')
                   : h('button', { type: 'button', class: 'kt-gb buy' + (it.price.gem ? ' gem' : ''), onclick: () => { if (confirm(`'${it.name}'을(를) ${price(it)}에 살까요?`)) act('/api/kart/item/buy', { item: it.id }, `'${it.name}' 구매 완료! 바로 장착했어요.`); } }, price(it)));
           }))
       ];
@@ -1832,7 +1867,8 @@ const Kart = (() => {
       h('ul', { class: 'kt-earn' },
         h('li', null, '오늘의 첫 레이스: 💎 5'),
         h('li', null, '랭크전 1등: 💎 3'),
-        h('li', null, '랭크전에서 새 랭크 첫 달성: 💎 50'))
+        h('li', null, '랭크전에서 새 랭크 첫 달성: 💎 50')),
+      h('p', { class: 'kt-gnote' }, '카트를 뽑는 건전지는 이렇게 모아요:'), h('ul', { class: 'kt-earn' }, KartGacha.WHERE.map(([i, n, t]) => h('li', null, `${i} ${n}: ${t}`)))
     ], 'sheet-sm');
   }
   async function openRanking() {
@@ -1856,5 +1892,5 @@ const Kart = (() => {
 
   // 로비(kart-lobby.js)가 같이 쓰는 것
   const lib = async () => { await loadLibs(); return THREE; };
-  return { debug: () => V, toon: (v) => { if (v != null) { toonOn = !!v; try { localStorage.setItem('kart-toon', v ? '1' : '0'); } catch { /* */ } } return toonOn; }, view, stop, on, lib, kartMesh, loadMe, me: () => W.me, rankCard, ladder, badge, placing, reset, openGarage, openRanking, openCharge, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
+  return { kartTags, kartStats, setMe: (m) => { W.me = m; W.at = Date.now(); }, KS: () => KS, sfxOff: () => muted, debug: () => V, toon: (v) => { if (v != null) { toonOn = !!v; try { localStorage.setItem('kart-toon', v ? '1' : '0'); } catch { /* */ } } return toonOn; }, view, stop, on, lib, kartMesh, loadMe, me: () => W.me, rankCard, ladder, badge, placing, reset, openGarage, openRanking, openCharge, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
 })();

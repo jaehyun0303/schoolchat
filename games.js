@@ -102,7 +102,7 @@ module.exports = function createGames(d) {
   const nameIn = (g, uid) => (uid ? d.nickOf(uid) : `AI(${CHESS_AI[g.ai]})`);
   const err = (uid, text) => d.sendTo(uid, { type: 'game_error', text });
   const spy = createSpy(d, { finish: (g, text) => finish(g, text) });
-  const kart = createKart(d, { finish: (g, text) => finish(g, text), reward: (results, ranked) => d.kartShop.reward(results, ranked) });
+  const kart = createKart(d, { finish: (g, text) => finish(g, text), reward: (results, ranked, mode) => d.kartShop.reward(results, ranked, mode) });
 
   // ----- 시작 -----
   async function start(g) {

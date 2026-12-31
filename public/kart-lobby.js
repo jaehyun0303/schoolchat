@@ -22,7 +22,7 @@ const KartLobby = (() => {
     news: '<path d="M4 10v4l3 .5L15 19V5L7 9.500z"/><path d="M18 9.500c1.3 1.3 1.3 3.7 0 5M8 15l1 4.5" class="a"/>', chat: '<path d="M21 11.500a8.5 7.5 0 0 1-12 6.700L4 20l1.3-4A7.3 7.3 0 0 1 3.5 11.500a8.7 7.7 0 0 1 17.5 0z"/><path d="M8.5 11.500h.01M12.2 11.500h.01M16 11.500h.01" class="a d"/>',
     wheel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" class="a"/><path d="M3.3 10.500l6.3.7M20.7 10.500l-6.3.7M12 14.500V21" class="a"/>', mix: '<path d="M3 7h4l9 10h5M3 17h4l2.5-2.800M13.5 9.800L16 7h5"/><path d="M18.5 4.500L21 7l-2.5 2.500M18.5 14.500L21 17l-2.5 2.5" class="a"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4.500c5-2.5 8 2.5 14 0v9c-6 2.5-9-2.5-14 0" class="a"/>', mount: '<path d="M2.5 19L9 7l4 7 2.5-4 6 9z"/><path d="M9 7l1.5 5-2.2 1.2" class="a"/>', map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14" class="a"/>',
-    solo: '<path d="M13 2.500L5 13.500h6L10 21.500l8.5-11.500H12.500z"/>', link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.700L12 7"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3A4 4 0 0 0 10.7 18.300L12 17" class="a"/>', back: '<path d="M15 5l-7 7 7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>'
+    key: '<circle cx="8" cy="8" r="4.600"/><path d="M11.400 11.400L20 20M16.500 16.500l2.500-2.500M19 19l1.800-1.800" class="a"/>', solo: '<path d="M13 2.500L5 13.500h6L10 21.500l8.5-11.500H12.500z"/>', link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.700L12 7"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3A4 4 0 0 0 10.7 18.300L12 17" class="a"/>', back: '<path d="M15 5l-7 7 7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>'
   };
   const ic = (n, s = 26) => { const e = svg(P[n], s, 'currentColor', 2); e.classList.add('kl-ic'); return e; };
   const btn = (cls, icon, label, fn, sz) => h('button', { type: 'button', class: cls, onclick: (e) => { e.currentTarget.blur(); fn(e); } }, ic(icon, sz), h('span', null, label));
@@ -55,7 +55,7 @@ const KartLobby = (() => {
     const now = hostNow();
     if (!now || Kart.debug()) { if (Kart.debug() || (D.goneAt && t - D.goneAt > 4000)) return drop(); D.goneAt = D.goneAt || t; return; } // 경기를 시작하면 바로 비워요
     if (D.cv.parentNode !== now.el) { now.el.prepend(D.cv); D.s.setView(now.view); D.s.resize(); dress(); }
-    D.goneAt = 0; if (document.hidden) return;
+    D.goneAt = 0; if (document.hidden || KartCenter.isOpen()) return; // 카트 센터가 화면을 다 덮으면 쉬어요
     if (Kart.me() !== D.me) { D.me = Kart.me(); dress(); if (root) top(); const g = roomOf(); if (g && g.players.includes(S.me.id) && g.status === 'lobby') { const l = (g.looks || {})[S.me.id]; if (D.me && l && l.look.kart !== D.me.equipped) gsend(g, { action: 'look' }); } }
     if (root) chatLine();
     D.pace(real); D.s.frame(dt);
@@ -71,7 +71,7 @@ const KartLobby = (() => {
       const ps = g.players.includes(S.me.id) ? [S.me.id, ...g.players.filter((u) => u !== S.me.id)] : g.players.slice(); if (ps.includes(S.me.id)) col = suit(S.me.id) || c(S.me.id);
       D.s.setRacers(ps.map((u, i) => ({ color: suit(u) || c(u), suit: suit(u), me: i === 0 })));
     } else D.s.setRacers([{ color: col, suit: null, me: true }]);
-    if (key !== D.key) { D.key = key; const k = Kart.kartMesh(col, look || {}); k.drv.visible = false; k.sh.visible = false; k.body.children.forEach((o) => { if (o.geometry && o.geometry.type === 'RingGeometry') o.visible = false; }); const w = new D.THREE.Group(); k.g.rotation.y = Math.PI; w.add(k.g); if (k.petM) { k.petM.position.set(-0.5, 0, 2.3); k.petM.rotation.y = 0.2; w.add(k.petM); } if (k.flyM) { k.flyM.position.set(0, 2.35, 0); w.add(k.flyM); } D.s.setKart(w); }
+    if (key !== D.key) { D.key = key; const k = Kart.kartMesh(col, look || {}, false, { stage: true }); k.drv.visible = k.shape; k.sh.visible = false; k.body.children.forEach((o) => { if (o.geometry && o.geometry.type === 'RingGeometry') o.visible = false; }); const w = new D.THREE.Group(); k.g.rotation.y = Math.PI; w.add(k.g); if (k.petM) { k.petM.position.set(-0.5, 0, 2.3); k.petM.rotation.y = 0.2; w.add(k.petM); } if (k.flyM) { k.flyM.position.set(0, 2.35, 0); w.add(k.flyM); } D.s.setKart(w); }
   }
 
   // ---------- 로비 홈 ----------
@@ -94,7 +94,7 @@ const KartLobby = (() => {
       h('div', { class: 'kl-tl' }, H.card, h('div', { class: 'kl-rds' }, round('trophy', '랭킹', () => Kart.openRanking()), round('paw', '펫', () => Kart.openDeco('pet')), round('solo', '혼자 연습', solo), round('mount', '레이서 R', () => { close(); RR.open(); }))),
       h('div', { class: 'kl-tr' }, H.cash, h('button', { type: 'button', class: 'kl-sq', 'aria-label': '레이서 채팅방', title: '레이서 채팅방', onclick: () => pane('chat') }, ic('chat', 20)), h('button', { type: 'button', class: 'kl-sq', 'aria-label': '조작 설정', title: '조작 설정', onclick: () => Kart.openSettings() }, ic('gear', 20)), h('button', { type: 'button', class: 'kl-sq', 'aria-label': '로비 닫기', title: '닫기', onclick: close }, ic('close', 20))),
       H.news,
-      h('div', { class: 'kl-side' }, side('trophy', '랭크전', () => pane('rank'), 'r'), side('cart', '카트 상점', () => Kart.openGarage(), 'y'), side('gift', '보상', () => Kart.openCharge(), 'p'), side('friends', '친구 초대', () => pane('friends'), 'b')),
+      h('div', { class: 'kl-side' }, side('trophy', '랭크전', () => pane('rank'), 'r'), side('key', '카트 센터', () => KartCenter.open(), 'k'), side('cart', '카트 상점', () => Kart.openGarage(), 'y'), side('gift', '보상', () => Kart.openCharge(), 'p'), side('friends', '친구 초대', () => pane('friends'), 'b')),
       h('div', { class: 'kl-bl' }, h('button', { type: 'button', class: 'kl-tag', onclick: () => showPatchNotes(true) }, ic('news', 18), h('span', null, '새 소식')), H.chat),
       h('div', { class: 'kl-foot' }, h('nav', { class: 'kl-bar' }, bar('garage', '차고', () => Kart.openGarage()), bar('paint', '꾸미기', () => Kart.openDeco()), bar('friends', '친구', () => pane('friends')), bar('trophy', '랭킹', () => Kart.openRanking()), bar('map', '트랙', () => pane('new')), bar('gear', '조작', () => Kart.openSettings())),
         art(Kart.toon(), (v) => { Kart.toon(v); toast(v ? '다음 레이스부터 만화 그림으로 달려요' : '다음 레이스부터 원래 그림으로 달려요'); }), H.boat = boatArt(),
@@ -104,7 +104,7 @@ const KartLobby = (() => {
   function top() {
     if (!H.card) return; const m = Kart.me(), l = KM.levelOf(m && m.races, m && m.wins), t = Kart.placing(m) ? null : KM.tierOf(m.rp);
     fill(H.card, avatar('dm', S.me.id, S.me.nickname, 58), h('div', null, h('b', null, S.me.nickname), h('div', { class: 'kl-xp', title: `다음 레벨까지 ${l.need - l.xp}` }, h('u', { style: `width:${Math.round(l.p * 100)}%` })), h('i', null, `Lv.${l.lv}`, h('span', { class: 'kl-tn' }, Kart.badge(t), t ? t.name : '배치 전'))));
-    fill(H.cash, h('span', { class: 'c' }, h('i', null, '🪙'), m ? fmtN(m.coins) : '…'), h('button', { type: 'button', class: 'g', 'aria-label': '젬 모으는 법', onclick: () => Kart.openCharge() }, h('i', null, '💎'), m ? fmtN(m.gems) : '…', ic('plus', 13)));
+    fill(H.cash, h('span', { class: 'c' }, h('i', null, '🪙'), m ? fmtN(m.coins) : '…'), h('button', { type: 'button', class: 'g', 'aria-label': '젬 모으는 법', onclick: () => Kart.openCharge() }, h('i', null, '💎'), m ? fmtN(m.gems) : '…', ic('plus', 13)), h('button', { type: 'button', class: 'b', 'aria-label': '건전지로 카트 뽑기', onclick: () => KartCenter.open() }, h('i', null, '🔋'), m ? fmtN(m.bank.bat) : '…', ic('plus', 13)));
   }
   const openRooms = () => (convId ? gamesOf(convId).filter((g) => g.type === 'kart' && g.status === 'lobby') : []);
   function count() { if (!H.rooms) return; const n = openRooms().length; H.rooms.textContent = n ? `열린 방 ${n}` : ''; H.rooms.hidden = !n; }

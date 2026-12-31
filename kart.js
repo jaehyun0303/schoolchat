@@ -39,7 +39,7 @@ module.exports = function createKart(d, hooks) {
       const bot = bots.find((b) => b.uid === uid);
       const slot = order.indexOf(uid), s = K.grid(Tr, slot);
       const look = K.lookOf(bot ? bot.look : (g.karts || {})[uid]);
-      P[uid] = { k, team: tm ? (bot ? bot.team : tm[uid] ? 1 : 0) : null, kart: look.kart, look, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: [], shield: 0, stun: null, fin: 0, left: false };
+      P[uid] = { k, team: tm ? (bot ? bot.team : tm[uid] ? 1 : 0) : null, kart: look.kart, look, x: s.x, y: s.y, z: s.z, yaw: s.yaw, spd: 0, f: 0, idx: K.nearest(Tr, s.x, s.z).i, dist: s.dist, lastAt: now, items: opt.mode === 'speed' ? [] : (K.abilOf(look.kart).start || []).slice(), shield: 0, stun: null, fin: 0, left: false };
       if (bot) Bot.init(P[uid], bot, Tr, s);
     });
     g.st = {
@@ -85,7 +85,7 @@ module.exports = function createKart(d, hooks) {
     for (const [id, h] of st.hz) if (h.until <= now) { st.hz.delete(id); sendP(g, { type: 'game_kartfx', id: g.id, k: 'hzdel', h: id }); }
     if (st.phase === 'race') { // AI 운전
       const dt = Math.min(0.3, (now - (st.stepAt || st.goAt)) / 1000), Tr = K.track(st.trackK); st.stepAt = now;
-      const H = { box: (u, k) => { st.boxes[k] = now + T.boxBack; sendP(g, { type: 'game_kartfx', id: g.id, k: 'box', b: k, uid: u, ms: T.boxBack }); st.P[u].items.push(roll(g, st.P[u])); }, use: (u) => useItem(g, u), hz: (u, h) => trip(g, u, h), goal: (u) => goal(g, u), boost: (u) => { st.P[u].bot.boost = now + K.PHYS.boostTime * 1000; sendP(g, { type: 'game_kartfx', id: g.id, k: 'boost', uid: u }); } };
+      const H = { box: (u, k) => { st.boxes[k] = now + T.boxBack; sendP(g, { type: 'game_kartfx', id: g.id, k: 'box', b: k, uid: u, ms: T.boxBack }); gain(g, u); }, use: (u) => useItem(g, u), hz: (u, h) => trip(g, u, h), goal: (u) => goal(g, u), boost: (u) => { st.P[u].bot.boost = now + K.PHYS.boostTime * 1000; sendP(g, { type: 'game_kartfx', id: g.id, k: 'boost', uid: u }); } };
       if (dt > 0) for (const u of st.all) if (st.P[u].bot) Bot.step(st, u, Tr, now, dt, H);
     }
     const list = ranks(g);
@@ -108,7 +108,7 @@ module.exports = function createKart(d, hooks) {
     const list = ranks(g);
     st.results = list.map(({ uid, p }) => ({ uid, rank: p.rank, time: p.fin || null, left: p.left, ...(p.bot ? { bot: p.bot.rp } : {}), ...(st.team ? { team: p.team, pts: K.teamPts(p.rank, !!p.fin) } : {}) }));
     if (st.team) { st.teams = K.teamScore(st.results.map((r) => ({ team: r.team, rank: r.rank, fin: !!r.time }))); for (const r of st.results) r.win = r.team === st.teams.win; }
-    try { st.rewards = await hooks.reward(st.results.map((r) => ({ ...r })), st.ranked); } catch (e) { console.error('카트 보상 오류:', e.message); st.rewards = null; }
+    try { st.rewards = await hooks.reward(st.results.map((r) => ({ ...r })), st.ranked, st.mode); } catch (e) { console.error('카트 보상 오류:', e.message); st.rewards = null; }
     sendP(g, { type: 'game_kartend', id: g.id, results: st.results, rewards: st.rewards, ranked: st.ranked, teams: st.teams });
     const parts = [], name = async (u) => (st.P[u].bot ? st.P[u].bot.name : d.nickOf(u));
     for (const r of st.results) parts.push(r.time ? `${r.rank}등 ${await name(r.uid)} (${fmt(r.time)})` : `${await name(r.uid)} ${r.left ? '나감' : '리타이어'}`);
@@ -117,18 +117,23 @@ module.exports = function createKart(d, hooks) {
   }
 
   // ----- 아이템 효과 -----
-  function hit(g, uid, eff, by) {
+  const abFx = (g, uid, t, o) => sendP(g, { type: 'game_kartfx', id: g.id, k: 'abil', uid, t, ...o });
+  function hit(g, uid, eff, by, back) {
     const st = g.st, p = st.P[uid], now = Date.now();
     if (!p || p.fin || p.left) return;
     if (p.shield > now) { p.shield = 0; sendP(g, { type: 'game_kartfx', id: g.id, k: 'block', uid }); return; }
     // 펫이 확률로 공격을 막아 줘요 (아이템전, 랭크전 제외)
     const blk = st.mode === 'item' ? K.petEff(p.look, st.ranked).block : 0;
     if (blk > 0 && (PET_ALWAYS || Math.random() < blk)) { sendP(g, { type: 'game_kartfx', id: g.id, k: 'petblock', uid, pet: p.look.pet }); return; }
-    const ms = T[eff] || 1200;
+    // 카트 능력: 막기
+    const df = st.mode === 'item' ? K.defOf(p.kart, eff) : 0;
+    if (df > 0 && Math.random() < df) { abFx(g, uid, 'def', { eff }); return; }
+    const ab = K.abilOf(p.kart), ms = Math.round((T[eff] || 1200) * (1 - (eff === 'ink' ? 0 : ab.fast || 0)));
     if (p.bot && eff === 'ink') p.ink = now + ms;
     if (eff === 'ink' || eff === 'shrink') { sendP(g, { type: 'game_kartfx', id: g.id, k: 'hit', uid, eff, ms, by }); return; }
     p.stun = { eff, until: now + ms };
     sendP(g, { type: 'game_kartfx', id: g.id, k: 'hit', uid, eff, ms, by });
+    if (ab.back && by && by !== uid && !back && Math.random() < ab.back) { abFx(g, uid, 'back', { to: by }); later(g, 450, () => hit(g, by, 'spin', uid, true)); } // 되갚기는 한 번만 오가요
   }
   function addHz(g, t, pos, life, by) {
     const st = g.st, h = { id: st.hzSeq++, t, x: pos.x, y: pos.y, z: pos.z, until: Date.now() + life, tm: st.team && st.P[by] ? st.P[by].team : null };
@@ -144,7 +149,7 @@ module.exports = function createKart(d, hooks) {
     const fx = (o) => sendP(g, Object.assign({ type: 'game_kartfx', id: g.id, uid }, o));
     const lat = K.nearest(Tr, p.x, p.z, p.idx).lat;
     const list = ranks(g);
-    if (it === 'boost') { if (p.bot) p.bot.boost = Date.now() + K.PHYS.boostTime * 1000; return fx({ k: 'boost' }); }
+    if (it === 'boost') { if (p.bot) p.bot.boost = Date.now() + K.PHYS.boostTime * 1000 * (K.abilOf(p.kart).long || 1); return fx({ k: 'boost' }); }
     if (it === 'banana') return addHz(g, 'banana', K.at(Tr, p.idx - 3, Math.max(-Tr.half + 1.5, Math.min(Tr.half - 1.5, lat))), T.banana, uid);
     if (it === 'shield') { p.shield = Date.now() + T.shield; return fx({ k: 'shield', ms: T.shield }); }
     if (it === 'water') {
@@ -177,6 +182,17 @@ module.exports = function createKart(d, hooks) {
   function roll(g, p) {
     const n = g.st.all.filter((u) => !g.st.P[u].left).length; ranks(g);
     return FORCE.length ? FORCE[forceI++ % FORCE.length] : K.rollItem(n > 1 ? (p.rank - 1) / (n - 1) : 0.5);
+  }
+  // 상자를 먹었어요: 카트 능력(바꾸기·하나 더·가져오기)까지 여기서
+  function gain(g, uid) {
+    const st = g.st, p = st.P[uid], ab = K.abilOf(p.kart), max = K.slotsOf(p.kart); if (p.items.length >= max) return;
+    const one = () => { const a = roll(g, p), b = K.conv(p.kart, a); if (a !== b) abFx(g, uid, 'conv', { it: b }); p.items.push(b); };
+    one();
+    if (ab.more && p.items.length < max && Math.random() < ab.more) { one(); abFx(g, uid, 'more'); }
+    if (ab.steal && p.items.length < max && Math.random() < ab.steal) {
+      const v = ranks(g).filter((x) => x.p.rank < p.rank && x.p.items.length && !x.p.fin && !x.p.left && !mate(st, uid, x.uid)).pop();
+      if (v) { const it = v.p.items.pop(); p.items.push(it); d.sendTo(v.uid, { type: 'game_kartitems', id: g.id, items: v.p.items }); abFx(g, uid, 'steal', { to: v.uid, it }); }
+    }
   }
   function goal(g, uid) {
     const st = g.st, p = st.P[uid], now = Date.now();
@@ -224,8 +240,8 @@ module.exports = function createKart(d, hooks) {
       if (!box || st.boxes[b] > now || Math.hypot(box.x - p.x, box.z - p.z) > 6.5 || Math.abs(box.y - p.y) > 4) return;
       st.boxes[b] = now + T.boxBack;
       sendP(g, { type: 'game_kartfx', id: g.id, k: 'box', b, uid, ms: T.boxBack });
-      if (p.items.length >= 2) return;
-      p.items.push(roll(g, p));
+      if (p.items.length >= K.slotsOf(p.kart)) return;
+      gain(g, uid);
       return d.sendTo(uid, { type: 'game_kartitems', id: g.id, items: p.items, got: true });
     }
     if (a === 'use') {

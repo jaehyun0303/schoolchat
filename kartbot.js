@@ -14,7 +14,7 @@ const skillOf = (rp) => clamp((rp - 700) / 1000, 0, 1);
 // 이번 판에 넣을 AI들. avg: 사람들 RP 평균. teams: 팀전이면 [레드 인원, 블루 인원]
 function make(n, avg, teams) {
   const need = teams ? Math.max(TEAM, ...teams) : 0, list = teams ? [...Array(need - teams[0]).fill(0), ...Array(need - teams[1]).fill(1)] : Array(Math.max(0, FILL - n)).fill(null);
-  const names = NAMES.slice().sort(() => rnd() - 0.5), karts = K.KARTS.map((k) => k.id);
+  const names = NAMES.slice().sort(() => rnd() - 0.5), karts = K.KARTS.filter((k) => k.g !== 'boss').map((k) => k.id); // 대장 카트는 뽑은 사람만 타요
   return list.map((team, i) => {
     const spread = list.length > 1 ? (i / (list.length - 1) - 0.5) * 260 : 0, rp = Math.round(clamp(avg + spread + (rnd() - 0.5) * 40, 300, 1950));
     return { uid: -1 - i, team, rp, name: '🤖 ' + names[i % names.length], look: { kart: karts[Math.floor(rnd() * karts.length)] } };
@@ -52,7 +52,7 @@ function step(st, uid, T, now, dt, H) {
   // 옆 자리 고르기: 상자 → 앞의 함정 피하기 → 앞차 피하기
   if (now > b.laneAt) { b.laneAt = now + 1800 + rnd() * 2600; b.lane = (rnd() - 0.5) * T.half * 1.1; }
   if (st.mode === 'item' && !p.fin) {
-    if (p.items.length < 2) { let bd = 1e9; T.boxes.forEach((x, k) => { const f = wrap(x.i - b.fi, N); if (f > 0 && f < 26 && st.boxes[k] < now + 400) { const c = Math.abs(T.botLat[k] - b.lat); if (c < bd) { bd = c; b.lane = T.botLat[k]; } } }); }
+    if (p.items.length < K.slotsOf(p.kart)) { let bd = 1e9; T.boxes.forEach((x, k) => { const f = wrap(x.i - b.fi, N); if (f > 0 && f < 26 && st.boxes[k] < now + 400) { const c = Math.abs(T.botLat[k] - b.lat); if (c < bd) { bd = c; b.lane = T.botLat[k]; } } }); }
     for (const h of st.hz.values()) {
       if (st.team && h.tm === p.team) continue;
       if (h.i == null) { const n = K.nearest(T, h.x, h.z); h.i = n.i; h.lat = n.lat; }
@@ -74,7 +74,7 @@ function step(st, uid, T, now, dt, H) {
   if (p.fin) return;
   if (p.dist >= st.laps * N) return H.goal(uid);
   if (st.mode !== 'item' || stun) return;
-  if (p.items.length < 2) T.boxes.forEach((x, k) => { if (st.boxes[k] <= now && Math.abs(wrap(x.i - b.fi, N)) <= Math.max(1.5, mv) && Math.abs(T.botLat[k] - b.lat) < 2.2 && p.items.length < 2) { H.box(uid, k); b.useAt = Math.max(b.useAt, now + 900 + rnd() * (4200 - 2200 * b.sk)); } });
+  if (p.items.length < K.slotsOf(p.kart)) T.boxes.forEach((x, k) => { if (st.boxes[k] <= now && Math.abs(wrap(x.i - b.fi, N)) <= Math.max(1.5, mv) && Math.abs(T.botLat[k] - b.lat) < 2.2 && p.items.length < K.slotsOf(p.kart)) { H.box(uid, k); b.useAt = Math.max(b.useAt, now + 900 + rnd() * (4200 - 2200 * b.sk)); } });
   if (p.items.length && now > b.useAt) { if (p.items[0] === 'missile' && p.rank === 1) { p.items.shift(); return; } b.useAt = now + 1500 + rnd() * 2500; H.use(uid); }
 }
 // 사람들이 다 끝났을 때 아직 달리는 AI가 들어왔을 시간을 어림해요
