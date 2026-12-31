@@ -7,7 +7,7 @@ const KartLobby = (() => {
   let D = null, loading = false; // 3D 장면
   let pend = 0; // 방을 만들고 나서 초대할 친구
   let panel = null; // 옆으로 열리는 창 { name, el, draw }
-  let NEW = { mode: 'item', team: false, ranked: false, track: 0 };
+  let NEW = { mode: 'item', team: false, ranked: false, track: 0, boat: false };
   try { NEW = { ...NEW, ...JSON.parse(localStorage.getItem('kart-room') || '{}') }; } catch { /* 기본값 */ }
   const fmtN = (n) => Number(n || 0).toLocaleString('ko-KR');
   const sent = new Map(); // 초대한 시간
@@ -97,7 +97,7 @@ const KartLobby = (() => {
       h('div', { class: 'kl-side' }, side('trophy', '랭크전', () => pane('rank'), 'r'), side('cart', '카트 상점', () => Kart.openGarage(), 'y'), side('gift', '보상', () => Kart.openCharge(), 'p'), side('friends', '친구 초대', () => pane('friends'), 'b')),
       h('div', { class: 'kl-bl' }, h('button', { type: 'button', class: 'kl-tag', onclick: () => showPatchNotes(true) }, ic('news', 18), h('span', null, '새 소식')), H.chat),
       h('div', { class: 'kl-foot' }, h('nav', { class: 'kl-bar' }, bar('garage', '차고', () => Kart.openGarage()), bar('paint', '꾸미기', () => Kart.openDeco()), bar('friends', '친구', () => pane('friends')), bar('trophy', '랭킹', () => Kart.openRanking()), bar('map', '트랙', () => pane('new')), bar('gear', '조작', () => Kart.openSettings())),
-        art(Kart.toon(), (v) => { Kart.toon(v); toast(v ? '다음 레이스부터 만화 그림으로 달려요' : '다음 레이스부터 원래 그림으로 달려요'); }),
+        art(Kart.toon(), (v) => { Kart.toon(v); toast(v ? '다음 레이스부터 만화 그림으로 달려요' : '다음 레이스부터 원래 그림으로 달려요'); }), H.boat = boatArt(),
         h('button', { type: 'button', class: 'kl-go', onclick: () => pane('new') }, h('b', null, '게임 시작'), H.rooms)));
     H.lastMsg = null; top(); count(); chatLine();
   }
@@ -118,10 +118,12 @@ const KartLobby = (() => {
     if (panel && panel.name === 'chat') panel.draw();
   }
   // 그림체 고르기: 원래 그림 / 만화 (레이서 R도 같이 써요)
-  function art(on, set) {
-    const e = h('div', { class: 'kl-art', role: 'group', 'aria-label': '그림체' }), draw = () => fill(e, [[false, '기본'], [true, '만화 모드']].map(([v, l]) => h('button', { type: 'button', class: on === v ? 'on' : '', 'aria-pressed': String(on === v), onclick: () => { if (on === v) return; on = v; draw(); set(v); } }, l))); on = !!on; draw(); return e;
+  function art(on, set, L = ['기본', '만화 모드', '그림체'], cls = '') {
+    const e = h('div', { class: 'kl-art' + cls, role: 'group', 'aria-label': L[2] }), draw = () => fill(e, [[false, L[0]], [true, L[1]]].map(([v, l]) => h('button', { type: 'button', class: on === v ? 'on' : '', 'aria-pressed': String(on === v), onclick: () => { if (on === v) return; on = v; draw(); set(v); } }, l))); on = !!on; draw(); return e;
   }
-  function solo() { NEW.solo = true; make({ mode: NEW.mode, track: NEW.track }); }
+  const keep = () => { try { localStorage.setItem('kart-room', JSON.stringify({ ...NEW, solo: undefined })); } catch { /* */ } };
+  const boatArt = () => art(NEW.boat, (v) => { NEW.boat = v; if (v) NEW.ranked = false; keep(); toast(v ? '혼자 연습과 새로 만드는 방이 보트 모드가 돼요' : '다시 카트로 달려요'); }, ['카트', '보트 모드', '탈것'], ' b2');
+  function solo() { NEW.solo = true; make({ mode: NEW.mode, track: NEW.track, boat: NEW.boat }); }
   function make(o) { if (!convId) return toast('로비에 들어가는 중이에요. 잠깐만요!'); wsSend({ type: 'game', convId, action: 'create', kind: 'kart', ...o }); }
 
   // ---------- 옆으로 열리는 창 ----------
@@ -136,10 +138,11 @@ const KartLobby = (() => {
   const tracks = (cur, set, dis) => h('div', { class: 'kl-trks' }, [-1, ...KM.TRACKS.keys()].map((i) => { const t = KM.TRACKS[i]; return h('button', { type: 'button', class: cur === i ? 'on' : '', disabled: !!dis, style: t ? `--a:${t.theme.sky};--b:${t.theme.ground};--c:${t.theme.road}` : '--a:#c9b8ff;--b:#8b5cf6;--c:#5b3fd0', onclick: () => set(i) }, h('span', null, t ? t.icon : '🎲'), h('b', null, t ? t.name : '랜덤 트랙'), h('i', null, t ? `${t.laps}바퀴 · ${(KM.track(i).len / 1000).toFixed(1)}km` : '시작할 때 골라요')); }));
   const optForm = (o, set, dis) => [
     h('h4', null, '모드'), seg([['item', '아이템전', '아이템으로 방해하며 달려요'], ['speed', '스피드전', '드리프트로 부스터를 모아요']], o.mode, (v) => set({ mode: v }), dis),
+    h('h4', null, '탈것'), seg([[false, '카트', '늘 달리던 그 카트'], [true, '보트 모드', '길이 물길로! 출렁이고 더 미끄러져요']], !!o.boat, (v) => set(v ? { boat: true, ranked: false } : { boat: false }), dis),
     h('h4', null, '편 나누기'), seg([[false, '개인전', '모두가 라이벌'], [true, '팀전', '레드 대 블루, 점수 합으로 승부']], !!o.team, (v) => set({ team: v }), dis),
-    h('h4', null, '종류'), seg([[false, '일반전', '편하게 한 판'], [true, '랭크전', '빈자리는 AI · RP가 오르내려요']], !!o.ranked, (v) => set({ ranked: v }), dis),
+    h('h4', null, '종류'), seg([[false, '일반전', '편하게 한 판'], [true, '랭크전', '빈자리는 AI · RP가 오르내려요']], !!o.ranked, (v) => set(v ? { ranked: true, boat: false } : { ranked: false }), dis),
     h('h4', null, '트랙'), tracks(o.track, (v) => set({ track: v }), dis)];
-  const optText = (o) => `${o.mode === 'speed' ? '스피드전' : '아이템전'} · ${o.team ? '팀전' : '개인전'}${o.ranked ? ' · 랭크전' : ''}`;
+  const optText = (o) => `${o.mode === 'speed' ? '스피드전' : '아이템전'} · ${o.team ? '팀전' : '개인전'}${o.boat ? ' · 보트' : ''}${o.ranked ? ' · 랭크전' : ''}`;
   const trackName = (i) => (i === -1 ? '🎲 랜덤 트랙' : `${KM.TRACKS[i].icon} ${KM.TRACKS[i].name}`);
   const quick = () => { if (!convId) return toast('로비에 들어가는 중이에요. 잠깐만요!'); wsSend({ type: 'game', convId, action: 'quick', kind: 'kart', mode: NEW.mode }); };
   const PANE = {
@@ -153,9 +156,9 @@ const KartLobby = (() => {
     },
     new: (b) => {
       const list = openRooms();
-      const set = (p) => { Object.assign(NEW, p); try { localStorage.setItem('kart-room', JSON.stringify({ ...NEW, solo: undefined })); } catch { /* */ } panel.draw(); };
+      const set = (p) => { Object.assign(NEW, p); keep(); if (H.boat) { const e = boatArt(); H.boat.replaceWith(e); H.boat = e; } panel.draw(); };
       fill(b, list.length > 0 && h('div', { class: 'kl-open' }, h('h4', null, `열린 방 ${list.length}`), list.map((g) => h('button', { type: 'button', class: 'kl-rm', onclick: () => enter(g) }, h('span', { class: 'kl-avs' }, g.players.slice(0, 4).map((u) => avatar('dm', u, who(u), 30))), h('span', null, h('b', null, `${who(g.hostId)}의 방`), h('i', null, `${optText(g.opt)} · ${trackName(g.opt.track)}`)), h('em', null, g.players.includes(S.me.id) ? '돌아가기' : `${g.players.length}/8 참여`)))),
-        h('div', { class: 'kl-mk' }, optForm(NEW, set), h('div', { class: 'kl-pf' }, h('button', { type: 'button', class: 'kl-go sm', onclick: () => make({ mode: NEW.mode, team: NEW.team, ranked: NEW.ranked, track: NEW.track }) }, h('b', null, '방 만들기')))));
+        h('div', { class: 'kl-mk' }, optForm(NEW, set), h('div', { class: 'kl-pf' }, h('button', { type: 'button', class: 'kl-go sm', onclick: () => make({ mode: NEW.mode, team: NEW.team, ranked: NEW.ranked, track: NEW.track, boat: NEW.boat }) }, h('b', null, '방 만들기')))));
     },
     opt: (b) => { const g = roomOf(); if (!g) return shut(); const host = g.hostId === S.me.id && !g.quick; fill(b, !host && h('p', { class: 'kl-dim' }, g.quick ? '빠른 랭크전은 설정이 정해져 있어요. 트랙은 시작할 때 무작위로 골라요.' : '방 설정은 방장이 바꿀 수 있어요.'), optForm(g.opt, (p) => gsend(g, { action: 'opt', ...p }), !host)); },
     friends: (b) => {
@@ -176,7 +179,7 @@ const KartLobby = (() => {
   };
   function invite(uid) {
     const g = roomOf(); sent.set(uid, Date.now()); setTimeout(() => { if (panel && panel.name === 'friends') panel.draw(); }, 8100);
-    if (g && g.players.includes(S.me.id)) gsend(g, { action: 'invite', uid }); else { pend = uid; make({ mode: NEW.mode, team: NEW.team, ranked: NEW.ranked, track: NEW.track }); }
+    if (g && g.players.includes(S.me.id)) gsend(g, { action: 'invite', uid }); else { pend = uid; make({ mode: NEW.mode, team: NEW.team, ranked: NEW.ranked, track: NEW.track, boat: NEW.boat }); }
     if (panel) panel.draw();
   }
   function enter(g) { shut(); if (!g.players.includes(S.me.id)) gsend(g, { action: 'join' }); openStage(g.id); }

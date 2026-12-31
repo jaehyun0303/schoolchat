@@ -43,7 +43,7 @@ module.exports = function createKart(d, hooks) {
       if (bot) Bot.init(P[uid], bot, Tr, s);
     });
     g.st = {
-      phase: 'count', trackK, mode: opt.mode === 'speed' ? 'speed' : 'item', team: !!tm, teams: null, ranked: !!opt.ranked, all: ids, stepAt: 0, rewards: null, laps: FAST ? 1 : Tr.def.laps,
+      phase: 'count', trackK, mode: opt.mode === 'speed' ? 'speed' : 'item', team: !!tm, teams: null, ranked: !!opt.ranked, boat: !!opt.boat && !opt.ranked, all: ids, stepAt: 0, rewards: null, laps: FAST ? 1 : Tr.def.laps,
       goAt: now + T.intro, endAt: 0, P, boxes: Tr.boxes.map(() => 0), hz: new Map(), hzSeq: 1, timers: [], results: null
     };
     g.st.tick = setInterval(() => tick(g), 66);
@@ -68,7 +68,7 @@ module.exports = function createKart(d, hooks) {
     const st = g.st, now = Date.now();
     ranks(g);
     return {
-      type: 'game_kart', id: g.id, phase: st.phase, track: st.trackK, mode: st.mode, team: st.team, teams: st.teams, ranked: st.ranked, rewards: st.rewards, laps: st.laps,
+      type: 'game_kart', id: g.id, phase: st.phase, track: st.trackK, mode: st.mode, team: st.team, teams: st.teams, ranked: st.ranked, boat: st.boat, rewards: st.rewards, laps: st.laps,
       goIn: st.goAt - now, endIn: st.endAt ? st.endAt - now : 0, me: uid,
       players: st.all.map((u) => { const p = st.P[u]; return { uid: u, bot: p.bot ? { name: p.bot.name, rp: p.bot.rp } : undefined, k: p.k, team: p.team, kart: p.kart, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dist: p.dist, rank: p.rank, fin: p.fin, left: p.left }; }),
       items: st.P[uid] ? st.P[uid].items : [], boxes: st.boxes.map((t) => Math.max(0, t - now)),
@@ -113,7 +113,7 @@ module.exports = function createKart(d, hooks) {
     const parts = [], name = async (u) => (st.P[u].bot ? st.P[u].bot.name : d.nickOf(u));
     for (const r of st.results) parts.push(r.time ? `${r.rank}등 ${await name(r.uid)} (${fmt(r.time)})` : `${await name(r.uid)} ${r.left ? '나감' : '리타이어'}`);
     const tr = K.TRACKS[st.trackK];
-    await hooks.finish(g, `🏎️ 디톡 레이서 · ${tr.icon} ${tr.name} (${st.ranked ? '랭크전 · ' : ''}${st.mode === 'item' ? '아이템전' : '스피드전'}${st.team ? ' · 팀전' : ''}): ${st.team ? `${K.TEAMS[st.teams.win].icon} ${K.TEAMS[st.teams.win].name} 승리! ${st.teams.score[0]} 대 ${st.teams.score[1]} — ` : ''}${parts.join(' / ')}`);
+    await hooks.finish(g, `🏎️ 디톡 레이서 · ${tr.icon} ${tr.name} (${st.ranked ? '랭크전 · ' : ''}${st.mode === 'item' ? '아이템전' : '스피드전'}${st.team ? ' · 팀전' : ''}${st.boat ? ' · 보트' : ''}): ${st.team ? `${K.TEAMS[st.teams.win].icon} ${K.TEAMS[st.teams.win].name} 승리! ${st.teams.score[0]} 대 ${st.teams.score[1]} — ` : ''}${parts.join(' / ')}`);
   }
 
   // ----- 아이템 효과 -----

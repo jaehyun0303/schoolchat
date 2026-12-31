@@ -45,7 +45,8 @@ const Kart = (() => {
   function buzz(ms) { if (CFG.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* */ } }
   // 내 카트 성능 + 조작 감도 + 플라잉펫 보너스 (랭크전에서는 펫 성능 효과가 꺼져요)
   function makePH(look) {
-    const b = KM.physFor(look.kart), e = KM.petEff(look, V && V.st && V.st.ranked);
+    const b = { ...KM.physFor(look.kart) }, e = KM.petEff(look, V && V.st && V.st.ranked);
+    if (V && V.st && V.st.boat) Object.assign(b, { accel: b.accel * 0.92, turn: b.turn * 0.95, snap: b.snap * 1.25, maxSlip: b.maxSlip * 1.12, releaseRate: b.releaseRate * 0.72, counterRate: b.counterRate * 0.8 }); // 물 위에서는 더 오래 미끄러져요
     return Object.assign({}, b, {
       turn: b.turn * sens(CFG.steer), steerRate: 16 * sens(CFG.steer),
       snap: b.snap * sens(CFG.drift), slipRate: b.slipRate * sens(CFG.drift),
@@ -196,14 +197,14 @@ const Kart = (() => {
     // 바닥이 도로를 덮어 버리던 문제: 큰 판을 잘게 나누고, 조금 낮추고, 늘 도로보다 뒤에 있는 것으로 쳐요
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; scene.add(ground);
     // 길·연석·벽
-    const rt = tn ? tn.road(rng(7), { half, W: half, len: 40 }) : roadTex(th);
-    scene.add(ribbon(T, -half, half, 0.03, 0.03, new THREE.MeshLambertMaterial({ map: rt }), tn ? 40 : 10));
+    const bt = V.boat, rt = bt ? null : tn ? tn.road(rng(7), { half, W: half, len: 40 }) : roadTex(th);
+    scene.add(ribbon(T, -half, half, 0.03, 0.03, bt ? bt.mat : new THREE.MeshLambertMaterial({ map: rt }), tn ? 40 : 10));
     const curb = new THREE.MeshLambertMaterial({ map: stripeTex('#ffffff', th.wall2) });
-    scene.add(ribbon(T, -half - 0.9, -half, 0.08, 0.05, curb, 4));
-    scene.add(ribbon(T, half, half + 0.9, 0.05, 0.08, curb, 4));
+    if (bt) { bt.floats(T, half); const bk = new THREE.MeshLambertMaterial({ color: new THREE.Color(th.ground2 || th.ground).lerp(new THREE.Color(0xffffff), 0.25), side: THREE.DoubleSide }); scene.add(ribbon(T, -half - 1, -half - 0.05, 0.42, 0, bk, 4)); scene.add(ribbon(T, half + 0.05, half + 1, 0, 0.42, bk, 4)); }
+    else { scene.add(ribbon(T, -half - 0.9, -half, 0.08, 0.05, curb, 4)); scene.add(ribbon(T, half, half + 0.9, 0.05, 0.08, curb, 4)); }
     const wallM = new THREE.MeshLambertMaterial({ map: stripeTex(th.wall, th.wall2), side: THREE.DoubleSide });
-    scene.add(ribbon(T, -half - 1, -half - 1, 0, 1.15, wallM, 6));
-    scene.add(ribbon(T, half + 1, half + 1, 1.15, 0, wallM, 6));
+    scene.add(ribbon(T, -half - 1, -half - 1, 0, bt ? 0.42 : 1.15, wallM, 6));
+    scene.add(ribbon(T, half + 1, half + 1, bt ? 0.42 : 1.15, 0, wallM, 6));
     // 공중 도로면 아래를 막아요
     if (T.def.bank) {
       // 언덕길: 길 양옆을 땅까지 비스듬히 덮어요
@@ -602,7 +603,7 @@ const Kart = (() => {
     }
     build(g, body);
   }
-  function again(g) { const o = g.opt || {}; closeStage(true); if (g.quick) return wsSend({ type: 'game', convId: g.convId, action: 'quick', kind: 'kart', mode: o.mode }); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: 'kart', mode: o.mode, track: o.track, ranked: o.ranked, team: o.team }); }
+  function again(g) { const o = g.opt || {}; closeStage(true); if (g.quick) return wsSend({ type: 'game', convId: g.convId, action: 'quick', kind: 'kart', mode: o.mode }); wsSend({ type: 'game', convId: g.convId, action: 'create', kind: 'kart', mode: o.mode, track: o.track, ranked: o.ranked, team: o.team, boat: o.boat }); }
 
   function build(g, body) {
     stop();
@@ -623,6 +624,7 @@ const Kart = (() => {
   function setup() {
     const st0 = V.st;
     if (!st0) { V.waitSetup = true; return; }
+    if (st0.boat && !V.KB) { const mine = V; import('/kart-boat.js').then((k) => { mine.KB = k; if (V === mine) setup(); }).catch((e) => { console.warn('보트 모드를 불러오지 못했어요:', e.message); if (V === mine) fill(V.wrap, h('div', { class: 'kt-load' }, h('b', null, '3D 화면을 불러오지 못했어요'), h('i', null, '인터넷 연결을 확인하고 다시 열어 주세요'))); }); return; }
     const T = KM.track(st0.track);
     V.T = T;
     let renderer;
@@ -647,6 +649,7 @@ const Kart = (() => {
       const sh = new Set(); for (const k in MODELS) if (MODELS[k]) MODELS[k].traverse((o) => { for (const m of [].concat(o.material || [])) sh.add(m); });
       V.tn = V.TN.make(THREE, { tree: 'day', lamp: 'night', cloud: 'spring', palm: 'coast', pine: 'snow', cactus: 'canyon', neon: 'city' }[T.def.theme.deco] || 'day', { low: V.low, shared: { has: (m) => sh.has(m) || [...liteM.values()].includes(m) }, aa: !V.low && !isTouch() }); V.post = V.tn.post(); renderer.shadowMap.enabled = !V.low; renderer.shadowMap.type = THREE.PCFSoftShadowMap; V.wrap.classList.add('kt-toon');
     }
+    if (V.KB) V.boat = V.KB.make(THREE, V, { theme: T.def.theme, low: V.low, toon: V.tn && V.tn.P, night: !!T.def.theme.night });
     buildTrack(scene, T); buildGimmicks(scene, T); if (V.tn) { V.tn.watch(scene, !V.low); V.puffs = V.tn.puffs(scene); }
     if (V.low) { camera.far = scene.fog.far + 20; camera.updateProjectionMatrix(); } // 안개에 가려 안 보이는 곳은 안 그려요
     // 아이템 상자
@@ -704,9 +707,9 @@ const Kart = (() => {
   const colOf = (uid, k) => { const t = teamOf(uid); return t == null ? colorOf(k) : KM.TEAMS[t].c; }; // 팀전에서는 팀 색
   function addKart(p) {
     const addPets = (km) => { if (km.petM) V.scene.add(km.petM); if (km.flyM) V.scene.add(km.flyM); };
-    if (p.uid === S.me.id) { const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
+    if (p.uid === S.me.id) { const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart); if (V.boat) V.boat.dress(km, colOf(p.uid, p.k)); V.scene.add(km.g); addPets(km); V.mine = km; V.mine.k = p.k; PH = makePH(km.look); return; }
     if (V.others.has(p.uid)) return;
-    const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart, V.low); addPets(km);
+    const km = kartMesh(colOf(p.uid, p.k), p.look || p.kart, V.low); addPets(km); if (V.boat) V.boat.dress(km, colOf(p.uid, p.k));
     const lab = labelSprite(nm(p.uid), colOf(p.uid, p.k)); lab.position.y = 2.6; km.g.add(lab);
     V.scene.add(km.g);
     V.others.set(p.uid, { km, k: p.k, kart: p.kart, buf: [{ t: -1e9, x: p.x, y: p.y, z: p.z, yaw: p.yaw, spd: 0, f: 0 }], rank: p.rank, dist: p.dist, fin: p.fin, left: p.left, stun: null, shieldT: 0, shrinkT: 0 });
@@ -1154,7 +1157,8 @@ const Kart = (() => {
       }
     } else {
       velYaw += me.steerV * PH.turn * spdF * Math.sign(spd || 1) * dt;
-      slip *= Math.exp(-12 * dt);
+      if (V.boat) slip = lerp(slip, me.steerV * 0.17 * spdF, 1 - Math.exp(-dt * 4.5)); // 보트는 뱃머리가 먼저 돌고 몸이 뒤따라 미끄러져요
+      else slip *= Math.exp(-12 * dt);
     }
     me.slip = slip;
     // 드래프트: 앞 카트 바로 뒤에 붙어 달리면 바람을 덜 받아 빨라져요
@@ -1178,7 +1182,7 @@ const Kart = (() => {
     me.x += me.vx * dt; me.z += me.vz * dt;
     // 벽
     let n = KM.nearest(T, me.x, me.z, me.idx, 30);
-    const lim = T.half - PH.kartR;
+    const lim = T.half - PH.kartR - (V.boat ? 0.45 : 0);
     if (Math.abs(n.lat) > lim) {
       const sg = Math.sign(n.lat), over = Math.abs(n.lat) - lim, nx = n.s.rx * sg, nz = n.s.rz * sg;
       me.x -= nx * over; me.z -= nz * over;
@@ -1266,7 +1270,7 @@ const Kart = (() => {
     const me = V.me, t = now();
     if (me.air) {
       me.vy -= PH.gravity * dt; me.h += me.vy * dt;
-      if (me.h <= 0) { me.h = 0; me.vy = 0; me.air = false; me.shake = Math.max(me.shake, 0.16); if (racing && !me.stun) { me.padT = Math.max(me.padT, PH.landTime); sfx('inst'); } sparks(); sparks(); buzz(20); }
+      if (me.h <= 0) { me.h = 0; me.vy = 0; me.air = false; me.shake = Math.max(me.shake, 0.16); if (racing && !me.stun) { me.padT = Math.max(me.padT, PH.landTime); sfx('inst'); } sparks(); sparks(); buzz(20); if (V.boat) V.boat.burst(me.x, me.y, me.z, 60); }
     }
     if (!racing || me.stun) return;
     const q = me.air ? null : KM.padAt(V.T, n.i, n.lat), fwd = me.vx * n.s.tx + me.vz * n.s.tz; // 거꾸로 달리면 안 돼요
@@ -1282,6 +1286,7 @@ const Kart = (() => {
   const fast = (me) => me.boostT > 0 || me.instT > 0 || me.startT > 0 || me.padT > 0 || !!me.inLoop;
   const _m4 = () => new THREE.Matrix4();
   function skidMark() {
+    if (V.boat) return;
     const me = V.me, m = V.skidM || (V.skidM = _m4()), q = new THREE.Quaternion(), e = new THREE.Euler(-Math.PI / 2, 0, 0, 'YXZ');
     for (const sx of [-0.95, 0.95]) {
       const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw), rx = -fz, rz = fx;
@@ -1293,6 +1298,7 @@ const Kart = (() => {
     V.skid.instanceMatrix.needsUpdate = true;
   }
   function sparks() {
+    if (V.boat) return;
     const me = V.me, fx = Math.sin(me.yaw), fz = Math.cos(me.yaw), rx = -fz, rz = fx;
     for (let k = 0; k < 2; k++) {
       const i = V.sparkI; V.sparkI = (i + 1) % V.sparkN;
@@ -1321,7 +1327,7 @@ const Kart = (() => {
       me.rs = false;
     }
     // 내 카트 그리기
-    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: fast(me), inst: fast(me) && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt, h: me.h, vy: me.vy, roll: me.roll });
+    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: fast(me), inst: fast(me) && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt, me: 1, h: me.h, vy: me.vy, roll: me.roll });
     V.mine.g.visible = !(me.ghostT > 0) || Math.floor(t / 110) % 2 === 0; // 돌아온 직후에는 깜빡여요
     // 다른 카트 (0.12초 늦게 부드럽게)
     const rt = t - (V.off || 0) - clamp(95 + (V.late || 0) * 1.3, 110, 320);
@@ -1338,6 +1344,11 @@ const Kart = (() => {
       o.spin = (o.spin || 0) + (o.stun && o.stun.eff === 'spin' ? dt * 13 : 0);
       const ni = KM.nearest(T, X, Z, o.ni, 20); o.ni = ni.i;
       placeKart(o.km, X, Y, Z, yaw, ni.s.slope, { ...ground(T, ni, X, Y, Z), drift: c.f & 1 ? 1 : 0, boost: !!(c.f & 2), stun: o.stun, shield: !!(c.f & 4) || o.shieldT > 0, shrink: o.shrinkT > 0, spd: c.spd, spin: o.spin, dt, steer: 0 });
+    }
+    if (V.boat) { // 보트: 물살과 물보라
+      V.boat.tick(dt); const w = (me.yaw - (me.yaw0 == null ? me.yaw : me.yaw0)) / Math.max(0.001, dt); me.yaw0 = me.yaw; const sp = Math.hypot(me.vx, me.vz), fw = me.vx * Math.sin(me.yaw) + me.vz * Math.cos(me.yaw), go = !me.stun || me.stun.eff !== 'flip';
+      V.boat.wake('me', me.x, me.y, me.z, me.yaw, fw > 0 && go ? sp : 0, me.h > 0.2); if (me.h < 0.2 && go) V.boat.splash({ x: me.x, y: me.y, z: me.z, h: me.yaw, vx: fw, vy: me.vx * Math.cos(me.yaw) - me.vz * Math.sin(me.yaw), w: clamp(w, -3, 3) }, dt, fast(me) || me.drift ? 1.5 : 1);
+      for (const [uid, o] of V.others) { if (o.left) continue; const c = o.buf[o.buf.length - 1], p = o.km.g.position, y = p.y - o.km.boat.bob, air = ground(T, KM.nearest(T, p.x, p.z, o.ni, 4), p.x, y, p.z).h > 0; V.boat.wake(uid, p.x, y, p.z, c.yaw, c.spd, air); const D = Math.hypot(p.x - me.x, p.z - me.z); if (D < 60 && !air) V.boat.splash({ x: p.x, y, z: p.z, h: c.yaw, vx: c.spd, vy: 0, w: 0 }, dt, D < 25 ? 0.6 : 0.3); }
     }
     // 맵 장치 반짝이기
     if (V.gim) { V.gim.tex.forEach((x, i) => { x.offset.y = -(t / (i === 1 ? 700 : 420)) % 1; }); V.gim.rings.forEach((m, i) => m.material.color.setHSL(0.52 + 0.36 * (0.5 + 0.5 * Math.sin(t / 260 - i * 0.7)), 1, 0.62)); }
@@ -1372,8 +1383,8 @@ const Kart = (() => {
     clearView();
     if (V.tn) { // 만화 모드: 뭉게 먼지, 따라오는 그림자, 속도선
       const sp = Math.hypot(me.vx, me.vz), k = clamp(sp / PH.max, 0, 1.5), puff = (x, y, z, yaw, vx, vz, s) => { const a = Math.random() < 0.5 ? 0.75 : -0.75; V.puffs.put([x - Math.sin(yaw) * 1.1 + Math.cos(yaw) * a, y + 0.2, z - Math.cos(yaw) * 1.1 - Math.sin(yaw) * a], [vx, vz], s); };
-      if (V.phase === 'race' && !me.h && Math.random() < dt * (me.drift ? 26 : fast(me) ? 20 : sp > 4 && k < 0.6 ? 12 : k * 3)) puff(me.x, me.y, me.z, me.yaw, me.vx, me.vz, me.drift || fast(me) ? 1.15 : 0.8);
-      for (const [, o] of V.others) if (o.km.g.visible && !o.left) { const c = o.buf[o.buf.length - 1], g = o.km.g.position; if (c && (c.f & 3) && Math.random() < dt * 14) puff(g.x, g.y, g.z, c.yaw, Math.sin(c.yaw) * c.spd, Math.cos(c.yaw) * c.spd, 1); }
+      if (!V.boat && V.phase === 'race' && !me.h && Math.random() < dt * (me.drift ? 26 : fast(me) ? 20 : sp > 4 && k < 0.6 ? 12 : k * 3)) puff(me.x, me.y, me.z, me.yaw, me.vx, me.vz, me.drift || fast(me) ? 1.15 : 0.8);
+      for (const [, o] of V.others) if (!V.boat && o.km.g.visible && !o.left) { const c = o.buf[o.buf.length - 1], g = o.km.g.position; if (c && (c.f & 3) && Math.random() < dt * 14) puff(g.x, g.y, g.z, c.yaw, Math.sin(c.yaw) * c.spd, Math.cos(c.yaw) * c.spd, 1); }
       V.puffs.tick(dt); V.sky.dome.position.copy(V.camera.position); V.sun.sun.target.position.set(me.x + Math.sin(me.yaw) * 22, me.y, me.z + Math.cos(me.yaw) * 22); V.sun.sun.position.copy(V.sun.sun.target.position).addScaledVector(V.sun.d, 120); V.post.u.sp.value = lerp(V.post.u.sp.value, fast(me) ? 1 : clamp((k - 0.8) * 2, 0, 0.45), 1 - Math.exp(-dt * 6));
     }
     if (!V.heal(performance.now())) { if (V.post) V.post.render(V.renderer, V.scene, V.camera); else V.renderer.render(V.scene, V.camera); }
@@ -1405,6 +1416,7 @@ const Kart = (() => {
     if (km.sh) { const hh = o.h || 0; km.sh.position.y = 0.09 - hh; km.sh.material.opacity = 0.28 / (1 + hh * 0.35); } // 점프하면 그림자는 땅에 남아요
     km.body.rotation.set(flip ? -flip * Math.PI * 2 : o.h > 0.1 ? clamp(-(o.vy || 0) * 0.035, -0.35, 0.3) : 0, o.drift ? o.drift * 0.12 : 0, -(o.steer || 0) * 0.06 - (o.drift || 0) * 0.07);
     km.body.position.y = flip ? Math.sin(flip * Math.PI) * 3 : trap ? 1 + Math.sin(now() / 200) * 0.2 : 0;
+    if (km.boat && V && V.boat) { const b = V.boat.bob(km, x, z, yaw, o); g.position.y += b.bob; if (!flip) { km.body.rotation.x += b.p; km.body.rotation.z += b.r - (o.steer || 0) * 0.07; } }
     km.bubble.visible = !!trap;
     km.shield.visible = !!o.shield;
     if (o.shield) km.shield.material.opacity = 0.2 + Math.sin(now() / 90) * 0.06;

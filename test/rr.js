@@ -65,8 +65,16 @@ function courses() {
   const L = M.track('s16'); assert.ok(L.lake); for (let i = L.lake[0]; i <= L.lake[1]; i++) assert.equal(L.Y[i], L.Y[L.lake[0]], '호수는 평평해요');
 }
 
+// 보트: 로봇이 강둑에 안 부딪히고 완주해요. 그 기록도 서버 검사를 통과하고, 차 코스와 강 코스는 서로 안 섞여요
+function boats() {
+  const P = require('../public/rrphys.js'), dt = 1 / 120; assert.deepEqual(M.coursesOf(true).map((c) => c.id), ['r6', 'r9']); assert.ok(M.coursesOf(false).every((c) => !c.boat));
+  for (const { id } of M.coursesOf(true)) for (const car of M.CARS) { const T = M.track(id), phy = P.make(car); assert.ok(Math.max(...T.Y) - Math.min(...T.Y) < 0.01, '강물은 평평해요'); for (const lat of [0, 3.5]) {
+    let i = T.startI - 3, t = 0, hits = 0; const c = P.fresh(T.X[i], T.Z[i], T.H[i]), g = []; while (i < T.finishI && t < 300) { while (g.length * 100 <= t * 1000) g.push([Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100)]); P.boatStep(phy, c, P.boatBot(M, T, c, i, lat, car.id), dt, {}); if (P.wall(M, T, c, i, dt) > 1) hits++; i = M.nearest(T, c.x, c.z, i, 12).i; t += dt; assert.ok(Number.isFinite(c.x + c.h + c.vx)); }
+    g.push([Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.h * 100)]); assert.ok(i >= T.finishI && hits <= 1, `${id} ${car.id} 벽 ${hits}`); assert.equal(M.checkRun(id, Math.round(t * 1000), g), null); if (!lat) console.log('  보트', id, car.id, t.toFixed(1) + '초'); } }
+}
+
 (async () => {
-  courses(); physics();
+  courses(); physics(); boats();
   for (let i = 0; i < 50; i++) { try { await fetch(base + '/'); break; } catch { await sleep(100); } }
   const U = [];
   for (const [n, u] of [['라온', 'raon01'], ['마루', 'maru01']]) {
@@ -135,7 +143,7 @@ function courses() {
   assert.equal(last(W[0], 'inv').length, 1, '연달아 못 보내요'); assert.equal(last(W[1], 'inv').length, 0, '완주 안 한 코스는 못 보내요');
 
   // 클라이언트 파일이 내려가요
-  for (const f of ['/rrmap.js', '/rrphys.js', '/racer-r.js', '/rr/world.js', '/rr/place.js', '/rr/car.js', '/rr/fx.js']) assert.equal((await fetch(base + f)).status, 200, f);
+  for (const f of ['/rrmap.js', '/rrphys.js', '/racer-r.js', '/rr/world.js', '/rr/place.js', '/rr/car.js', '/rr/fx.js', '/rr/river.js', '/kart-boat.js']) assert.equal((await fetch(base + f)).status, 200, f);
 
   console.log('rr ok');
   srv.kill(); process.exit(0);

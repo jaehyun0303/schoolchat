@@ -96,7 +96,7 @@
   }
   // 가드레일. 부딪힌 세기(m/s)를 돌려줘요. 비스듬히 스치면 조금만 느려지고 벽을 따라 미끄러져요
   function wall(M, T, c, idx, dt) {
-    const n = M.nearest(T, c.x, c.z, idx, 12), lim = M.HALF - 0.6; if (Math.abs(n.lat) <= lim) return 0;
+    const n = M.nearest(T, c.x, c.z, idx, 12), lim = T.half - (T.boat ? 1.35 : 0.6); if (Math.abs(n.lat) <= lim) return 0;
     const s = Math.sign(n.lat), h = T.H[n.i], lx = Math.cos(h) * s, lz = -Math.sin(h) * s, over = Math.abs(n.lat) - lim; c.x -= lx * over; c.z -= lz * over;
     const fx = Math.sin(c.h), fz = Math.cos(c.h); let vx = fx * c.vx + fz * c.vy, vz = fz * c.vx - fx * c.vy; const into = vx * lx + vz * lz; if (into <= 0) return 0;
     vx -= lx * into * (1 + TUNE.wallBounce); vz -= lz * into * (1 + TUNE.wallBounce);
@@ -104,6 +104,36 @@
     const off = Math.atan2(Math.sin(c.h - h), Math.cos(c.h - h)); if (into > 0.6) { c.w = c.w * 0.5 - clamp(off, -0.8, 0.8) * Math.min(3, into * 0.35); } // 코가 길 쪽으로 돌아와요
     c.vx = vx * fx + vz * fz; c.vy = vx * fz - vz * fx; c.wallS = s; return into;
   }
-  const api = { TUNE, GEARS, IDLE, RED, make, fresh, steer, step, wall };
+  // ----- 🚤 보트: 바퀴 대신 물을 밀고, 옆으로 미끄러지며 돌아요. c의 칸은 차와 똑같이 써요 -----
+  const BOAT = { swan: { top: 34, acc: 7.2, turn: 1.16, grip: 2.7 }, volt: { top: 36, acc: 7.0, turn: 1.05, grip: 3.3 }, atlas: { top: 38.5, acc: 7.6, turn: 1.02, grip: 2.35 } };
+  const boatOf = (car) => BOAT[car.id] || BOAT.swan;
+  // 이 속도에서 끝까지 꺾었을 때 도는 빠르기(라디안/초)
+  const boatW = (B, v) => B.turn * (0.3 + 0.7 * ss(0, 9, v)) * (1 - 0.48 * ss(14, 40, v));
+  const boatV = (car, r) => { const B = boatOf(car); let v = 10; while (v < B.top && v / (boatW(B, v) * 0.86) < r) v += 0.5; return v; }; // 반지름 r인 굽이를 돌 수 있는 속도
+  function boatStep(P, c, inp, dt, env) {
+    const B = boatOf(P.car), top = B.top * (env && env.pace || 1), v = Math.abs(c.vx), hb = inp.hb && v > 4, thr = inp.thr || 0;
+    let gx = thr * B.acc - Math.sign(c.vx) * (B.acc * (v / top) ** 2 * (thr ? 1 : 0.75) + (thr ? 0 : 0.5) + (hb ? 1.6 : 0)) * Math.min(1, v / 0.6);
+    if (inp.brk > 0) gx -= c.vx > 0.4 ? inp.brk * 7.5 : inp.rev && c.vx > -6 ? inp.brk * 3 : 0;
+    if (inp.brk > 0 && !inp.rev && c.vx < 0.4) c.vx *= 1 - Math.min(1, dt * 6);
+    const grip = B.grip * (inp.assist ? 1 : 0.8) * (hb ? 0.42 : 1), gy = -c.vy * grip;
+    const want = inp.steer * boatW(B, v) * (hb ? 1.5 : 1) * (c.vx < -0.3 ? -1 : 1) * (thr || v > 3 ? 1 : 0.4);
+    c.w = lerp(c.w, want, 1 - Math.exp(-dt * (hb ? 4.6 : 3.4)));
+    const cen = c.vy * c.w; c.vx += (gx + cen * (cen < 0 ? 0.42 : 1)) * dt; c.vy += (gy - c.vx * c.w) * dt; // 옆으로 밀릴 때 속도를 조금만 잃어요
+    c.delta = lerp(c.delta, inp.steer * 0.45, 1 - Math.exp(-dt * 14)); c.beta = Math.atan2(c.vy, Math.max(v, 1)); c.slipR = Math.atan2(c.vy, Math.max(v, 3)); c.slipF = 0; c.spin = 0; c.cut = 0; c.gear = 1;
+    c.rpm = lerp(c.rpm, IDLE + (thr ? 0.42 + 0.54 * Math.min(1.05, v / B.top) : 0.22 * v / B.top) * (RED - IDLE), 1 - Math.exp(-dt * 7));
+    c.ax = lerp(c.ax, gx, 1 - Math.exp(-dt * 8)); c.ay = gy;
+    // 뱃머리 들림(속도를 낼 때 가장 커요)과 안쪽으로 기우는 몸
+    const up = -(0.075 * ss(3, 13, v) * (1 - 0.62 * ss(17, 36, v)) + clamp(c.ax, -7, 7) * 0.0052);
+    c.rollV += ((clamp(-c.vx * c.w * 0.0125, -0.3, 0.3) - c.roll) * 46 - c.rollV * 8.5) * dt; c.roll += c.rollV * dt; c.pitV += ((up - c.pit) * 42 - c.pitV * 7) * dt; c.pit += c.pitV * dt;
+    c.h += c.w * dt; const fx = Math.sin(c.h), fz = Math.cos(c.h); c.x += (fx * c.vx + fz * c.vy) * dt; c.z += (fz * c.vx - fx * c.vy) * dt;
+  }
+  // 로봇 보트가 누르는 버튼: 가운데 선에서 lat만큼 옆을 따라가요
+  function boatBot(M, T, c, i, lat, B) {
+    const v = Math.max(4, Math.hypot(c.vx, c.vy)), j = Math.min(T.N - 1, i + Math.round((8 + v * 1.0) / M.STEP)), h = T.H[j], dx = T.X[j] + Math.cos(h) * lat - c.x, dz = T.Z[j] - Math.sin(h) * lat - c.z;
+    const go = c.h + Math.atan2(c.vy, Math.max(c.vx, 1)), a = Math.atan2(dx, dz) - go, err = Math.atan2(Math.sin(a), Math.cos(a)), w = 2 * v * Math.sin(err) / Math.hypot(dx, dz);
+    let sharp = 0; for (let k = i; k < Math.min(T.N, i + 26); k++) sharp = Math.max(sharp, Math.abs(T.K[k])); const vt = sharp > 1e-3 ? boatV({ id: B }, 1 / sharp) * 0.97 : 99;
+    return { steer: clamp((w + (w - c.w) * 0.5) / boatW(BOAT[B] || BOAT.swan, v), -1, 1), thr: v < vt ? 1 : 0, brk: v > vt + 3 ? 0.6 : 0, assist: true };
+  }
+  const api = { TUNE, GEARS, IDLE, RED, make, fresh, steer, step, wall, BOAT, boatOf, boatV, boatStep, boatBot };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RRPhys = api;
 })(typeof window !== 'undefined' ? window : globalThis);

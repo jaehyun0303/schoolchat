@@ -63,14 +63,16 @@ assert.deepEqual([30000, 94000, 300000].map(K.retireMs), [20000, 28200, 40000], 
   await sleep(200);
   const gid = U[0].ws.events.find((e) => e.type === 'game_open').id;
   const pub = () => U[1].ws.events.filter((e) => e.type === 'game' && e.game.id === gid).pop().game;
-  assert.deepEqual(pub().opt, { mode: 'speed', track: 2, ranked: false, team: false });
+  assert.deepEqual(pub().opt, { mode: 'speed', track: 2, ranked: false, team: false, boat: false });
   for (const u of U.slice(1)) send(u, { action: 'join', id: gid });
   send(U[1], { action: 'opt', id: gid, mode: 'item' });
   await sleep(150);
   assert.equal(pub().opt.mode, 'speed', '방 연 사람만 모드를 바꿔요');
   send(U[0], { action: 'opt', id: gid, mode: 'item', track: 0 });
   await sleep(150);
-  assert.deepEqual(pub().opt, { mode: 'item', track: 0, ranked: false, team: false });
+  assert.deepEqual(pub().opt, { mode: 'item', track: 0, ranked: false, team: false, boat: false });
+  send(U[0], { action: 'opt', id: gid, ranked: true }); await sleep(80); send(U[0], { action: 'opt', id: gid, boat: true }); await sleep(120); assert.equal(pub().opt.boat, false, '랭크전은 보트로 못 해요');
+  send(U[0], { action: 'opt', id: gid, ranked: false }); await sleep(80); send(U[0], { action: 'opt', id: gid, boat: true }); await sleep(120); assert.equal(pub().opt.boat, true, '보트 모드 켜기');
   send(U[0], { action: 'start', id: gid });
   await sleep(250);
   const init = U[0].ws.events.find((e) => e.type === 'game_kart');

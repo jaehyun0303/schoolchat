@@ -17,14 +17,14 @@ const RR = (() => {
   const hex = (v) => '#' + Number(v).toString(16).padStart(6, '0');
 
   // ----- 설정 (이 기기에 저장) -----
-  const DEF = { course: 'p12', car: 'swan', paint: null, cam: 'chase', ghost: 'me', assist: true, low: null, tilt: false, mute: false, toon: false };
+  const DEF = { course: 'p12', car: 'swan', paint: null, cam: 'chase', ghost: 'me', assist: true, low: null, tilt: false, mute: false, toon: false, boat: false, river: 'r9' };
   let CFG = { ...DEF };
   try { CFG = { ...DEF, ...JSON.parse(localStorage.getItem('rr-cfg') || '{}') }; } catch { /* 기본값 */ }
   if (CFG.low == null) CFG.low = DPerf.weak();
   const save = () => { try { localStorage.setItem('rr-cfg', JSON.stringify(CFG)); } catch { /* */ } };
   const paintOf = () => (CFG.paint != null ? CFG.paint : M.carOf(CFG.car).color);
 
-  async function libs() { if (L) return; const [t, W, C, F, TN] = await Promise.all(['/vendor/three/build/three.module.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js', '/toon.js'].map((u) => import(u))); THREE = t; L = { W, C, F, TN }; }
+  async function libs() { if (L) return; const [t, W, C, F, TN, R] = await Promise.all(['/vendor/three/build/three.module.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js', '/toon.js', '/rr/river.js'].map((u) => import(u))); THREE = t; L = { W, C, F, TN, R }; }
   // 만화 모드면 그리는 도구를 만들고, 아니면 아무것도 안 해요
   const toonOf = (T, low) => (CFG.toon ? L.TN.make(THREE, T.def.sky, { low }) : null), tone = () => (CFG.toon ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping);
 
@@ -45,10 +45,13 @@ const RR = (() => {
     if (root) root.remove();
     root = null;
   }
-  const courseNow = () => M.courseOf(CFG.course) || M.COURSES[0];
-  const rows = (d) => `${(d.len / 1000).toFixed(1)}km · ${d.corners.length}굽이 · 헤어핀 ${d.corners.filter((k) => k.sev === 0).length}개`;
+  // 보트 모드에서는 강 코스만, 차 모드에서는 길 코스만 보여요
+  const courseNow = () => { const L = M.coursesOf(CFG.boat); return L.find((c) => c.id === (CFG.boat ? CFG.river : CFG.course)) || L[0]; };
+  const pickCourse = (id) => { const c = M.courseOf(id); CFG.boat = !!c.boat; CFG[c.boat ? 'river' : 'course'] = id; save(); };
+  const NO = { me: '07', bots: ['12', '31', '58'] };
+  const rows = (d) => `${(d.len / 1000).toFixed(1)}km · ${d.corners.length}굽이 · ${d.boat ? '보트 4대' : `헤어핀 ${d.corners.filter((k) => k.sev === 0).length}개`}`;
   const stat = (label, v) => h('div', { class: 'rr-st' }, h('span', null, label), h('i', null, h('u', { style: `width:${Math.round(clamp(v, 0.05, 1) * 100)}%` })));
-  const stats = (c) => [stat('출력', (c.power - 80000) / 140000), stat('최고 속도', (c.top - 52) / 22), stat('그립', (c.rear - 0.84) / 0.25), stat('다루기 쉬움', c.drive === 'AWD' ? 0.9 : (c.rear - 0.82) / 0.2)];
+  const stats = (c) => CFG.boat ? ((b) => [stat('가속', (b.acc - 6.6) / 1.1), stat('최고 속도', (b.top - 31) / 8), stat('방향 돌리기', (b.turn - 0.9) / 0.3), stat('다루기 쉬움', (b.grip - 2) / 1.4)])(PH.boatOf(c)) : [stat('출력', (c.power - 80000) / 140000), stat('최고 속도', (c.top - 52) / 22), stat('그립', (c.rear - 0.84) / 0.25), stat('다루기 쉬움', c.drive === 'AWD' ? 0.9 : (c.rear - 0.82) / 0.2)];
   function unlobby() {
     if (!LB) return; const l = LB; LB = null; cancelAnimationFrame(l.raf); if (l.ro) l.ro.disconnect(); clearWorld(l); if (l.ren) { if (l.post) l.post.dispose(); l.ren.dispose(); l.ren.forceContextLoss(); }
   }
@@ -65,14 +68,14 @@ const RR = (() => {
       h('div', { class: 'kl-tr' }, sq('gear', '설정', () => pane('set')), sq('close', '닫기', close)), l.side,
       h('div', { class: 'kl-bl' }, l.top),
       h('div', { class: 'kl-foot' }, h('nav', { class: 'kl-bar' }, bar('map', '코스', () => pane('course')), bar('garage', '차고', () => pane('car')), bar('trophy', '랭킹', () => pane('rank')), bar('friends', '도전장', () => pane('friends')), bar('gear', '설정', () => pane('set'))),
-        KartLobby.art(CFG.toon, (v) => { CFG.toon = v; save(); view3d(); }),
+        KartLobby.art(CFG.toon, (v) => { CFG.toon = v; save(); view3d(); }), KartLobby.art(CFG.boat, (v) => { CFG.boat = v; save(); shut(); hud2(); loadRank(); view3d(); }, ['차', '보트 모드', '탈것'], ' b2'),
         h('button', { type: 'button', class: 'kl-go rr-go', onclick: () => start(courseNow().id) }, h('b', null, '출발'))));
     fill(root, l.el); hud2(); loadRank(); view3d();
   }
   function hud2() {
     const l = LB; if (!l) return; const C = courseNow(), T = M.track(C.id), car = M.carOf(CFG.car), r = l.rank, my = r && r.me;
     fill(l.card, avatar('dm', S.me.id, S.me.nickname, 58), h('div', null, h('b', null, S.me.nickname), h('i', null, my ? `내 최고 ${M.fmt(my.ms)}` : r ? '아직 완주 기록이 없어요' : '기록 불러오는 중…'), my && h('i', null, `${my.rank}위 · ${my.runs}번 완주`)));
-    fill(l.side, h('button', { type: 'button', class: 'rl-course ' + C.sky, onclick: () => pane('course') }, h('i', null, '코스'), h('b', null, C.name), h('span', null, rows(T))), h('button', { type: 'button', class: 'rl-car', onclick: () => pane('car') }, h('i', null, `차 · ${car.drive}`), h('b', null, car.name), stats(car)));
+    fill(l.side, h('button', { type: 'button', class: 'rl-course ' + C.sky, onclick: () => pane('course') }, h('i', null, '코스'), h('b', null, C.name), h('span', null, rows(T))), h('button', { type: 'button', class: 'rl-car', onclick: () => pane('car') }, h('i', null, CFG.boat ? '보트' : `차 · ${car.drive}`), h('b', null, car.name), stats(car)));
     const t = r && r.list[0]; fill(l.top, KartLobby.ic('trophy', 20), h('div', null, h('p', null, t ? [h('b', null, '1위 ' + t.nickname), M.fmt(t.ms)] : r ? '첫 기록의 주인공이 되어 보세요!' : '…')));
     if (rival && rival.course !== C.id) rival = null;
     l.rv.hidden = !rival; if (rival) fill(l.rv, h('span', null, `${rival.nick} 님의 ${M.fmt(rival.ms)}에 도전 중`), h('button', { type: 'button', 'aria-label': '도전 그만하기', onclick: () => { rival = null; hud2(); } }, '✕'));
@@ -81,14 +84,14 @@ const RR = (() => {
   function shut() { if (LB && LB.pane) { LB.pane.el.remove(); LB.pane = null; } }
   function pane(name) {
     const l = LB; if (!l) return; if (l.pane && l.pane.name === name) return shut(); shut();
-    const T = { course: '코스 고르기', car: '차고', rank: `${courseNow().name} 랭킹`, friends: '도전장 보내기', set: '설정' }[name], b = h('div', { class: 'kl-pb' });
+    const T = { course: CFG.boat ? '강 고르기' : '코스 고르기', car: CFG.boat ? '보트 고르기' : '차고', rank: `${courseNow().name} 랭킹`, friends: '도전장 보내기', set: '설정' }[name], b = h('div', { class: 'kl-pb' });
     const back = h('div', { class: 'kl-back', onpointerdown: (e) => { if (e.target === back) shut(); } }, h('div', { class: 'kl-pane', role: 'dialog', 'aria-label': T }, h('div', { class: 'kl-ph' }, h('b', null, T), h('button', { type: 'button', class: 'kl-sq', 'aria-label': '닫기', onclick: shut }, KartLobby.ic('close', 18))), b));
     const draw = () => { const y = b.scrollTop; PANES[name](b); b.scrollTop = y; }; l.pane = { name, el: back, draw }; l.el.append(back); draw();
   }
   const sentR = new Map();
   const PANES = {
-    course: (b) => fill(b, h('div', { class: 'rr-courses' }, M.COURSES.map((c) => h('button', { type: 'button', class: 'rr-course ' + c.sky + (c.id === courseNow().id ? ' on' : ''), onclick: () => { if (CFG.course === c.id) return shut(); CFG.course = c.id; save(); hud2(); PANES.course(b); loadRank(); view3d(); } }, h('span', { class: 'rr-pic', style: `background-image:url(/rr/${c.id}.jpg)` }), h('b', null, c.name), h('i', null, c.sub), h('em', null, rows(M.track(c.id))))))),
-    car: (b) => fill(b, h('div', { class: 'rr-cars' }, M.CARS.map((c) => h('button', { type: 'button', class: 'rr-car' + (c.id === M.carOf(CFG.car).id ? ' on' : ''), onclick: () => { CFG.car = c.id; CFG.paint = null; save(); hud2(); PANES.car(b); putCar(); } }, h('b', null, c.name), h('em', null, c.drive), h('i', null, c.desc), stats(c)))),
+    course: (b) => fill(b, h('div', { class: 'rr-courses' }, M.coursesOf(CFG.boat).map((c) => h('button', { type: 'button', class: 'rr-course ' + c.sky + (c.id === courseNow().id ? ' on' : ''), onclick: () => { if (courseNow().id === c.id) return shut(); pickCourse(c.id); hud2(); PANES.course(b); loadRank(); view3d(); } }, h('span', { class: 'rr-pic', style: `background-image:url(/rr/${c.id}.jpg)` }), h('b', null, c.name), h('i', null, c.sub), h('em', null, rows(M.track(c.id))))))),
+    car: (b) => fill(b, h('div', { class: 'rr-cars' }, M.CARS.map((c) => h('button', { type: 'button', class: 'rr-car' + (c.id === M.carOf(CFG.car).id ? ' on' : ''), onclick: () => { CFG.car = c.id; CFG.paint = null; save(); hud2(); PANES.car(b); putCar(); } }, h('b', null, c.name), h('em', null, CFG.boat ? '보트' : c.drive), h('i', null, CFG.boat ? c.bdesc : c.desc), stats(c)))),
       h('h4', null, '색'), h('div', { class: 'rr-paints' }, M.PAINTS.map((p) => h('button', { type: 'button', class: 'rr-paint' + (paintOf() === p ? ' on' : ''), style: `--c:${hex(p)}`, 'aria-label': '색', onclick: () => { CFG.paint = p; save(); PANES.car(b); putCar(); } })))),
     rank: (b) => { const r = LB.rank; fill(b, r === null ? h('p', { class: 'kl-dim' }, '불러오는 중…') : [
       h('div', { class: 'rr-me' }, r.me ? [h('b', null, `내 기록 ${M.fmt(r.me.ms)}`), h('i', null, `${r.me.rank}위 · ${M.carOf(r.me.car).name} · ${r.me.runs}번 완주`)] : [h('b', null, '아직 완주 기록이 없어요'), h('i', null, '끝까지 달리면 기록이 올라가요')]),
@@ -102,9 +105,9 @@ const RR = (() => {
       const seg = (key, opts) => h('div', { class: 'rr-seg' }, opts.map(([v, l]) => h('button', { type: 'button', class: CFG[key] === v ? 'on' : '', onclick: () => { CFG[key] = v; save(); PANES.set(b); } }, l)));
       const tog = (key, label, hint, fn) => h('label', { class: 'rr-tog' }, h('input', { type: 'checkbox', checked: !!CFG[key], onchange: (e) => { CFG[key] = e.target.checked; save(); if (fn) fn(); } }), h('span', null, h('b', null, label), hint && h('i', null, hint)));
       fill(b, h('div', { class: 'rr-opt' }, h('span', null, '카메라'), seg('cam', CAMS)), h('div', { class: 'rr-opt' }, h('span', null, '고스트'), seg('ghost', [['me', '내 최고 기록'], ['top', '1위'], ['off', '끄기']])),
-        tog('assist', '카운터 보조', '차가 미끄러지면 핸들을 반대로 살짝 돌려 줘요. 처음엔 켜 두세요'), tog('low', '저사양 모드', '나무·그림자를 줄여서 태블릿에서도 부드럽게', () => { const l = LB; if (l && l.ren) { l.ren.domElement.remove(); clearWorld(l); if (l.post) l.post.dispose(); l.ren.dispose(); l.ren.forceContextLoss(); l.ren = l.post = null; cancelAnimationFrame(l.raf); if (l.ro) l.ro.disconnect(); view3d(); } }),
+        tog('assist', '카운터 보조', '미끄러질 때 자세를 잡아 줘요. 처음엔 켜 두세요'), tog('low', '저사양 모드', '나무·그림자를 줄여서 태블릿에서도 부드럽게', () => { const l = LB; if (l && l.ren) { l.ren.domElement.remove(); clearWorld(l); if (l.post) l.post.dispose(); l.ren.dispose(); l.ren.forceContextLoss(); l.ren = l.post = null; cancelAnimationFrame(l.raf); if (l.ro) l.ro.disconnect(); view3d(); } }),
         isTouch() && tog('tilt', '기울여서 핸들 조작', '태블릿을 좌우로 기울이면 핸들이 돌아가요'), tog('mute', '소리 끄기'),
-        h('h4', null, '조작'), h('p', { class: 'kl-dim' }, isTouch() ? '왼쪽 ◀ ▶ 핸들 · 오른쪽 가속/브레이크 · 사이드브레이크로 드리프트' : '↑ 가속 · ↓ 브레이크/후진 · ← → 핸들 · Space 사이드브레이크(드리프트) · C 카메라 · R 도로로 돌아가기 · Esc 메뉴'));
+        h('h4', null, '조작'), h('p', { class: 'kl-dim' }, CFG.boat ? (isTouch() ? '왼쪽 ◀ ▶ 방향 · 오른쪽 가속/브레이크 · 사이드를 누르면 옆으로 미끄러지며 더 빨리 돌아요' : '↑ 가속 · ↓ 브레이크/후진 · ← → 방향 · Space 옆으로 미끄러지며 급하게 돌기 · C 카메라 · R 강 가운데로 · Esc 메뉴') : isTouch() ? '왼쪽 ◀ ▶ 핸들 · 오른쪽 가속/브레이크 · 사이드브레이크로 드리프트' : '↑ 가속 · ↓ 브레이크/후진 · ← → 핸들 · Space 사이드브레이크(드리프트) · C 카메라 · R 도로로 돌아가기 · Esc 메뉴'));
     }
   };
   // ----- 로비의 3D -----
@@ -124,11 +127,11 @@ const RR = (() => {
       clearWorld(l); const T = M.track(id); l.T = T; if (l.post) l.post.dispose(); l.tn = toonOf(T, low); l.ren.toneMapping = tone(); l.post = l.tn ? l.tn.post() : low ? null : L.F.post(THREE, l.ren); l.world = L.W.build(THREE, l.ren, M, T, low, l.tn); l.fall = L.F.weather(THREE, l.world.scene, T.def.sky, low); if (l.post && !l.tn) l.post.look(l.world); l.ren.toneMappingExposure = l.world.K.expo; putCar(); w.remove(); l.el.classList.remove('wait');
     } catch { if (ok()) fill(w, h('b', null, '이 기기에서는 3D 화면을 볼 수 없어요'), h('i', null, '메뉴는 그대로 쓸 수 있어요')); }
   }
-  function putCar() { const l = LB; if (!l || !l.world) return; if (l.car) { l.world.scene.remove(l.car.g); freeCar(l.car); } const T = l.T, i = l.at = T.startI + 8; l.car = L.C.carMesh(THREE, M.carOf(CFG.car), paintOf(), { low: !!CFG.low, snow: T.def.sky === 'snow' }); l.car.g.position.set(T.X[i], T.Y[i] + 0.02, T.Z[i]); l.car.g.rotation.set(-Math.atan2(T.Y[i + 1] - T.Y[i - 1], 2 * M.STEP), T.H[i], 0, 'YXZ'); for (const w of l.car.wheels) if (w.front) w.pivot.rotation.y = 0.32; l.world.scene.add(l.car.g); }
+  function putCar() { const l = LB; if (!l || !l.world) return; if (l.car) { l.world.scene.remove(l.car.g); freeCar(l.car); } const T = l.T, i = l.at = T.startI + 8; l.car = L.C.carMesh(THREE, M.carOf(CFG.car), paintOf(), { low: !!CFG.low, snow: T.def.sky === 'snow' }); if (T.boat) L.R.dress(THREE, l.car, { no: NO.me, low: !!CFG.low, wing: !M.carOf(CFG.car).spoiler }); l.car.g.position.set(T.X[i], T.Y[i] + 0.02, T.Z[i]); l.car.g.rotation.set(-Math.atan2(T.Y[i + 1] - T.Y[i - 1], 2 * M.STEP), T.H[i], 0, 'YXZ'); for (const w of l.car.wheels) if (w.front) w.pivot.rotation.y = 0.32; l.world.scene.add(l.car.g); }
   function draw3d(l) {
     const t = now(), dt = (t - l.last) / 1000; l.last = t; if (!l.world || document.hidden) return; l.pace(dt);
     const p = l.car.g.position, wide = l.cam.aspect > 1, a = l.T.H[l.at] + 0.62 + Math.sin(t / 5200) * 0.16 + l.spin, r = wide ? 6.7 : 9.2, sx = Math.cos(a) * (wide ? 0.15 : 0), sz = -Math.sin(a) * (wide ? 0.15 : 0);
-    l.cam.position.set(p.x + Math.sin(a) * r, p.y + (wide ? 1.35 : 1.9), p.z + Math.cos(a) * r); l.cam.lookAt(p.x + sx, p.y + (wide ? 0.72 : 0.55), p.z + sz);
+    if (l.world.water) { const f = l.world.water.wave(p.x, p.z), g = l.world.water.wave(p.x + 2, p.z + 2); p.y = 0.5 * f + l.car.draft; l.car.body.rotation.set(g * 0.12, 0, (f - g) * 0.14); } l.cam.position.set(p.x + Math.sin(a) * r, p.y + (wide ? 1.35 : 1.9), p.z + Math.cos(a) * r); l.cam.lookAt(p.x + sx, p.y + (wide ? 0.72 : 0.55), p.z + sz);
     l.world.update(p.x, p.y, p.z, l.at, dt); if (l.fall) l.fall(dt, l.cam, l.ren.domElement.height / (2 * Math.tan((l.cam.fov * Math.PI) / 360))); l.world.reflect(l.cam, l.at);
     if (l.tn) l.post.render(l.ren, l.world.scene, l.cam); else if (l.post) { l.post.u.blur.value = 0; l.post.u.vig.value = 0.26; l.post.render(l.world.scene, l.cam); } else l.ren.render(l.world.scene, l.cam);
   }
@@ -137,7 +140,7 @@ const RR = (() => {
   function on(d) {
     if (d.a === 'ok' || d.a === 'no') return toast(d.t);
     if (d.a !== 'inv' || G || Kart.alive() || S.blocked.has(d.uid) || !M.courseOf(d.course)) return;
-    if (inv) inv.remove(); const e = inv = h('div', { class: 'kl-inv rr-i', role: 'alert' }, avatar('dm', d.uid, d.nick, 44), h('div', null, h('b', null, `${d.nick} 님의 도전장`), h('i', null, `레이서 R · ${M.courseOf(d.course).name} · ${M.fmt(d.ms)} 깨 보기`)), h('span', null, h('button', { type: 'button', class: 'no', onclick: () => e.remove() }, '다음에'), h('button', { type: 'button', class: 'yes', onclick: () => { e.remove(); for (const X of [Pop, FC, Sky, KartLobby]) try { X.close(); } catch { /* */ } CFG.course = d.course; save(); rival = { uid: d.uid, nick: d.nick, ms: d.ms, course: d.course }; if (root) menu(); else open(); } }, '도전하기')));
+    if (inv) inv.remove(); const e = inv = h('div', { class: 'kl-inv rr-i', role: 'alert' }, avatar('dm', d.uid, d.nick, 44), h('div', null, h('b', null, `${d.nick} 님의 도전장`), h('i', null, `레이서 R${M.courseOf(d.course).boat ? ' 보트' : ''} · ${M.courseOf(d.course).name} · ${M.fmt(d.ms)} 깨 보기`)), h('span', null, h('button', { type: 'button', class: 'no', onclick: () => e.remove() }, '다음에'), h('button', { type: 'button', class: 'yes', onclick: () => { e.remove(); for (const X of [Pop, FC, Sky, KartLobby]) try { X.close(); } catch { /* */ } pickCourse(d.course); rival = { uid: d.uid, nick: d.nick, ms: d.ms, course: d.course }; if (root) menu(); else open(); } }, '도전하기')));
     document.body.append(e); setTimeout(() => e.remove(), 25000);
   }
 
@@ -163,10 +166,12 @@ const RR = (() => {
     const tn = toonOf(T, low), world = L.W.build(THREE, renderer, M, T, low, tn); renderer.toneMappingExposure = world.K.expo;
     const camera = new THREE.PerspectiveCamera(62, 1, 0.06, 3000), scene = world.scene;
     const kind = T.def.sky, mine = L.C.carMesh(THREE, car, paint, { low, snow: kind === 'snow' }); scene.add(mine.g); if (world.K.neon) mine.red = L.F.tailGlow(THREE, mine.g, mine.K); L.F.beams(THREE, mine.g, mine.K, low, world.K.head != null ? world.K.head : kind === 'dusk' ? 0.55 : 0);
+    if (T.boat) L.R.dress(THREE, mine, { no: NO.me, low, wing: !car.spoiler });
     const cock = L.C.cockpit(THREE, car, paint); cock.g.visible = false; mine.body.parent.add(cock.g); if (tn) tn.obj(mine.g);
     const sI = T.startI - 3;
     G = { T, car, paint, low, P: PH.make(car), c: PH.fresh(T.X[sI], T.Z[sI], T.H[sI]), y: T.Y[sI], renderer, camera, scene, world, mine, cock, wrap, keys: {}, ghostRec: [], splits: [], idx: sI, maxIdx: sI, cornerNext: 0, phase: 'count', t0: 0, last: now(), acc: 0, time: 0, cam: CAMS.some((q) => q[0] === CFG.cam) ? CFG.cam : 'chase', tilt: 0, shake: 0, hit: 0, wrongT: 0, dr: { pts: 0, t: 0, idle: 0, mul: 1, total: 0 } };
-    G.tn = tn; G.puffs = tn ? tn.puffs(scene) : null; G.post = tn ? tn.post() : low ? null : L.F.post(THREE, renderer); G.fx = L.F.particles(THREE, scene, low, kind === 'dusk' ? 0xffd6c4 : kind === 'snow' ? 0xffeee6 : 0xffffff); G.kick2 = { snow: 1, canyon: 1, city: 1, spring: 1 }[kind] ? kind : null; G.fall = L.F.weather(THREE, scene, kind, low); if (G.post && !tn) G.post.look(world); G.wind = L.F.wind(THREE, scene, low); G.skid = L.F.skids(THREE, scene, kind === 'snow');
+    G.boat = T.boat; if (G.boat) { G.spray = L.R.spray(THREE, scene, low, tn); rivals(sI); }
+    G.tn = tn; G.puffs = tn ? tn.puffs(scene) : null; G.post = tn ? tn.post() : low ? null : L.F.post(THREE, renderer); G.fx = L.F.particles(THREE, scene, low, kind === 'dusk' ? 0xffd6c4 : kind === 'snow' ? 0xffeee6 : 0xffffff); G.kick2 = { snow: 1, canyon: 1, city: 1, spring: 1 }[kind] ? kind : null; if (G.boat) G.y = mine.draft; G.fall = L.F.weather(THREE, scene, kind, low); if (G.post && !tn) G.post.look(world); G.wind = L.F.wind(THREE, scene, low); G.skid = L.F.skids(THREE, scene, kind === 'snow');
     wrap.replaceChildren(renderer.domElement);
     renderer.domElement.className = 'rr-cv';
     hud();
@@ -235,8 +240,8 @@ const RR = (() => {
   function resetCar() {
     if (!G || G.phase !== 'race') return;
     const T = G.T, i = clamp(G.idx, 2, T.N - 3);
-    G.c = PH.fresh(T.X[i], T.Z[i], T.H[i]); G.camYaw = null; G.dr.pts = 0;
-    flash('도로로 돌아왔어요', 900);
+    G.c = PH.fresh(T.X[i], T.Z[i], T.H[i]); G.camYaw = null; G.dr.pts = 0; if (G.boat) G.world.water.clear();
+    flash(G.boat ? '강 가운데로 돌아왔어요' : '도로로 돌아왔어요', 900);
   }
   function quitAsk() { if (!G) return; if (G.phase === 'done' || confirm('달리기를 그만두고 메뉴로 갈까요?')) menu(); }
 
@@ -246,7 +251,7 @@ const RR = (() => {
     try {
       const r = await api(`/api/rr/ghost?course=${G.T.id}&who=${vs ? vs.uid : CFG.ghost}`);
       if (!G || !r.ghost) return;
-      const gm = L.C.carMesh(THREE, M.carOf(r.car), r.paint || M.carOf(r.car).color, { ghost: true });
+      const gm = L.C.carMesh(THREE, M.carOf(r.car), r.paint || M.carOf(r.car).color, { ghost: true }); if (G.boat) L.R.dress(THREE, gm, { low: true, wing: !M.carOf(r.car).spoiler });
       G.scene.add(gm.g);
       G.ghost = { data: r.ghost, ms: r.ms, mesh: gm, idx: G.T.startI, name: r.userId === S.me.id ? '내 최고 기록' : r.nickname };
       // 고스트가 굽이를 빠져나간 시간 (구간 기록 비교용)
@@ -272,7 +277,7 @@ const RR = (() => {
       h('div', { class: 'rr-tr' }, H.count, h('div', { class: 'rr-pb' }, H.prog),
         h('div', { class: 'rr-tools' },
           h('button', { type: 'button', title: '카메라 (C)', onclick: (e) => { e.currentTarget.blur(); cycleCam(); } }, '📷'),
-          h('button', { type: 'button', title: '도로로 돌아가기 (R)', onclick: (e) => { e.currentTarget.blur(); resetCar(); } }, '↺'),
+          h('button', { type: 'button', title: G.boat ? '강 가운데로 (R)' : '도로로 돌아가기 (R)', onclick: (e) => { e.currentTarget.blur(); resetCar(); } }, '↺'),
           h('button', { type: 'button', title: '메뉴 (Esc)', onclick: (e) => { e.currentTarget.blur(); quitAsk(); } }, '≡'))),
       H.map, h('div', { class: 'rr-dash' }, H.rpm, h('div', { class: 'rr-dr' }, H.gear, h('div', { class: 'rr-sp' }, H.spd, h('span', null, 'km/h')))),
       H.drift, H.lights, H.msg, H.pop);
@@ -305,12 +310,12 @@ const RR = (() => {
     let hit = 0, shifted = 0; G.acc += dt;
     while (G.acc >= 1 / 120) {
       const s = 1 / 120, n = M.nearest(T, c.x, c.z, G.idx, 12), i = clamp(n.i, 0, T.N - 2), bit = n.lat > 0 ? 1 : 2, v = Math.abs(c.vx); G.idx = n.i;
-      const curb = Math.abs(n.lat) > M.HALF - 1.55 && (G.world.curb[i] & bit) ? 1 : 0, m = i * M.STEP + v * G.acc; G.curb = curb; G.run = (G.run || 0) + v * s;
+      const curb = !G.boat && Math.abs(n.lat) > M.HALF - 1.55 && (G.world.curb[i] & bit) ? 1 : 0, m = i * M.STEP + v * G.acc; G.curb = curb; G.run = (G.run || 0) + v * s;
       const bump = (wob(G.run * 0.55) * 0.3 + wob(G.run * 2.1) * 0.16 + (curb ? wob(G.run * 9) * 0.75 : 0)) * clamp(v / 22, 0, 1); void m;
       inp.steer = PH.steer(c, want, s, analog);
-      PH.step(G.P, c, inp, s, { grade: Math.atan2(T.Y[i + 1] - T.Y[i], M.STEP), bump, mu: T.mu });
+      if (G.boat) PH.boatStep(G.P, c, inp, s, {}); else PH.step(G.P, c, inp, s, { grade: Math.atan2(T.Y[i + 1] - T.Y[i], M.STEP), bump, mu: T.mu });
       if (c.shifted) { shifted = c.shifted; c.shifted = 0; }
-      hit = Math.max(hit, PH.wall(M, T, c, G.idx, s)); G.acc -= s;
+      hit = Math.max(hit, PH.wall(M, T, c, G.idx, s)); G.acc -= s; if (G.boat) hit = Math.max(hit, botStep(s, racing || G.phase === 'done'));
     }
     const spd = Math.hypot(c.vx, c.vy), i0 = clamp(G.idx, 0, T.N - 2);
     if (racing) {
@@ -327,9 +332,9 @@ const RR = (() => {
     }
     // 높이·기울기는 도로를 따라가요
     const roadY = (x, z, i) => { i = clamp(i, 0, T.N - 2); return T.Y[i] + (T.Y[i + 1] - T.Y[i]) * clamp(((x - T.X[i]) * Math.sin(T.H[i]) + (z - T.Z[i]) * Math.cos(T.H[i])) / M.STEP, -0.5, 1.5); };
-    G.y = lerp(G.y, roadY(c.x, c.z, i0) + 0.02, 1 - Math.exp(-dt * 40));
+    if (G.boat) { floatOn(G.me || (G.me = { m: G.mine }), c, dt); G.y = G.me.y; } else G.y = lerp(G.y, roadY(c.x, c.z, i0) + 0.02, 1 - Math.exp(-dt * 40));
     const slope = Math.atan2(T.Y[Math.min(T.N - 1, i0 + 2)] - T.Y[Math.max(0, i0 - 2)], 4 * M.STEP) * Math.cos(angWrap(c.h - T.H[i0])); G.slope = lerp(G.slope || 0, slope, 1 - Math.exp(-dt * 14));
-    placeCar(c, inp, dt, spd);
+    placeCar(c, inp, dt, spd); if (G.boat) botDraw(dt);
     ghostTick(t, racing);
     effects(c, inp, dt, spd, hit, shifted);
     camera(c, inp, dt, spd);
@@ -338,34 +343,68 @@ const RR = (() => {
     if (G.tn) { const u = G.post.u; u.sp.value = fast * (inside ? 0.45 : 1); u.hit.value = G.hit; G.post.render(G.renderer, G.scene, G.camera); } else if (G.post) { const u = G.post.u; u.blur.value = fast * fast * (inside ? 0.05 : G.cam === 'chase' ? 0.12 : 0.15); u.vig.value = 0.24 + fast * 0.22; u.hit.value = G.hit; u.c.value.set(0.5, G.cam === 'chase' ? 0.5 : 0.52); G.post.render(G.scene, G.camera); } else G.renderer.render(G.scene, G.camera);
     hudTick(t, spd, c, fast);
   }
+  // ----- 🚤 보트 모드: 같이 달리는 로봇 보트 3대. 나는 맨 뒤(P4)에서 출발해요 -----
+  function rivals(sI) {
+    const T = G.T, cs = M.CARS.filter((c) => c.id !== G.car.id), use = [G.car, ...cs], cols = M.PAINTS.filter((p) => p !== G.paint && p !== 0x1E1F24);
+    G.bots = [0, 1, 2].map((k) => { const car = use[(k + 1) % use.length], paint = cols[(k * 3 + 1) % cols.length], i = sI + 5 + k * 4, lat = [4, -4, 2.5][k], m = L.C.carMesh(THREE, car, paint, { low: true }); L.R.dress(THREE, m, { no: NO.bots[k], low: G.low, wing: !car.spoiler }); G.scene.add(m.g);
+      return { m, car, paint, P: PH.make(G.car), // 성능은 내 보트와 똑같이 맞춰요 (어떤 보트를 골라도 해볼 만하게)
+         c: PH.fresh(T.X[i] + Math.cos(T.H[i]) * lat, T.Z[i] - Math.sin(T.H[i]) * lat, T.H[i]), i, lat, base: lat, pace: [0.9, 0.93, 0.965][k], seed: k * 2.3, end: 0 }; });
+    G.c.x += Math.cos(T.H[sI]) * -2.5; G.c.z -= Math.sin(T.H[sI]) * -2.5;
+  }
+  const progress = (c, i) => { const T = G.T; return i * M.STEP + (c.x - T.X[i]) * Math.sin(T.H[i]) + (c.z - T.Z[i]) * Math.cos(T.H[i]); };
+  function place() { const me = progress(G.c, G.idx); return 1 + G.bots.filter((b) => b.end || progress(b.c, b.i) > me).length; }
+  // 로봇도 나와 똑같은 규칙으로 움직여요. 너무 벌어지면 조금 기다려 주고, 뒤처지면 조금 서둘러요
+  function botStep(s, go) {
+    const T = G.T, c = G.c, me = progress(c, G.idx); let hit = 0;
+    for (const b of G.bots) {
+      const gap = progress(b.c, b.i) - me; b.lat = b.base * 0.7 + Math.sin(G.time * 0.23 + b.seed) * 3.2; let lat = b.lat;
+      for (const o of [G, ...G.bots]) if (o !== b) { const d = progress(o.c, o === G ? G.idx : o.i) - progress(b.c, b.i); if (d > -4 && d < 16) { const ol = M.nearest(T, o.c.x, o.c.z, o === G ? G.idx : o.i, 6).lat; if (Math.abs(ol - lat) < 3) lat = clamp(ol + (lat >= ol ? 3.4 : -3.4), -T.half + 3, T.half - 3); } }
+      b.tl = lerp(b.tl == null ? b.base : b.tl, lat, 1 - Math.exp(-s * 1.4)); const inp = go ? PH.boatBot(M, T, b.c, b.i, b.tl, G.car.id) : { steer: 0, thr: 0, brk: 0, assist: true }; if (b.end) { inp.thr = 0; inp.brk = 0.25; }
+      PH.boatStep(b.P, b.c, inp, s, { pace: b.pace * (gap > 70 ? 0.9 : gap > 30 ? 0.965 : gap < -35 ? 1.05 : 1) }); PH.wall(M, T, b.c, b.i, s); b.i = M.nearest(T, b.c.x, b.c.z, b.i, 12).i; if (!b.end && b.i >= T.finishI) b.end = G.time;
+    }
+    // 배끼리 부딪히면 서로 밀려나요 (앞뒤 두 개의 동그라미로 재요)
+    const all = [G, ...G.bots]; for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { const A = all[i].c, B = all[j].c; if (Math.hypot(A.x - B.x, A.z - B.z) > 6) continue; for (const p of [1.15, -1.15]) for (const q of [1.15, -1.15]) { const dx = B.x + Math.sin(B.h) * q - A.x - Math.sin(A.h) * p, dz = B.z + Math.cos(B.h) * q - A.z - Math.cos(A.h) * p, d = Math.hypot(dx, dz) || 0.01, o = 2.15 - d; if (o <= 0) continue; const nx = dx / d, nz = dz / d; for (const [C, sg] of [[A, -1], [B, 1]]) { C.x += nx * o * 0.5 * sg; C.z += nz * o * 0.5 * sg; } const V = (C) => [Math.sin(C.h) * C.vx + Math.cos(C.h) * C.vy, Math.cos(C.h) * C.vx - Math.sin(C.h) * C.vy], va = V(A), vb = V(B), rel = (va[0] - vb[0]) * nx + (va[1] - vb[1]) * nz; if (rel > 0) { for (const [C, v, sg] of [[A, va, -1], [B, vb, 1]]) { const x = v[0] + nx * rel * 0.62 * sg, z = v[1] + nz * rel * 0.62 * sg; const f = Math.sin(C.h) * x + Math.cos(C.h) * z; C.vx = Math.abs(nx * Math.sin(C.h) + nz * Math.cos(C.h)) < 0.75 ? Math.max(f, C.vx) : f; /* 옆으로 스치면 안 느려져요 */ C.vy = Math.cos(C.h) * x - Math.sin(C.h) * z; } if (i === 0) hit = Math.max(hit, rel); } } }
+    return hit;
+  }
+  // 물결을 타고 오르내리고 기울어요: 뱃머리·꽁무니·양옆의 물 높이를 재요
+  function floatOn(o, c, dt) {
+    const w = G.world.water, sn = Math.sin(c.h), cs = Math.cos(c.h), at = (x, z) => w.wave(c.x + sn * z + cs * x, c.z + cs * z - sn * x), a = at(0, 1.8), b = at(0, -1.8), l = at(0.9, 0), r = at(-0.9, 0), f = clamp(Math.abs(c.vx) / 30, 0, 1), k = 1 - Math.exp(-dt * 9);
+    o.y = lerp(o.y == null ? o.m.draft : o.y, (a + b + l + r) / 4 + o.m.draft + 0.16 * f + Math.abs(wob(G.time * 5.3 + c.x * 0.01)) * 0.05 * f, k); o.p = lerp(o.p || 0, -(a - b) / 3.6 * (0.9 + f * 0.6) - wob(G.time * 4.1) * 0.016 * f, k); o.r = lerp(o.r || 0, (l - r) / 1.8 * 0.6 + wob(G.time * 3.3 + 2) * 0.012 * f, k);
+  }
+  function botDraw(dt) {
+    const w = G.world.water, tr = (k, c) => w.trail(k, c.x, c.z, c.h, Math.max(0, Math.hypot(c.vx, c.vy) - 1)); tr(0, G.c);
+    G.bots.forEach((b, k) => { floatOn(b, b.c, dt); b.m.g.position.set(b.c.x, b.y, b.c.z); b.m.g.rotation.set(0, b.c.h, 0, 'YXZ'); b.m.body.rotation.set(b.c.pit + b.p, 0, b.c.roll + b.r); tr(k + 1, b.c); });
+  }
   function ghostTick(t, racing) {
     if (!G.ghost || !(racing || G.phase === 'done')) return;
     const T = G.T, c = G.c, gd = G.ghost.data, ft = (G.phase === 'done' ? G.endMs : t - G.t0) / M.GHOST_DT, a = gd[Math.min(gd.length - 1, Math.floor(ft))], b = gd[Math.min(gd.length - 1, Math.floor(ft) + 1)], f = ft - Math.floor(ft);
     const gx = lerp(a[0], b[0], f) / 10, gz = lerp(a[1], b[1], f) / 10, gh = a[2] / 100 + angWrap(b[2] / 100 - a[2] / 100) * f, i = (G.ghost.idx = M.nearest(T, gx, gz, G.ghost.idx, 40).i), gm = G.ghost.mesh.g;
-    gm.position.set(gx, T.Y[i] + 0.02, gz); gm.rotation.set(-Math.atan2(T.Y[Math.min(T.N - 1, i + 1)] - T.Y[Math.max(0, i - 1)], 2 * M.STEP), gh, 0, 'YXZ'); gm.visible = Math.hypot(gx - c.x, gz - c.z) > (G.cam === 'chase' ? 1.5 : 4.5); G.ghost.at = [gx, gz];
+    gm.position.set(gx, G.boat ? G.world.water.wave(gx, gz) + G.ghost.mesh.draft : T.Y[i] + 0.02, gz); gm.rotation.set(-Math.atan2(T.Y[Math.min(T.N - 1, i + 1)] - T.Y[Math.max(0, i - 1)], 2 * M.STEP), gh, 0, 'YXZ'); gm.visible = Math.hypot(gx - c.x, gz - c.z) > (G.cam === 'chase' ? 1.5 : 4.5); G.ghost.at = [gx, gz];
   }
   // 연기 · 자국 · 불꽃 · 배기 불 · 소리
   function effects(c, inp, dt, spd, hit, shifted) {
     const sn = Math.sin(c.h), cs = Math.cos(c.h), W = (x, z) => [c.x + sn * z + cs * x, c.z + cs * z - sn * x], vel = [sn * c.vx + cs * c.vy, cs * c.vx - sn * c.vy], fxOn = G.low ? 0.4 : 1;
     const rear = spd > 4 ? clamp((Math.abs(c.slipR) - 0.11) * 6, 0, 1) + (inp.hb && spd > 5 ? 0.55 : 0) + clamp(c.spin - 0.25, 0, 0.5) : inp.thr ? clamp(c.spin, 0, 0.6) : 0, brk = inp.brk && c.vx > 14 && !inp.thr && G.phase === 'race' ? 0.22 : 0, front = spd > 6 ? clamp((Math.abs(c.slipF) - 0.14) * 4, 0, 0.6) : 0;
-    G.mine.wheels.forEach((w, k) => { const p = W(w.pivot.position.x, w.pivot.position.z), a = clamp((w.front ? front : rear) + brk, 0, 1); if (G.kick2 && spd > 7 && !(G.world.inLake(G.idx) && G.idx % 40 > 14)) { const n = clamp(spd / 34, 0.2, 1) * (w.front ? 0.35 : 1) + clamp(Math.abs(c.slipR) * 3, 0, 1) * (w.front ? 0 : 0.8), side = G.kick2 === 'canyon' ? clamp((Math.abs(M.nearest(G.T, p[0], p[1], G.idx, 6).lat) - 2.6) / 1.4, 0.12, 1) : 1; if (G.puffs) { if (Math.random() < n * side * 16 * dt * fxOn) G.puffs.put([p[0], G.y + 0.12, p[1]], vel, 0.45 + n * 0.35); } else if (Math.random() < n * side * 46 * dt * fxOn) G.fx.kick([p[0], G.y + 0.16, p[1]], vel, clamp(0.35 + n * 0.5, 0.35, 1) * side, G.kick2); }
+    if (G.boat) { const [w, hh] = [G.renderer.domElement.width, G.renderer.domElement.height]; const on = G.low ? 0.32 : 1; L.R.splash(G.fx, G.spray, G.puffs, { x: c.x, z: c.z, h: c.h, y: G.y - G.mine.draft, vx: c.vx, vy: c.vy, w: c.w }, dt, on); for (const b of G.bots) { const d = Math.hypot(b.c.x - c.x, b.c.z - c.z); if (d < 70) L.R.splash(G.fx, G.spray, G.puffs, { x: b.c.x, z: b.c.z, h: b.c.h, y: 0, vx: b.c.vx, vy: b.c.vy, w: b.c.w }, dt, on * (d < 28 ? 0.6 : 0.3)); } G.spray.tick(dt, w, hh); }
+    else G.mine.wheels.forEach((w, k) => { const p = W(w.pivot.position.x, w.pivot.position.z), a = clamp((w.front ? front : rear) + brk, 0, 1); if (G.kick2 && spd > 7 && !(G.world.inLake(G.idx) && G.idx % 40 > 14)) { const n = clamp(spd / 34, 0.2, 1) * (w.front ? 0.35 : 1) + clamp(Math.abs(c.slipR) * 3, 0, 1) * (w.front ? 0 : 0.8), side = G.kick2 === 'canyon' ? clamp((Math.abs(M.nearest(G.T, p[0], p[1], G.idx, 6).lat) - 2.6) / 1.4, 0.12, 1) : 1; if (G.puffs) { if (Math.random() < n * side * 16 * dt * fxOn) G.puffs.put([p[0], G.y + 0.12, p[1]], vel, 0.45 + n * 0.35); } else if (Math.random() < n * side * 46 * dt * fxOn) G.fx.kick([p[0], G.y + 0.16, p[1]], vel, clamp(0.35 + n * 0.5, 0.35, 1) * side, G.kick2); }
       G.skid(k, p[0], G.y + Math.tan(G.slope) * w.pivot.position.z - 0.01, p[1], c.h, G.kick2 === 'snow' && !G.world.inLake(G.idx) ? Math.max(a, 0.6) : a); if (G.puffs) { if (!w.front && a > 0.3 && Math.random() < a * 24 * dt * fxOn) G.puffs.put([p[0], G.y + 0.2, p[1]], vel, 0.7 + a * 0.5); } else if (!w.front && G.kick2 !== 'snow' && a > 0.3 && Math.random() < a * 60 * dt * fxOn) G.fx.smoke([p[0], G.y + 0.22, p[1]], vel, clamp(a, 0.35, 1)); });
     if (G.curb && spd > 12 && Math.random() < 25 * dt * fxOn) { const s = M.nearest(G.T, c.x, c.z, G.idx, 8).lat > 0 ? 1 : -1, p = W(s * 0.9, -1.2); G.fx.dust([p[0], G.y + 0.15, p[1]], vel); }
-    if (c.wallS && hit > 0.25 && spd > 5) { const h0 = G.T.H[G.idx], lx = Math.cos(h0) * c.wallS, lz = -Math.sin(h0) * c.wallS, n = Math.min(14, 2 + hit * 2) * fxOn; for (let i = 0; i < n; i++) { const z = Math.random() * 3 - 1.2; G.fx.spark([c.x + lx * 0.95 + Math.sin(h0) * z, G.y + 0.45 + Math.random() * 0.25, c.z + lz * 0.95 + Math.cos(h0) * z], vel); } }
+    if (G.boat && c.wallS && hit > 1.5 && G.phase !== 'count') { const h0 = G.T.H[G.idx], lx = Math.cos(h0) * c.wallS, lz = -Math.sin(h0) * c.wallS; for (let i = 0; i < 26 * fxOn; i++) G.spray.put(c.x + lx + Math.sin(h0) * (Math.random() * 3 - 1.5), 0.2, c.z + lz + Math.cos(h0) * (Math.random() * 3 - 1.5), vel[0] * 0.5 - lx * Math.random() * 4, 2 + Math.random() * 4, vel[1] * 0.5 - lz * Math.random() * 4, 0.7, 0.04); }
+    if (!G.boat && c.wallS && hit > 0.25 && spd > 5) { const h0 = G.T.H[G.idx], lx = Math.cos(h0) * c.wallS, lz = -Math.sin(h0) * c.wallS, n = Math.min(14, 2 + hit * 2) * fxOn; for (let i = 0; i < n; i++) { const z = Math.random() * 3 - 1.2; G.fx.spark([c.x + lx * 0.95 + Math.sin(h0) * z, G.y + 0.45 + Math.random() * 0.25, c.z + lz * 0.95 + Math.cos(h0) * z], vel); } }
     if (hit > 1.5) { G.shake = Math.max(G.shake, Math.min(1, hit / 11)); G.hit = Math.min(1, hit / 9); if (G.au && !(G.hitAt > G.time - 0.18)) { G.hitAt = G.time; G.au.hit(hit / 12, 500); } if (hit > 3 && navigator.vibrate) try { navigator.vibrate(30); } catch { /* */ } if (hit > 2.5) endDrift(true); }
     G.hit = Math.max(0, G.hit - dt * 2.2);
-    if ((shifted === 1 && c.rpm > 5200) || (G.lift && c.rpm > 5600 && !inp.thr)) { for (const p of G.mine.pipes) { const q = W(p[0], p[2]); G.fx.flame([q[0], G.y + p[1] + 0.04, q[1]], [vel[0] * 0.97, vel[1] * 0.97]); } if (G.au) G.au.pop(); if (shifted) G.kick = 1; }
+    if (!G.boat && (shifted === 1 && c.rpm > 5200) || (G.lift && c.rpm > 5600 && !inp.thr)) { for (const p of G.mine.pipes) { const q = W(p[0], p[2]); G.fx.flame([q[0], G.y + p[1] + 0.04, q[1]], [vel[0] * 0.97, vel[1] * 0.97]); } if (G.au) G.au.pop(); if (shifted) G.kick = 1; }
     G.lift = inp.thr > 0;
     if (G.puffs) G.puffs.tick(dt);
     G.fx.tick(dt, G.renderer.domElement.height / (2 * Math.tan((G.camera.fov * Math.PI) / 360)));
     G.wind(dt, G.camera, [vel[0] || sn, 0, vel[1] || cs], G.cam === 'cockpit' || G.tn ? 0 : spd);
     // 드리프트 점수 (재미로 보는 점수예요. 기록에는 상관없어요)
-    if (hit > 0) G.rub = G.time; const d = G.dr, on = !(G.rub > G.time - 0.25) && G.phase === 'race' && spd > 9 && Math.abs(c.beta) > 0.13 && Math.abs(c.beta) < 1.2; if (on) { d.t += dt; d.idle = 0; d.pts += dt * spd * Math.abs(c.beta) * 38 * d.mul; d.mul = Math.min(5, 1 + Math.floor(d.t / 1.3)); } else if (d.pts) { d.idle += dt; if (d.idle > 1.1) endDrift(false); }
-    if (G.au) { const thr = inp.thr || (G.phase === 'count' && G.keys.up) ? 1 : 0, rpm = (G.rpm = G.phase === 'count' ? lerp(G.rpm || 950, G.keys.up ? 6300 : 950, 1 - Math.exp(-dt * 7)) : c.rpm); G.au.tick({ rpm, thr, cut: c.cut > 0, spd, skid: clamp(rear + front * 0.8 + brk, 0, 1) * clamp(spd / 14, 0, 1), curb: G.curb ? clamp(spd / 25, 0, 1) : 0 }); } else G.rpm = c.rpm;
+    if (hit > 0) G.rub = G.time; const d = G.dr, on = !(G.rub > G.time - 0.25) && G.phase === 'race' && spd > 9 && Math.abs(c.beta) > (G.boat ? 0.3 : 0.13) && Math.abs(c.beta) < 1.2; if (on) { d.t += dt; d.idle = 0; d.pts += dt * spd * Math.abs(c.beta) * 38 * d.mul; d.mul = Math.min(5, 1 + Math.floor(d.t / 1.3)); } else if (d.pts) { d.idle += dt; if (d.idle > 1.1) endDrift(false); }
+    if (G.au) { const thr = inp.thr || (G.phase === 'count' && G.keys.up) ? 1 : 0, rpm = (G.rpm = G.phase === 'count' ? lerp(G.rpm || 950, G.keys.up ? 6300 : 950, 1 - Math.exp(-dt * 7)) : c.rpm); G.au.tick({ rpm, thr, cut: c.cut > 0, spd, skid: G.boat ? 0 : clamp(rear + front * 0.8 + brk, 0, 1) * clamp(spd / 14, 0, 1), curb: G.curb ? clamp(spd / 25, 0, 1) : 0, water: G.boat ? clamp(spd / 30, 0, 1) * (1 + Math.min(0.8, Math.abs(c.beta) * 2)) : 0 }); } else G.rpm = c.rpm;
   }
   function endDrift(bad) { const d = G.dr; if (d.pts > 150) { if (bad) flash('드리프트 끊김!', 900, 'slow'); else { d.total += d.pts; flash(`드리프트 +${Math.round(d.pts).toLocaleString()}`, 1300, 'fast'); } } d.pts = d.t = d.idle = 0; d.mul = 1; }
   function placeCar(c, inp, dt, spd) {
-    const cm = G.mine; cm.g.position.set(c.x, G.y, c.z); cm.g.rotation.set(-G.slope, c.h, 0, 'YXZ');
+    const cm = G.mine; cm.g.position.set(c.x, G.y, c.z); cm.g.rotation.set(-G.slope, c.h, 0, 'YXZ'); if (G.boat) { cm.body.rotation.set(c.pit + G.me.p, 0, c.roll + G.me.r); cm.body.position.y = 0; G.cock.hub.rotation.z = lerp(G.cock.hub.rotation.z, -c.sv * 1.3, 1 - Math.exp(-dt * 18)); cm.mats.tail.color.setRGB(...(inp.brk ? [3.6, 0.14, 0.09] : [1.5, 0.05, 0.04])); return; }
     cm.body.rotation.set(c.pit, 0, c.roll); cm.body.position.y = c.hv;
     for (const w of cm.wheels) { w.spin.rotation.x += (c.vx * dt) / cm.K.wheel * (!w.front && inp.hb && spd > 4 ? 0.05 : 1); w.pivot.position.y = w.y + clamp(-c.hv * 0.4 - c.roll * w.s * 0.25, -0.03, 0.03); if (w.front) w.pivot.rotation.y = c.delta || 0; }
     const st = clamp(c.sv * 1.05 + (c.delta || 0) * 1.3, -1.9, 1.9); G.cock.hub.rotation.z = lerp(G.cock.hub.rotation.z, -st, 1 - Math.exp(-dt * 18));
@@ -374,18 +413,18 @@ const RR = (() => {
   const V = () => (V.a || (V.a = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Euler(0, 0, 0, 'YXZ'), new THREE.Quaternion()]));
   function camera(c, inp, dt, spd) {
     const cam = G.camera, cm = G.mine, [p, look, up, eu, q] = V(), f = clamp(spd / 68, 0, 1), mode = G.cam, was = G.camWas; G.camWas = mode; if (was !== mode) G.wrap.classList.toggle('in-car', mode === 'cockpit');
-    const inside = mode === 'cockpit', bump = mode === 'bumper'; G.cock.g.visible = inside; cm.body.visible = !inside && !bump; for (const w of cm.wheels) w.pivot.visible = cm.body.visible;
+    const inside = mode === 'cockpit', bump = mode === 'bumper'; G.cock.g.visible = inside; cm.body.visible = !inside && !bump; for (const w of cm.wheels) w.pivot.visible = cm.body.visible && !G.boat;
     // 흔들림: 평소에는 아주 조금, 노면이 거칠면 가끔 툭툭, 부딪히면 크게
     G.shake = Math.max(0, G.shake - dt * 2.4); G.kick = Math.max(0, (G.kick || 0) - dt * 5); const s = G.run || 0, burst = Math.max(0, wob(s * 0.031) - 0.25) * 1.6, am = (f * f * (0.35 + burst) + (G.curb ? 0.9 * clamp(spd / 20, 0, 1) : 0)) * (mode === 'chase' ? 0.5 : inside ? 0.6 : 1) + G.shake * 3, tt = G.time;
     const sx = wob(tt * 31) * am * 0.0042, sy = wob(tt * 37 + 5) * am * 0.0048, sr = wob(tt * 23 + 9) * am * 0.0028;
     let fov;
     if (mode === 'chase') {
       const vdir = spd > 4 && c.vx > 0 ? c.h + clamp(Math.atan2(c.vy, c.vx), -0.9, 0.9) : c.h; // 차가 실제로 가는 쪽을 봐서 드리프트 각도가 보여요
-      if (was !== mode || G.camYaw == null) { G.camYaw = c.h; G.camD = 5.3; }
-      G.camYaw += angWrap(lerp(c.h, vdir, 0.6) - G.camYaw) * (1 - Math.exp(-dt * 6.5)); G.camD = lerp(G.camD, 5.9 + f * 0.7 + clamp(c.ax / 9.8, -0.9, 0.7) * 0.75, 1 - Math.exp(-dt * 5));
-      const a = G.camYaw + c.w * 0.05, d = G.camD, y = 1.78 - f * 0.2, sl = Math.tan(G.slope); p.set(c.x - Math.sin(a) * d, G.y + y - sl * d, c.z - Math.cos(a) * d);
-      const nb = M.nearest(G.T, p.x, p.z, G.idx, 14), lim = M.HALF + 0.15; if (Math.abs(nb.lat) > lim) { const o = Math.abs(nb.lat) - lim, sg = Math.sign(nb.lat), hh = G.T.H[nb.i]; p.x -= Math.cos(hh) * sg * o; p.z += Math.sin(hh) * sg * o; } p.y = Math.max(p.y, G.T.Y[nb.i] + 0.9);
-      const la = 7 + f * 5; look.set(c.x + Math.sin(a) * la + Math.cos(a) * c.w * 0.5, G.y + 0.2 + sl * la, c.z + Math.cos(a) * la - Math.sin(a) * c.w * 0.5); fov = 56 + f * 25; G.lean = lerp(G.lean || 0, clamp((c.vx * c.w) / 9.8, -1, 1) * 0.022, 1 - Math.exp(-dt * 4));
+      if (was !== mode || G.camYaw == null) { G.camYaw = c.h; G.camD = G.boat ? 7 : 5.3; }
+      G.camYaw += angWrap(lerp(c.h, vdir, 0.6) - G.camYaw) * (1 - Math.exp(-dt * 6.5)); G.camD = lerp(G.camD, (G.boat ? 7.3 : 5.9) + f * 0.7 + clamp(c.ax / 9.8, -0.9, 0.7) * 0.75, 1 - Math.exp(-dt * 5));
+      const a = G.camYaw + c.w * 0.05, d = G.camD, y = G.boat ? 2.95 : 1.78 - f * 0.2, sl = Math.tan(G.slope); p.set(c.x - Math.sin(a) * d, G.y + y - sl * d, c.z - Math.cos(a) * d);
+      const nb = M.nearest(G.T, p.x, p.z, G.idx, 14), lim = G.T.half + 0.15; if (Math.abs(nb.lat) > lim) { const o = Math.abs(nb.lat) - lim, sg = Math.sign(nb.lat), hh = G.T.H[nb.i]; p.x -= Math.cos(hh) * sg * o; p.z += Math.sin(hh) * sg * o; } p.y = Math.max(p.y, G.T.Y[nb.i] + 0.9);
+      const la = G.boat ? 9 : 7 + f * 5; look.set(c.x + Math.sin(a) * la + Math.cos(a) * c.w * 0.5, G.y + (G.boat ? 0.35 : 0.2) + sl * la, c.z + Math.cos(a) * la - Math.sin(a) * c.w * 0.5); fov = 56 + f * 25; G.lean = lerp(G.lean || 0, clamp((c.vx * c.w) / 9.8, -1, 1) * 0.022, 1 - Math.exp(-dt * 4));
     } else {
       const K = cm.K; if (inside) { p.set(...G.cock.eye); look.set(...G.cock.look); p.x += clamp((c.ay || 0) / 9.8, -1, 1) * -0.03; p.z -= clamp(c.ax / 9.8, -1, 1) * 0.035; } else if (bump) { p.set(0, 0.54, K.zf + 0.02); look.set(0, 0.62, 14); } else { p.set(0, G.car.id === 'volt' ? 1.27 : G.car.id === 'atlas' ? 1.05 : 1.14, 0.98); look.set(0, 0.72, 14); }
       eu.set(c.pit * (inside ? 0.6 : 1), 0, c.roll * (inside ? 0.45 : 0.8)); q.setFromEuler(eu); p.applyQuaternion(q); look.applyQuaternion(q); p.y += c.hv * (inside ? 0.7 : 1); look.y += c.hv;
@@ -396,10 +435,10 @@ const RR = (() => {
     fov = clamp(fov + (cam.aspect < 1 ? 14 : 0) - G.kick * 1.2, 40, 104); cam.fov = was !== mode ? fov : lerp(cam.fov, fov, 1 - Math.exp(-dt * 4)); cam.updateProjectionMatrix(); void inp;
   }
   // 굽이마다 '이 정도 속도면 돌아 나갈 수 있어요'
-  const safeV = (cn) => Math.sqrt(G.T.mu * 9.81 * G.car.rear * (cn.radius + 2.2));
+  const safeV = (cn) => G.boat ? PH.boatV(G.car, cn.radius * 0.9) : Math.sqrt(G.T.mu * 9.81 * G.car.rear * (cn.radius + 2.2));
   function hudTick(t, spd, c, fast) {
     const H = G.H, T = G.T, on = Math.round(clamp((G.rpm - 1200) / (PH.RED - 1200), 0, 1) * 20); if (H.on !== on) { H.on = on; [...H.rpm.children].forEach((e, i) => e.classList.toggle('on', i < on)); H.rpm.classList.toggle('red', on >= 19); }
-    const gear = c.vx < -0.5 ? 'R' : G.phase === 'count' ? 'N' : String(c.gear); if (G.cam === 'cockpit') G.cock.gauge(G.rpm, PH.RED, spd * 3.6, gear);
+    const gear = G.boat ? `P${G.done || place()}` : c.vx < -0.5 ? 'R' : G.phase === 'count' ? 'N' : String(c.gear); if (G.cam === 'cockpit') G.cock.gauge(G.rpm, PH.RED, spd * 3.6, gear);
     if (G.hudAt && t - G.hudAt < 50) return; G.hudAt = t;
     H.time.textContent = M.fmt(G.phase === 'race' ? t - G.t0 : G.phase === 'done' ? G.endMs : 0);
     H.spd.textContent = Math.round(spd * 3.6); H.gear.textContent = gear; if (!G.post) H.vig.style.opacity = (0.25 + fast * 0.6).toFixed(2);
@@ -410,7 +449,7 @@ const RR = (() => {
     if (cn && G.phase !== 'done') {
       const dist = Math.max(0, (cn.i0 - G.idx) * M.STEP), inC = G.idx >= cn.i0, nx = T.corners[G.cornerNext + 1], chain = nx && (nx.i0 - cn.i1) * M.STEP < 40, sv = safeV(cn), fastIn = cn.sev < 5 && spd > sv * 1.05 && (inC || dist < (spd * spd - sv * sv) / (2 * 8.2) + spd * 0.45);
       const key = [G.cornerNext, inC, fastIn].join(); if (H.key !== key) { H.key = key; H.note.className = 'rr-note s' + cn.sev + (inC ? ' in' : '') + (fastIn ? ' brk' : ''); H.dist = h('i'); fill(H.note, h('b', { class: cn.dir > 0 ? 'l' : 'r' }, cn.sev === 0 ? (cn.dir > 0 ? '↶' : '↷') : cn.dir > 0 ? '↰' : '↱'), h('span', null, h('em', null, fastIn ? '브레이크!' : `${cn.dir > 0 ? '왼쪽' : '오른쪽'} ${cn.sev === 0 ? '헤어핀' : cn.sev <= 2 ? '급커브' : cn.sev <= 4 ? '커브' : '완만한 커브'}`), H.dist), chain && h('span', { class: 'rr-chain' }, `→ 바로 ${nx.dir > 0 ? '왼쪽' : '오른쪽'}`)); }
-      H.dist.textContent = `${inC ? '굽이 안' : Math.round(dist) + 'm'}${cn.sev < 5 ? ` · ${Math.round((sv * 3.6) / 5) * 5}km/h 정도로` : ''}`;
+      H.dist.textContent = `${inC ? '굽이 안' : Math.round(dist) + 'm'}${cn.sev < 5 && !(G.boat && sv >= PH.boatOf(G.car).top) ? ` · ${Math.round((sv * 3.6) / 5) * 5}km/h 정도로` : ''}`;
     } else if (H.key !== 'x') { H.key = 'x'; fill(H.note); }
     H.msg.textContent = G.wrongT > 1 ? '⚠️ 거꾸로 가고 있어요!' : '';
     minimap(c);
@@ -418,18 +457,19 @@ const RR = (() => {
   function minimap(c) {
     const cv = G.H.map, x = cv.getContext('2d'), T = G.T, W = cv.width, sn = Math.sin(c.h), cs = Math.cos(c.h), z = 0.62, P = (px, pz) => { const dx = px - c.x, dz = pz - c.z; return [W / 2 - (dx * cs - dz * sn) * z, W * 0.72 - (dx * sn + dz * cs) * z]; };
     x.clearRect(0, 0, W, W); const a = Math.max(0, G.idx - 50), b = Math.min(T.N - 1, G.idx + 150); x.lineJoin = x.lineCap = 'round';
-    for (const [w, col] of [[15, 'rgba(8,10,16,.65)'], [8, '#f1f4fa']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); for (let i = a; i <= b; i += 2) { const q = P(T.X[i], T.Z[i]); if (i === a) x.moveTo(...q); else x.lineTo(...q); } x.stroke(); }
+    for (const [w, col] of [[G.boat ? 21 : 15, 'rgba(8,10,16,.65)'], [G.boat ? 14 : 8, G.boat ? '#58c4cf' : '#f1f4fa']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); for (let i = a; i <= b; i += 2) { const q = P(T.X[i], T.Z[i]); if (i === a) x.moveTo(...q); else x.lineTo(...q); } x.stroke(); }
     if (T.finishI <= b) { const q = P(T.X[T.finishI], T.Z[T.finishI]); x.fillStyle = '#ff4a4a'; x.beginPath(); x.arc(...q, 8, 0, 7); x.fill(); }
     if (G.ghost && G.ghost.at) { const q = P(...G.ghost.at); x.fillStyle = '#7fc0ff'; x.beginPath(); x.arc(...q, 7, 0, 7); x.fill(); }
+    if (G.bots) for (const b of G.bots) { const q = P(b.c.x, b.c.z); x.fillStyle = hex(b.paint); x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(...q, 6, 0, 7); x.fill(); x.stroke(); }
     x.fillStyle = '#ff4a3a'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(W / 2, W * 0.72 - 14); x.lineTo(W / 2 + 10, W * 0.72 + 10); x.lineTo(W / 2, W * 0.72 + 5); x.lineTo(W / 2 - 10, W * 0.72 + 10); x.closePath(); x.stroke(); x.fill();
   }
   async function finish(ms) {
-    G.phase = 'done'; G.endMs = ms;
+    if (G.boat) G.done = place(); G.phase = 'done'; G.endMs = ms;
     G.ghostRec.push([Math.round(G.c.x * 10), Math.round(G.c.z * 10), Math.round(G.c.h * 100)]); // 결승선을 넘은 순간도 남겨요
     const g = G, prevPb = G.pb;
     if (G.dr.pts) endDrift(false); const drift = Math.round(G.dr.total);
     flash('FINISH!', 2000, 'go');
-    const box = h('div', { class: 'rr-fin' }, h('h2', null, '🏁 완주!'), h('b', { class: 'rr-ft' }, M.fmt(ms)),
+    const box = h('div', { class: 'rr-fin' }, h('h2', null, g.boat ? `${['🥇', '🥈', '🥉', '🏁'][g.done - 1]} ${g.done}등으로 들어왔어요!` : '🏁 완주!'), h('b', { class: 'rr-ft' }, M.fmt(ms)),
       h('p', { class: 'rr-fs' }, prevPb ? (ms < prevPb ? `🎉 내 최고 기록! ${((prevPb - ms) / 1000).toFixed(3)}초 단축` : `내 최고보다 +${((ms - prevPb) / 1000).toFixed(3)}초`) : '첫 완주 기록이에요!'),
       drift > 0 && h('p', { class: 'rr-fs' }, `드리프트 점수 ${drift.toLocaleString()}`),
       h('p', { class: 'rr-fr' }, '기록 확인 중…'),

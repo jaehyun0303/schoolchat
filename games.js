@@ -234,7 +234,7 @@ module.exports = function createGames(d) {
       if (mine.length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
       if (m.kind === 'word' && await d.mutedLeft(convId, uid)) return err(uid, '침묵의 심판 중에는 끝말잇기를 열 수 없어요.');
       const g = { id: seq++, convId, type: m.kind, hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now() };
-      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)), ranked: !!m.ranked, team: !!m.team };
+      if (m.kind === 'kart') g.opt = { mode: m.mode === 'speed' ? 'speed' : 'item', track: Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0)), ranked: !!m.ranked, team: !!m.team, boat: !!m.boat && !m.ranked };
       if (m.kind === 'kart') await lookIn(g, uid);
       if (m.kind === 'spy') { g.opt = SpyMap.cleanOpt(m.opt); g.pos = {}; seatIn(g, uid); }
       games.set(g.id, g);
@@ -250,7 +250,7 @@ module.exports = function createGames(d) {
       const mine = open.find((g) => g.goAt && g.players.includes(uid)), q = mine || open.find((g) => g.goAt && g.opt.mode === mode && g.players.length < TYPES.kart.max);
       if (q) { if (!mine) await handle(uid, convId, { action: 'join', id: q.id }); if (q.players.includes(uid)) d.sendTo(uid, { type: 'game_open', id: q.id }); return; }
       if ([...games.values()].filter((g) => g.convId === convId && g.status !== 'done').length >= MAX_PER_ROOM) return err(uid, `한 방에서는 게임을 ${MAX_PER_ROOM}개까지 열 수 있어요.`);
-      const g = { id: seq++, convId, type: 'kart', hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now(), opt: { mode, track: -1, ranked: true, team: false }, goAt: Date.now() + QUICK };
+      const g = { id: seq++, convId, type: 'kart', hostId: uid, players: [uid], status: 'lobby', createdAt: Date.now(), opt: { mode, track: -1, ranked: true, team: false, boat: false }, goAt: Date.now() + QUICK };
       games.set(g.id, g); g.timer = setTimeout(() => { if (games.get(g.id) === g && g.status === 'lobby') start(g).catch(() => {}); }, QUICK);
       await lookIn(g, uid); await broadcast(g); d.sendTo(uid, { type: 'game_open', id: g.id });
       return say(g, `🏆 ${await d.nickOf(uid)} 님이 랭크전 상대를 찾고 있어요! 카트 로비에서 "랭크전"을 누르면 같이 달려요.`);
@@ -298,7 +298,8 @@ module.exports = function createGames(d) {
       if (g.type !== 'kart' || g.hostId !== uid || g.status !== 'lobby' || g.goAt) return;
       if (m.mode === 'item' || m.mode === 'speed') g.opt.mode = m.mode;
       if (m.track != null) g.opt.track = Math.max(-1, Math.min(KartMap.TRACKS.length - 1, Math.trunc(Number(m.track)) || 0));
-      if (m.ranked != null) g.opt.ranked = !!m.ranked;
+      if (m.ranked != null) { g.opt.ranked = !!m.ranked; if (g.opt.ranked) g.opt.boat = false; } // 랭크전은 카트로만 달려요
+      if (m.boat != null) g.opt.boat = !!m.boat && !g.opt.ranked;
       if (m.team != null) { g.opt.team = !!m.team; g.teams = null; }
       return broadcast(g);
     }
