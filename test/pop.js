@@ -555,6 +555,8 @@ async function wait(u, f, why, s = 12) { for (let i = 0; i < s * 20; i++) { cons
   }
   { // 신념의 체스말: 보스를 깬 날, 그날 질문에 한 번만. 전설 확률의 합은 늘 0.9
     assert.equal((await call(a.cookie, '/api/pop/faith/answer', { d: 12, i: 0 })).status, 400);
+    for (const f of ['last.js', 'tree.webp', 'face.webp', '..%2Fserver.js', 'constructor']) assert.equal((await fetch(base + '/api/pop/next/' + f, { headers: { cookie: a.cookie } })).status, 404, 'D-1 전에는 없어요: ' + f);
+    { const V = require('../public/popevent.js'), C = (l) => ({ cf: { id: V.FAITH.ID, w: 0, a: Object.fromEntries([...l].map((c, i) => [12 - i, c])) } }); assert.deepEqual(V.faithEnd(C('bbg')), { b: 2, g: 1, k: 'b' }); assert.equal(V.faithEnd(C('ggb')).k, 'g'); assert.equal(V.faithEnd(C('bg')).k, 'e'); assert.equal(V.faithEnd(C('rr')).k, ''); assert.equal(V.faithEnd({}).k, ''); }
     const E = require('../public/popevent.js'), at = (n) => E.at(E.START + n * 864e5 + 1e6), Fa = require('../popfaith.js'), K = Fa.KEY, X = E.FAITH, sum = (p) => { const o = Fa.odds(p); assert.ok(Math.abs(o.silent + o.book + o.namu - 0.9) < 1e-9 && o.silent > 0); return o; }; assert.equal(X.Q.length, X.FROM); assert.equal(K.length, X.N); assert.equal(E.dday(at(8)), 12);
     { const src = JSON.stringify(X) + String(E.faithAnswer) + String(E.faithOf); assert.ok(!/silent|namu|쿠키|0\.04/.test(src), '다음 배너가 드러나면 안 돼요'); }
     const p = {}; assert.deepEqual(sum(p), { silent: 0.1, book: 0.4, namu: 0.4 }); E.faithWin(p, at(7)); assert.ok(!p.cf, 'D-13에는 질문이 없어요'); assert.equal(typeof E.faithAnswer(p, at(8), 0, 12, K), 'string', '보스를 안 깼어요'); E.faithWin(p, at(8)); for (const i of [2, -1, '0', undefined]) assert.equal(typeof E.faithAnswer(p, at(8), i, 12, K), 'string');

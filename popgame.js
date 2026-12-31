@@ -1,6 +1,6 @@
 'use strict';
 // 💥 디톡 팡팡 — 저장(팡이·상자·트로피), 짝 찾기, 방, 경기 진행
-const crypto = require('node:crypto');
+const crypto = require('node:crypto'), path = require('node:path');
 const P = require('./public/popmap.js'), E = require('./public/popevent.js'), K = require('./public/popskin.js');
 const { Match, DT } = require('./popsim');
 const SCHEMA = `
@@ -201,6 +201,9 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
   function routes(app, auth, wrap, bad) {
     app.get('/api/pop/me', auth, wrap(async (req, res) => { const [c, p] = await Promise.all([clan.of(req.user.id), lock(req.user.id, () => load(req.user.id))]); res.json({ ...show(p), clan: c ? { id: c.id, name: c.name, ic: c.ic } : null }); }));
     clan.routes(app, auth, wrap, bad);
+    // D-1부터 열리는 장면. 그 전에는 없는 주소처럼 답해요
+    const NEXT = { 'last.js': 'text/javascript', 'tree.webp': 'image/webp', 'face.webp': 'image/webp' };
+    app.get('/api/pop/next/:file', auth, (req, res) => { const f = req.params.file, T = evNow(); if (!Object.hasOwn(NEXT, f) || !T || E.dday(T) > 1) return res.status(404).json({ error: '없는 주소예요.' }); res.set('Cache-Control', 'private, max-age=3600'); res.type(NEXT[f]); res.sendFile(path.join(__dirname, 'next', f), { cacheControl: false }, (e) => { if (e && !res.headersSent) res.status(404).end(); }); });
     app.get('/api/pop/rank', auth, wrap(async (req, res) => { const rows = await all('SELECT p.user_id, p.trophies, u.nickname FROM pop_players p JOIN users u ON u.id = p.user_id WHERE p.trophies > 0 ORDER BY p.trophies DESC, p.user_id LIMIT 50'); res.json({ list: rows.map((r) => ({ id: r.user_id, nick: r.nickname, tr: r.trophies })) }); }));
     const act = (path, fn) => app.post('/api/pop/' + path, auth, wrap(async (req, res) => { const r = await lock(req.user.id, async () => { const p = await load(req.user.id), o = await fn(p, req.body || {}); if (typeof o === 'string') return o; await save(req.user.id, p); return { ...o, me: show(p) }; }); return typeof r === 'string' ? bad(res, r) : res.json(r); }));
     act('box', (p, b) => { const k = String(b.k); if (!Object.hasOwn(P.BOX, k) || !(p.box[k] > 0)) return '열 수 있는 상자가 없어요.'; p.box[k]--; return { got: P.roll(p, k, rnd) }; });

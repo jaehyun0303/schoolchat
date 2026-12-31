@@ -94,11 +94,13 @@
     ['모든 선택을 마쳤다. 뒤를 돌아본 당신의 눈에 들어온 것은?', '함께 걸어온 이들의 얼굴.', '홀로 지나온 긴 발자국.'],
     ['내일이면 침묵의 때가 찾아온다. 당신이 남길 마지막 말은?', '고마웠다.', '다시 만나자.']] };
   const faithOf = (p) => (p.cf && p.cf.id === FAITH.ID ? p.cf : { id: FAITH.ID, a: {}, w: -1 }), faithQ = (d) => (d >= 1 && d <= FAITH.FROM ? FAITH.Q[FAITH.FROM - d] : null);
+  // 모든 질문이 끝나면 물든 말의 수로 결말이 정해져요. b 검은 말이 많음, g 초록 말이 많음, e 같음, '' 물든 말이 없음
+  const faithEnd = (p) => { const l = Object.values(faithOf(p).a), b = l.filter((c) => c === 'b').length, g = l.filter((c) => c === 'g').length; return { b, g, k: b + g ? (b > g ? 'b' : g > b ? 'g' : 'e') : '' }; };
   const faithWin = (p, T) => { if (T && faithQ(dday(T))) (p.cf = faithOf(p)).w = dday(T); };
   function faithAnswer(p, T, i, d0, key) { // d0: 화면이 보고 있던 질문. 밤 12시를 넘기면 다른 질문에 답이 들어가지 않게 해요
     const d = dday(T), o = faithOf(p); if (!faithQ(d)) return '지금은 답할 질문이 없어요.'; if (d0 !== d) return '날이 바뀌어서 새 질문이 열렸어요. 다시 들어와 주세요.'; if (o.a[d]) return '오늘 질문에는 이미 답했어요.'; if (o.w !== d) return `오늘 ${FAITH.BOSS}을 먼저 깨야 해요.`; if (i !== 0 && i !== 1) return '둘 중 하나를 골라 주세요.';
     if (FAITH.FROM - d >= FAITH.N) { o.a[d] = 'r'; p.cf = o; p.life = (p.life || 0) + FAITH.LIFE; return { d, c: 'r', n: FAITH.LIFE }; }
     const k = key[FAITH.FROM - d], c = i ? (k === 'b' ? 'g' : 'b') : k; o.a[d] = c; p.cf = o; return { d, c };
   }
-  return { FAITH, faithOf, faithQ, faithWin, faithAnswer, NEXT, dday, gift, claim, ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };
+  return { FAITH, faithOf, faithQ, faithEnd, faithWin, faithAnswer, NEXT, dday, gift, claim, ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };
 });

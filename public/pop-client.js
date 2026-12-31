@@ -414,6 +414,7 @@ const Pop = (() => {
       if (!evSaw(evTab)) { if (!await evSee(evTab)) return; }
       else await api('/api/pop/me').then((m) => { me = m; }).catch(() => {});
       if (root !== r0 || G) return; if (!evOn()) { toast('이벤트가 끝났어요.'); return go('home'); } go('event');
+      if (lastOn()) { let saw = true; try { saw = !!localStorage.getItem(lastKey()); } catch { /* 저장이 막히면 체스말 탭에서 봐요 */ } if (!saw) faithLast(); } // 마지막 답을 못 한 사람도 D-Day에 한 번 봐요
     } finally { evBusy = false; }
   }
   async function skinIn(k) { if (evBusy) return; evBusy = true; try { if (await evSee(k) && evTab === k) { draw(); } } finally { evBusy = false; } }
@@ -444,21 +445,31 @@ const Pop = (() => {
       return h('li', { class: c + (on ? ' now' : d < D ? ' yet' : ''), style: on ? '' : `--x:${x.toFixed(3)};--y:${y.toFixed(3)};z-index:${Math.round(5 + y * 4)}` }, cv, h('i', null, 'D-' + d)); });
     return h('div', { class: 'fa' }, h('div', { class: 'fa-top' }, h('h2', null, '신념의 체스말'), h('ol', null, cvs, q && X.FROM - D >= X.N && h('li', { class: 'now life' }, h('img', { src: '/pop/life.svg', alt: EVT.NEXT.LIFE }), h('i', null, 'D-' + D)))),
       h('section', { class: 'fa-q' }, !q ? h('p', { class: 'fa-t' }, D > X.FROM ? `D-${X.FROM}에 첫 번째 질문이 열려요.` : '모든 질문이 끝났어요.') : [h('h3', null, `D-${D}의 질문`), mine || won ? h('p', { class: 'fa-t' }, q[0]) : [h('p', { class: 'fa-t' }, `오늘 ${X.BOSS}을 깨면 질문이 열려요.`), h('button', { type: 'button', class: 'pop-start', onclick: goAbyss }, '심연의 암흑으로')],
-        mine ? h('p', { class: 'fa-ok ' + mine }, mine === 'r' ? `${EVT.NEXT.LIFE} ${X.LIFE}개를 받았어요.` : mine === 'b' ? '말이 검은색으로 물들었어요.' : '말이 초록색으로 물들었어요.') : won && [1, 2].map((i) => h('button', { type: 'button', class: 'fa-a', onclick: () => faithAsk(D, i - 1, q) }, q[i]))]),
+        mine ? h('p', { class: 'fa-ok ' + mine }, mine === 'r' ? `${EVT.NEXT.LIFE} ${X.LIFE}개를 받았어요.` : mine === 'b' ? '말이 검은색으로 물들었어요.' : '말이 초록색으로 물들었어요.') : won && [1, 2].map((i) => h('button', { type: 'button', class: 'fa-a', onclick: () => faithAsk(D, i - 1, q) }, q[i]))],
+        lastOn() && h('button', { type: 'button', class: 'pop-start fa-go', onclick: () => faithLast() }, '🌗 내 결말 보기')),
       h('section', { class: 'fa-p' }, h('p', null, h('b', null, q && X.FROM - D >= X.N ? `이 질문에 답하면 ${EVT.NEXT.LIFE} ${X.LIFE}개를 받아요.` : '선택에 따라 다음 배너에서 특정 팡이를 뽑을 확률이 높아져요.')), h('p', { class: 'pop-how' }, '답은 한 번 고르면 바꿀 수 없고, 밤 12시가 지나면 그날 질문은 사라져요.')));
   }
   function faithAsk(d, i, q) { // 바꿀 수 없으니 한 번 더 물어봐요
     const shut = () => m.remove(), m = h('div', { class: 'pop-modal', onclick: (e) => { if (e.target === m) shut(); } }, h('div', { class: 'pop-win fa-w' }, h('h2', null, '이 답으로 정할까요?'), h('p', null, q[i + 1]), h('p', { class: 'pop-how' }, '한 번 정하면 바꿀 수 없어요.'), h('button', { type: 'button', class: 'pop-start', onclick: () => { shut(); faithGo(d, i); } }, '정하기'), h('button', { type: 'button', class: 'pop-sub', onclick: shut }, '더 생각하기'))); root.append(m);
   }
+  // 마지막 날의 결말. 그림과 글은 D-1이 되어야 서버가 내줘요
+  const lastMod = () => import('/api/pop/next/last.js'), lastKey = () => `pop-last-${EVT.FAITH.ID}-${S.me.id}`, lastOn = () => { const D = EVT.dday(me.evt); return !!EVT.faithEnd(me).k && (D === 0 || (D === 1 && !!EVT.faithOf(me).a[1])); };
+  async function faithLast() {
+    if (!root || G || !lastOn() || root.querySelector('.fa-last')) return; const X = EVT.FAITH, o = EVT.faithOf(me), R = EVT.faithEnd(me), cv = h('canvas', { 'aria-hidden': 'true' }), say = h('div', { class: 'fa-end', role: 'status' }), m = h('div', { class: 'fa-last ' + R.k, role: 'dialog', 'aria-label': '내 결말', tabindex: '-1' }, cv, say), shut = () => { m.remove(); if (root) draw(); }, skip = h('button', { type: 'button', class: 'fa-skip', onclick: shut }, '건너뛰기'); m.append(skip); root.append(m); m.focus();
+    try { const M = await lastMod(); await M.ending(cv, R.k, X.Q.slice(0, X.N).map((_, i) => { const c = o.a[X.FROM - i]; return c === 'b' || c === 'g' ? c : 'c'; }), { low: !!CFG.low, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, cue: (n) => { if (m.isConnected) sfx(n); } }); if (!m.isConnected) return; try { localStorage.setItem(lastKey(), '1'); } catch { /* 다음에 또 보여 줘도 괜찮아요 */ }
+      say.append(h('p', null, M.LINE[R.k]), h('span', null, `검은 말 ${R.b} · 초록 말 ${R.g}`)); say.classList.add('on'); skip.textContent = '닫기'; skip.classList.add('done'); skip.focus();
+    } catch (ex) { console.warn('결말을 못 틀었어요:', ex); if (m.isConnected) { m.remove(); toast('결말을 불러오지 못했어요. 체스말 탭에서 다시 볼 수 있어요.'); draw(); } }
+  }
   async function faithGo(d, i) {
     if (busy) return; busy = true; let r; try { r = await post('faith/answer', { d, i }); } catch (ex) { toast(ex.message); busy = false; return; } busy = false; if (!root || G) return;
-    if (r.ans.c === 'r') { sfx('win'); const m = h('button', { type: 'button', class: 'pop-open ev-open fa-open r', onclick: () => { m.remove(); draw(); } }, h('img', { src: '/pop/life.svg', alt: '' }), h('div', { class: 'fa-r on' }, h('b', null, `${EVT.NEXT.LIFE} ${r.ans.n}개`), h('p', null, '다음 배너에서 쓸 수 있어요.')), h('i', { class: 'pop-left' }, '눌러서 닫기')); root.append(m); m.focus(); return; }
+    if (r.ans.c === 'r') { sfx('win'); const m = h('button', { type: 'button', class: 'pop-open ev-open fa-open r', onclick: () => { m.remove(); draw(); } }, h('img', { src: '/pop/life.svg', alt: '' }), h('div', { class: 'fa-r on' }, h('b', null, `${EVT.NEXT.LIFE} ${r.ans.n}개`), h('p', null, '다음 배너에서 쓸 수 있어요.')), h('i', { class: 'pop-left' }, '눌러서 닫기')); if (d === 1) m.addEventListener('click', () => faithLast()); root.append(m); m.focus(); return; }
     const c = r.ans.c, X = EVT.FAITH, cv = h('canvas', { 'aria-hidden': 'true' }), line = h('div', { class: 'fa-r' }, h('b', null, c === 'b' ? '검은 말' : '초록 말'), h('p', null, '다음 배너에서 특정 팡이를 뽑을 확률이 높아졌어요.')), m = h('button', { type: 'button', class: 'pop-open ev-open fa-open ' + c, onclick: () => { if (line.classList.contains('on')) { m.remove(); draw(); } } }, cv, line, h('i', { class: 'pop-left' }, '눌러서 닫기'));
     root.append(m); m.focus(); sfx(c === 'g' ? 'sea' : 'sup'); try { await (await faithMod()).turn(cv, X.FROM - r.ans.d, c); } catch (ex) { console.warn('연출을 못 틀었어요:', ex); } line.classList.add('on'); sfx('win');
   }
   function nextTab() {
     const at = performance.now(), T = me.evt, X = EVT.NEXT, D = EVT.dday(T), DAY = 864e5, zero = (EVT.DAYS - 1 - X.FROM) * DAY, gone = () => EVT.DAYS * DAY - T.left + performance.now() - at - zero, cv = h('canvas', { 'aria-hidden': 'true' }), got = me.nx && me.nx.id === X.ID ? me.nx.got : [], done = got.includes(D);
-    import('/pop/silence.js').then((M) => M.silence(cv, () => ({ go: gone() / ((X.FROM - 1) * DAY), dark: gone() / (X.FROM * DAY) }), { low: !!CFG.low, calm: matchMedia('(prefers-reduced-motion: reduce)').matches })).catch((ex) => console.warn('예고를 못 그렸어요:', ex));
+    const dark = () => gone() / (X.FROM * DAY), opt = { low: !!CFG.low, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }, usual = () => import('/pop/silence.js').then((M) => M.silence(cv, () => ({ go: gone() / ((X.FROM - 1) * DAY), dark: dark() }), opt));
+    (D <= 1 ? lastMod().then((M) => M.night(cv, () => ({ dark: dark(), split: gone() / DAY - (X.FROM - 1) }), opt)).catch((ex) => { console.warn('장면을 못 불러왔어요:', ex); return usual(); }) : usual()).catch((ex) => console.warn('예고를 못 그렸어요:', ex));
     return h('div', { class: 'nx' }, h('div', { class: 'ev-next' }, cv, h('div', { class: 'nx-t' }, h('img', { src: '/pop/silence_title.webp', alt: '침묵의 때가 찾아오기까지' }), dlabel(D))),
       h('section', null, me.life > 0 && h('h3', null, '내가 모은 것', h('small', null, lifeIc(), `${X.LIFE} ${me.life.toLocaleString()}개`)), D <= X.FROM && h('button', { type: 'button', class: 'pop-start nx-go', disabled: done, onclick: () => (D ? nextGet('life') : nextPick()) }, done ? '오늘 보상을 받았어요' : '오늘 보상 받기'),
         h('p', { class: 'pop-how' }, '하루에 한 번, 그날 보상만 받을 수 있어요. 밤 12시가 지나면 못 받은 보상은 사라져요.')));
