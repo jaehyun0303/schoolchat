@@ -17,14 +17,16 @@ const RR = (() => {
   const hex = (v) => '#' + Number(v).toString(16).padStart(6, '0');
 
   // ----- 설정 (이 기기에 저장) -----
-  const DEF = { course: 'p12', car: 'swan', paint: null, cam: 'chase', ghost: 'me', assist: true, low: null, tilt: false, mute: false };
+  const DEF = { course: 'p12', car: 'swan', paint: null, cam: 'chase', ghost: 'me', assist: true, low: null, tilt: false, mute: false, toon: false };
   let CFG = { ...DEF };
   try { CFG = { ...DEF, ...JSON.parse(localStorage.getItem('rr-cfg') || '{}') }; } catch { /* 기본값 */ }
   if (CFG.low == null) CFG.low = DPerf.weak();
   const save = () => { try { localStorage.setItem('rr-cfg', JSON.stringify(CFG)); } catch { /* */ } };
   const paintOf = () => (CFG.paint != null ? CFG.paint : M.carOf(CFG.car).color);
 
-  async function libs() { if (L) return; const [t, W, C, F] = await Promise.all(['/vendor/three/build/three.module.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js'].map((u) => import(u))); THREE = t; L = { W, C, F }; }
+  async function libs() { if (L) return; const [t, W, C, F, TN] = await Promise.all(['/vendor/three/build/three.module.js', '/rr/world.js', '/rr/car.js', '/rr/fx.js', '/toon.js'].map((u) => import(u))); THREE = t; L = { W, C, F, TN }; }
+  // 만화 모드면 그리는 도구를 만들고, 아니면 아무것도 안 해요
+  const toonOf = (T, low) => (CFG.toon ? L.TN.make(THREE, T.def.sky, { low }) : null), tone = () => (CFG.toon ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping);
 
   // =========================================================
   //  로비: 고른 코스의 도로 위에 내 차가 서 있고, 메뉴가 둘러싸요 (모양은 디톡 레이서 로비와 같은 kl-*)
@@ -51,7 +53,7 @@ const RR = (() => {
     if (!LB) return; const l = LB; LB = null; cancelAnimationFrame(l.raf); if (l.ro) l.ro.disconnect(); clearWorld(l); if (l.ren) { if (l.post) l.post.dispose(); l.ren.dispose(); l.ren.forceContextLoss(); }
   }
   const freeCar = (m) => m.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach((q) => q.dispose()); } });
-  function clearWorld(l) { if (!l.world) return; if (l.car) { l.world.scene.remove(l.car.g); freeCar(l.car); l.car = null; } l.world.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); if (o.isInstancedMesh) o.dispose(); }); l.world.sun.dispose(); for (const o of l.world.owned) o.dispose(); l.world = null; }
+  function clearWorld(l) { if (!l.world) return; if (l.car) { l.world.scene.remove(l.car.g); freeCar(l.car); l.car = null; } l.world.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); if (o.isInstancedMesh) o.dispose(); }); l.world.sun.dispose(); for (const o of l.world.owned) o.dispose(); if (l.tn) { l.tn.dispose(); l.tn = null; } l.world = null; }
   function menu() {
     stop(); unlobby();
     const ic = KartLobby.ic, btn = KartLobby.btn, bar = (i, l, f) => btn('kl-bt', i, l, f, 24), round = (i, l, f) => btn('kl-rd', i, l, f, 24), sq = (i, l, f) => h('button', { type: 'button', class: 'kl-sq', 'aria-label': l, title: l, onclick: f }, ic(i, 20));
@@ -63,6 +65,7 @@ const RR = (() => {
       h('div', { class: 'kl-tr' }, sq('gear', '설정', () => pane('set')), sq('close', '닫기', close)), l.side,
       h('div', { class: 'kl-bl' }, l.top),
       h('div', { class: 'kl-foot' }, h('nav', { class: 'kl-bar' }, bar('map', '코스', () => pane('course')), bar('garage', '차고', () => pane('car')), bar('trophy', '랭킹', () => pane('rank')), bar('friends', '도전장', () => pane('friends')), bar('gear', '설정', () => pane('set'))),
+        KartLobby.art(CFG.toon, (v) => { CFG.toon = v; save(); view3d(); }),
         h('button', { type: 'button', class: 'kl-go rr-go', onclick: () => start(courseNow().id) }, h('b', null, '출발'))));
     fill(root, l.el); hud2(); loadRank(); view3d();
   }
@@ -113,12 +116,12 @@ const RR = (() => {
       const low = !!CFG.low;
       if (!l.ren) {
         const r = l.ren = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = false; r.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1 : 1.5)); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = !low; r.shadowMap.type = THREE.PCFSoftShadowMap; r.domElement.className = 'kl-cv';
-        l.cam = new THREE.PerspectiveCamera(36, 1.6, 0.1, 3000); l.post = low ? null : L.F.post(THREE, r);
+        l.cam = new THREE.PerspectiveCamera(36, 1.6, 0.1, 3000);
         const size = () => { const q = l.el.getBoundingClientRect(); if (q.width) { r.setSize(q.width, q.height, false); l.cam.aspect = q.width / q.height; l.cam.updateProjectionMatrix(); } }; l.ro = new ResizeObserver(size); l.ro.observe(l.el); size(); l.pace = DPerf.auto(r, size);
         let x = null; r.domElement.onpointerdown = (e) => { x = e.clientX; try { r.domElement.setPointerCapture(e.pointerId); } catch { /* */ } }; r.domElement.onpointermove = (e) => { if (x != null) { l.spin -= (e.clientX - x) * 0.008; x = e.clientX; } }; r.domElement.onpointerup = r.domElement.onpointercancel = () => { x = null; };
         l.el.prepend(r.domElement); l.last = now(); const loop = () => { if (LB !== l || !l.ren) return; l.raf = requestAnimationFrame(loop); draw3d(l); }; l.raf = requestAnimationFrame(loop);
       }
-      clearWorld(l); const T = M.track(id); l.T = T; l.world = L.W.build(THREE, l.ren, M, T, low); l.fall = L.F.weather(THREE, l.world.scene, T.def.sky, low); if (l.post) l.post.look(l.world); l.ren.toneMappingExposure = l.world.K.expo; putCar(); w.remove(); l.el.classList.remove('wait');
+      clearWorld(l); const T = M.track(id); l.T = T; if (l.post) l.post.dispose(); l.tn = toonOf(T, low); l.ren.toneMapping = tone(); l.post = l.tn ? l.tn.post() : low ? null : L.F.post(THREE, l.ren); l.world = L.W.build(THREE, l.ren, M, T, low, l.tn); l.fall = L.F.weather(THREE, l.world.scene, T.def.sky, low); if (l.post && !l.tn) l.post.look(l.world); l.ren.toneMappingExposure = l.world.K.expo; putCar(); w.remove(); l.el.classList.remove('wait');
     } catch { if (ok()) fill(w, h('b', null, '이 기기에서는 3D 화면을 볼 수 없어요'), h('i', null, '메뉴는 그대로 쓸 수 있어요')); }
   }
   function putCar() { const l = LB; if (!l || !l.world) return; if (l.car) { l.world.scene.remove(l.car.g); freeCar(l.car); } const T = l.T, i = l.at = T.startI + 8; l.car = L.C.carMesh(THREE, M.carOf(CFG.car), paintOf(), { low: !!CFG.low, snow: T.def.sky === 'snow' }); l.car.g.position.set(T.X[i], T.Y[i] + 0.02, T.Z[i]); l.car.g.rotation.set(-Math.atan2(T.Y[i + 1] - T.Y[i - 1], 2 * M.STEP), T.H[i], 0, 'YXZ'); for (const w of l.car.wheels) if (w.front) w.pivot.rotation.y = 0.32; l.world.scene.add(l.car.g); }
@@ -127,7 +130,7 @@ const RR = (() => {
     const p = l.car.g.position, wide = l.cam.aspect > 1, a = l.T.H[l.at] + 0.62 + Math.sin(t / 5200) * 0.16 + l.spin, r = wide ? 6.7 : 9.2, sx = Math.cos(a) * (wide ? 0.15 : 0), sz = -Math.sin(a) * (wide ? 0.15 : 0);
     l.cam.position.set(p.x + Math.sin(a) * r, p.y + (wide ? 1.35 : 1.9), p.z + Math.cos(a) * r); l.cam.lookAt(p.x + sx, p.y + (wide ? 0.72 : 0.55), p.z + sz);
     l.world.update(p.x, p.y, p.z, l.at, dt); if (l.fall) l.fall(dt, l.cam, l.ren.domElement.height / (2 * Math.tan((l.cam.fov * Math.PI) / 360))); l.world.reflect(l.cam, l.at);
-    if (l.post) { l.post.u.blur.value = 0; l.post.u.vig.value = 0.26; l.post.render(l.world.scene, l.cam); } else l.ren.render(l.world.scene, l.cam);
+    if (l.tn) l.post.render(l.ren, l.world.scene, l.cam); else if (l.post) { l.post.u.blur.value = 0; l.post.u.vig.value = 0.26; l.post.render(l.world.scene, l.cam); } else l.ren.render(l.world.scene, l.cam);
   }
   // ----- 도전장 받기 -----
   let inv = null;
@@ -155,15 +158,15 @@ const RR = (() => {
     try { renderer = new THREE.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; }
     catch { fill(wrap, h('div', { class: 'rr-load' }, h('b', null, '이 기기에서는 3D 화면을 쓸 수 없어요'))); return; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1 : 1.5));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = tone();
     renderer.shadowMap.enabled = !low; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const world = L.W.build(THREE, renderer, M, T, low); renderer.toneMappingExposure = world.K.expo;
+    const tn = toonOf(T, low), world = L.W.build(THREE, renderer, M, T, low, tn); renderer.toneMappingExposure = world.K.expo;
     const camera = new THREE.PerspectiveCamera(62, 1, 0.06, 3000), scene = world.scene;
     const kind = T.def.sky, mine = L.C.carMesh(THREE, car, paint, { low, snow: kind === 'snow' }); scene.add(mine.g); if (world.K.neon) mine.red = L.F.tailGlow(THREE, mine.g, mine.K); L.F.beams(THREE, mine.g, mine.K, low, world.K.head != null ? world.K.head : kind === 'dusk' ? 0.55 : 0);
-    const cock = L.C.cockpit(THREE, car, paint); cock.g.visible = false; mine.body.parent.add(cock.g);
+    const cock = L.C.cockpit(THREE, car, paint); cock.g.visible = false; mine.body.parent.add(cock.g); if (tn) tn.obj(mine.g);
     const sI = T.startI - 3;
     G = { T, car, paint, low, P: PH.make(car), c: PH.fresh(T.X[sI], T.Z[sI], T.H[sI]), y: T.Y[sI], renderer, camera, scene, world, mine, cock, wrap, keys: {}, ghostRec: [], splits: [], idx: sI, maxIdx: sI, cornerNext: 0, phase: 'count', t0: 0, last: now(), acc: 0, time: 0, cam: CAMS.some((q) => q[0] === CFG.cam) ? CFG.cam : 'chase', tilt: 0, shake: 0, hit: 0, wrongT: 0, dr: { pts: 0, t: 0, idle: 0, mul: 1, total: 0 } };
-    G.post = low ? null : L.F.post(THREE, renderer); G.fx = L.F.particles(THREE, scene, low, kind === 'dusk' ? 0xffd6c4 : kind === 'snow' ? 0xffeee6 : 0xffffff); G.kick2 = { snow: 1, canyon: 1, city: 1, spring: 1 }[kind] ? kind : null; G.fall = L.F.weather(THREE, scene, kind, low); if (G.post) G.post.look(world); G.wind = L.F.wind(THREE, scene, low); G.skid = L.F.skids(THREE, scene, kind === 'snow');
+    G.tn = tn; G.puffs = tn ? tn.puffs(scene) : null; G.post = tn ? tn.post() : low ? null : L.F.post(THREE, renderer); G.fx = L.F.particles(THREE, scene, low, kind === 'dusk' ? 0xffd6c4 : kind === 'snow' ? 0xffeee6 : 0xffffff); G.kick2 = { snow: 1, canyon: 1, city: 1, spring: 1 }[kind] ? kind : null; G.fall = L.F.weather(THREE, scene, kind, low); if (G.post && !tn) G.post.look(world); G.wind = L.F.wind(THREE, scene, low); G.skid = L.F.skids(THREE, scene, kind === 'snow');
     wrap.replaceChildren(renderer.domElement);
     renderer.domElement.className = 'rr-cv';
     hud();
@@ -187,7 +190,7 @@ const RR = (() => {
     if (g.ori) removeEventListener('deviceorientation', g.ori);
     if (g.au) { try { g.au.ctx.close(); } catch { /* */ } }
     g.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } });
-    for (const o of g.world.owned) o.dispose(); if (g.post) g.post.dispose();
+    for (const o of g.world.owned) o.dispose(); if (g.post) g.post.dispose(); if (g.tn) g.tn.dispose();
     g.renderer.dispose(); g.renderer.forceContextLoss();
   }
 
@@ -332,7 +335,7 @@ const RR = (() => {
     camera(c, inp, dt, spd);
     G.world.update(c.x, G.y, c.z, G.idx, dt); G.fall(dt, G.camera, G.renderer.domElement.height / (2 * Math.tan((G.camera.fov * Math.PI) / 360))); G.world.reflect(G.camera, G.idx);
     const fast = clamp((spd - 20) / 45, 0, 1), inside = G.cam === 'cockpit';
-    if (G.post) { const u = G.post.u; u.blur.value = fast * fast * (inside ? 0.05 : G.cam === 'chase' ? 0.12 : 0.15); u.vig.value = 0.24 + fast * 0.22; u.hit.value = G.hit; u.c.value.set(0.5, G.cam === 'chase' ? 0.5 : 0.52); G.post.render(G.scene, G.camera); } else G.renderer.render(G.scene, G.camera);
+    if (G.tn) { const u = G.post.u; u.sp.value = fast * (inside ? 0.45 : 1); u.hit.value = G.hit; G.post.render(G.renderer, G.scene, G.camera); } else if (G.post) { const u = G.post.u; u.blur.value = fast * fast * (inside ? 0.05 : G.cam === 'chase' ? 0.12 : 0.15); u.vig.value = 0.24 + fast * 0.22; u.hit.value = G.hit; u.c.value.set(0.5, G.cam === 'chase' ? 0.5 : 0.52); G.post.render(G.scene, G.camera); } else G.renderer.render(G.scene, G.camera);
     hudTick(t, spd, c, fast);
   }
   function ghostTick(t, racing) {
@@ -345,16 +348,17 @@ const RR = (() => {
   function effects(c, inp, dt, spd, hit, shifted) {
     const sn = Math.sin(c.h), cs = Math.cos(c.h), W = (x, z) => [c.x + sn * z + cs * x, c.z + cs * z - sn * x], vel = [sn * c.vx + cs * c.vy, cs * c.vx - sn * c.vy], fxOn = G.low ? 0.4 : 1;
     const rear = spd > 4 ? clamp((Math.abs(c.slipR) - 0.11) * 6, 0, 1) + (inp.hb && spd > 5 ? 0.55 : 0) + clamp(c.spin - 0.25, 0, 0.5) : inp.thr ? clamp(c.spin, 0, 0.6) : 0, brk = inp.brk && c.vx > 14 && !inp.thr && G.phase === 'race' ? 0.22 : 0, front = spd > 6 ? clamp((Math.abs(c.slipF) - 0.14) * 4, 0, 0.6) : 0;
-    G.mine.wheels.forEach((w, k) => { const p = W(w.pivot.position.x, w.pivot.position.z), a = clamp((w.front ? front : rear) + brk, 0, 1); if (G.kick2 && spd > 7 && !(G.world.inLake(G.idx) && G.idx % 40 > 14)) { const n = clamp(spd / 34, 0.2, 1) * (w.front ? 0.35 : 1) + clamp(Math.abs(c.slipR) * 3, 0, 1) * (w.front ? 0 : 0.8), side = G.kick2 === 'canyon' ? clamp((Math.abs(M.nearest(G.T, p[0], p[1], G.idx, 6).lat) - 2.6) / 1.4, 0.12, 1) : 1; if (Math.random() < n * side * 46 * dt * fxOn) G.fx.kick([p[0], G.y + 0.16, p[1]], vel, clamp(0.35 + n * 0.5, 0.35, 1) * side, G.kick2); }
-      G.skid(k, p[0], G.y + Math.tan(G.slope) * w.pivot.position.z - 0.01, p[1], c.h, G.kick2 === 'snow' && !G.world.inLake(G.idx) ? Math.max(a, 0.6) : a); if (!w.front && G.kick2 !== 'snow' && a > 0.3 && Math.random() < a * 60 * dt * fxOn) G.fx.smoke([p[0], G.y + 0.22, p[1]], vel, clamp(a, 0.35, 1)); });
+    G.mine.wheels.forEach((w, k) => { const p = W(w.pivot.position.x, w.pivot.position.z), a = clamp((w.front ? front : rear) + brk, 0, 1); if (G.kick2 && spd > 7 && !(G.world.inLake(G.idx) && G.idx % 40 > 14)) { const n = clamp(spd / 34, 0.2, 1) * (w.front ? 0.35 : 1) + clamp(Math.abs(c.slipR) * 3, 0, 1) * (w.front ? 0 : 0.8), side = G.kick2 === 'canyon' ? clamp((Math.abs(M.nearest(G.T, p[0], p[1], G.idx, 6).lat) - 2.6) / 1.4, 0.12, 1) : 1; if (G.puffs) { if (Math.random() < n * side * 16 * dt * fxOn) G.puffs.put([p[0], G.y + 0.12, p[1]], vel, 0.45 + n * 0.35); } else if (Math.random() < n * side * 46 * dt * fxOn) G.fx.kick([p[0], G.y + 0.16, p[1]], vel, clamp(0.35 + n * 0.5, 0.35, 1) * side, G.kick2); }
+      G.skid(k, p[0], G.y + Math.tan(G.slope) * w.pivot.position.z - 0.01, p[1], c.h, G.kick2 === 'snow' && !G.world.inLake(G.idx) ? Math.max(a, 0.6) : a); if (G.puffs) { if (!w.front && a > 0.3 && Math.random() < a * 24 * dt * fxOn) G.puffs.put([p[0], G.y + 0.2, p[1]], vel, 0.7 + a * 0.5); } else if (!w.front && G.kick2 !== 'snow' && a > 0.3 && Math.random() < a * 60 * dt * fxOn) G.fx.smoke([p[0], G.y + 0.22, p[1]], vel, clamp(a, 0.35, 1)); });
     if (G.curb && spd > 12 && Math.random() < 25 * dt * fxOn) { const s = M.nearest(G.T, c.x, c.z, G.idx, 8).lat > 0 ? 1 : -1, p = W(s * 0.9, -1.2); G.fx.dust([p[0], G.y + 0.15, p[1]], vel); }
     if (c.wallS && hit > 0.25 && spd > 5) { const h0 = G.T.H[G.idx], lx = Math.cos(h0) * c.wallS, lz = -Math.sin(h0) * c.wallS, n = Math.min(14, 2 + hit * 2) * fxOn; for (let i = 0; i < n; i++) { const z = Math.random() * 3 - 1.2; G.fx.spark([c.x + lx * 0.95 + Math.sin(h0) * z, G.y + 0.45 + Math.random() * 0.25, c.z + lz * 0.95 + Math.cos(h0) * z], vel); } }
     if (hit > 1.5) { G.shake = Math.max(G.shake, Math.min(1, hit / 11)); G.hit = Math.min(1, hit / 9); if (G.au && !(G.hitAt > G.time - 0.18)) { G.hitAt = G.time; G.au.hit(hit / 12, 500); } if (hit > 3 && navigator.vibrate) try { navigator.vibrate(30); } catch { /* */ } if (hit > 2.5) endDrift(true); }
     G.hit = Math.max(0, G.hit - dt * 2.2);
     if ((shifted === 1 && c.rpm > 5200) || (G.lift && c.rpm > 5600 && !inp.thr)) { for (const p of G.mine.pipes) { const q = W(p[0], p[2]); G.fx.flame([q[0], G.y + p[1] + 0.04, q[1]], [vel[0] * 0.97, vel[1] * 0.97]); } if (G.au) G.au.pop(); if (shifted) G.kick = 1; }
     G.lift = inp.thr > 0;
+    if (G.puffs) G.puffs.tick(dt);
     G.fx.tick(dt, G.renderer.domElement.height / (2 * Math.tan((G.camera.fov * Math.PI) / 360)));
-    G.wind(dt, G.camera, [vel[0] || sn, 0, vel[1] || cs], G.cam === 'cockpit' ? 0 : spd);
+    G.wind(dt, G.camera, [vel[0] || sn, 0, vel[1] || cs], G.cam === 'cockpit' || G.tn ? 0 : spd);
     // 드리프트 점수 (재미로 보는 점수예요. 기록에는 상관없어요)
     if (hit > 0) G.rub = G.time; const d = G.dr, on = !(G.rub > G.time - 0.25) && G.phase === 'race' && spd > 9 && Math.abs(c.beta) > 0.13 && Math.abs(c.beta) < 1.2; if (on) { d.t += dt; d.idle = 0; d.pts += dt * spd * Math.abs(c.beta) * 38 * d.mul; d.mul = Math.min(5, 1 + Math.floor(d.t / 1.3)); } else if (d.pts) { d.idle += dt; if (d.idle > 1.1) endDrift(false); }
     if (G.au) { const thr = inp.thr || (G.phase === 'count' && G.keys.up) ? 1 : 0, rpm = (G.rpm = G.phase === 'count' ? lerp(G.rpm || 950, G.keys.up ? 6300 : 950, 1 - Math.exp(-dt * 7)) : c.rpm); G.au.tick({ rpm, thr, cut: c.cut > 0, spd, skid: clamp(rear + front * 0.8 + brk, 0, 1) * clamp(spd / 14, 0, 1), curb: G.curb ? clamp(spd / 25, 0, 1) : 0 }); } else G.rpm = c.rpm;

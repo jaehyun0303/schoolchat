@@ -97,6 +97,7 @@ const KartLobby = (() => {
       h('div', { class: 'kl-side' }, side('trophy', '랭크전', () => pane('rank'), 'r'), side('cart', '카트 상점', () => Kart.openGarage(), 'y'), side('gift', '보상', () => Kart.openCharge(), 'p'), side('friends', '친구 초대', () => pane('friends'), 'b')),
       h('div', { class: 'kl-bl' }, h('button', { type: 'button', class: 'kl-tag', onclick: () => showPatchNotes(true) }, ic('news', 18), h('span', null, '새 소식')), H.chat),
       h('div', { class: 'kl-foot' }, h('nav', { class: 'kl-bar' }, bar('garage', '차고', () => Kart.openGarage()), bar('paint', '꾸미기', () => Kart.openDeco()), bar('friends', '친구', () => pane('friends')), bar('trophy', '랭킹', () => Kart.openRanking()), bar('map', '트랙', () => pane('new')), bar('gear', '조작', () => Kart.openSettings())),
+        art(Kart.toon(), (v) => { Kart.toon(v); toast(v ? '다음 레이스부터 만화 그림으로 달려요' : '다음 레이스부터 원래 그림으로 달려요'); }),
         h('button', { type: 'button', class: 'kl-go', onclick: () => pane('new') }, h('b', null, '게임 시작'), H.rooms)));
     H.lastMsg = null; top(); count(); chatLine();
   }
@@ -115,6 +116,10 @@ const KartLobby = (() => {
     fill(H.chat, ic('chat', 20), h('div', null, say.length ? say.map((m) => h('p', null, h('b', null, who(m.userId)), m.text)) : h('p', { class: 'dim' }, '레이서들과 이야기해 보세요')));
     H.news.hidden = !news; if (news) { const s = h('span', null, news.text); fill(H.news, s); }
     if (panel && panel.name === 'chat') panel.draw();
+  }
+  // 그림체 고르기: 원래 그림 / 만화 (레이서 R도 같이 써요)
+  function art(on, set) {
+    const e = h('div', { class: 'kl-art', role: 'group', 'aria-label': '그림체' }), draw = () => fill(e, [[false, '기본'], [true, '만화 모드']].map(([v, l]) => h('button', { type: 'button', class: on === v ? 'on' : '', 'aria-pressed': String(on === v), onclick: () => { if (on === v) return; on = v; draw(); set(v); } }, l))); on = !!on; draw(); return e;
   }
   function solo() { NEW.solo = true; make({ mode: NEW.mode, track: NEW.track }); }
   function make(o) { if (!convId) return toast('로비에 들어가는 중이에요. 잠깐만요!'); wsSend({ type: 'game', convId, action: 'create', kind: 'kart', ...o }); }
@@ -223,5 +228,5 @@ const KartLobby = (() => {
   function back() { if (root && !D && !G.stage) stage3d(root, 'home'); } // 경기를 마치고 로비로 돌아왔어요
   function changed() { if (root) count(); if (panel && panel.name === 'new' && panel.el.isConnected) panel.draw(); } // 방 목록이 바뀌었어요
   function reset() { close(); drop(); convId = 0; if (inv) inv.remove(); }
-  return { open, close, room, on, changed, back, ic, btn, reset, isOpen: () => !!root, watching: (id) => !!root && id === convId, debug: () => D };
+  return { open, close, room, on, changed, back, ic, btn, art, reset, isOpen: () => !!root, watching: (id) => !!root && id === convId, debug: () => D };
 })();

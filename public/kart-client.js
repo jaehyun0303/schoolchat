@@ -23,6 +23,7 @@ const Kart = (() => {
   // ---------- 조작 설정 (이 기기에 바로 저장하고, 계정에도 저장해서 다른 기기에서도 같아요) ----------
   const DEF_CFG = { steer: 5, drift: 5, restore: 5, cam: 'mid', vib: true, autoGas: true, assist: false, btnSize: 100, btnAlpha: 70, layout: 'basic', custom: null, keys: {} };
   let CFG = { ...DEF_CFG };
+  let toonOn = false; try { toonOn = localStorage.getItem('kart-toon') === '1'; } catch { /* 저장 안 돼도 괜찮아요 */ } // 만화 모드
   try { CFG = { ...DEF_CFG, ...JSON.parse(localStorage.getItem('kart-cfg') || '{}') }; } catch { /* 기본값 */ }
   let cfgTimer = 0;
   function saveCfg(remote = true) {
@@ -180,19 +181,23 @@ const Kart = (() => {
   }
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function buildTrack(scene, T) {
-    const th = T.def.theme, half = T.half;
+    const tn = V.tn, TP = tn && tn.P, half = T.half, th = tn ? { ...T.def.theme, sky: TP.sky[1], fog: TP.fog, ground: { palm: '#ffdc96', cloud: '#ffe3ee' }[T.def.theme.deco] || TP.grass[0], road: TP.road } : T.def.theme;
     scene.background = new THREE.Color(th.sky);
     scene.fog = new THREE.Fog(th.fog, 120, th.night ? 380 : 560);
     scene.add(new THREE.HemisphereLight(th.night ? 0xa3b0ff : 0xffffff, th.night ? 0x3a4a66 : 0x667755, th.night ? 3 : 1.9));
     const sun = new THREE.DirectionalLight(0xffffff, th.night ? 0.6 : 1.6); sun.position.set(80, 160, 40); scene.add(sun);
+    if (tn) { // 만화 모드: 붓으로 칠한 하늘 + 진짜 그림자
+      const d = new THREE.Vector3(-0.55, 0.62, 0.5).normalize(), k = V.sky = tn.sky(V.renderer, V.low ? 340 : 1200); scene.add(k.dome); tn.light(d, 0xffffff, sun.intensity); sun.position.copy(d).multiplyScalar(120); V.sun = { sun, d }; scene.add(sun.target);
+      if (!V.low) { sun.castShadow = true; sun.shadow.mapSize.setScalar(isTouch() ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 320 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.05; }
+    }
     // 바닥
     const gt = groundTex(th); gt.repeat.set(120, 120);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 60, 60), new THREE.MeshLambertMaterial({ map: gt, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 200 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 60, 60), tn ? tn.ground(new THREE.MeshLambertMaterial({ color: th.ground, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 200 })) : new THREE.MeshLambertMaterial({ map: gt, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 200 })); ground.userData.noCast = 1;
     // 바닥이 도로를 덮어 버리던 문제: 큰 판을 잘게 나누고, 조금 낮추고, 늘 도로보다 뒤에 있는 것으로 쳐요
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; scene.add(ground);
     // 길·연석·벽
-    const rt = roadTex(th);
-    scene.add(ribbon(T, -half, half, 0.03, 0.03, new THREE.MeshLambertMaterial({ map: rt }), 10));
+    const rt = tn ? tn.road(rng(7), { half, W: half, len: 40 }) : roadTex(th);
+    scene.add(ribbon(T, -half, half, 0.03, 0.03, new THREE.MeshLambertMaterial({ map: rt }), tn ? 40 : 10));
     const curb = new THREE.MeshLambertMaterial({ map: stripeTex('#ffffff', th.wall2) });
     scene.add(ribbon(T, -half - 0.9, -half, 0.08, 0.05, curb, 4));
     scene.add(ribbon(T, half, half + 0.9, 0.05, 0.08, curb, 4));
@@ -234,6 +239,7 @@ const Kart = (() => {
       cloud: new THREE.MeshLambertMaterial({ color: 0xffffff }), win: new THREE.MeshBasicMaterial({ color: 0xffe08a }), bld: new THREE.MeshLambertMaterial({ color: 0x46507a }),
       palm: new THREE.MeshLambertMaterial({ color: 0x2fae5a }), pine: new THREE.MeshLambertMaterial({ color: 0x2c6e4f }), snow: new THREE.MeshLambertMaterial({ color: 0xffffff }),
       cactus: new THREE.MeshLambertMaterial({ color: 0x4f9a4a }), rock: new THREE.MeshLambertMaterial({ color: 0xb8743f }),
+      ...(tn ? { leaf: new THREE.MeshLambertMaterial({ color: TP.leaf[0] }), leaf2: new THREE.MeshLambertMaterial({ color: TP.leaf[1] }), palm: new THREE.MeshLambertMaterial({ color: TP.leaf[1] }), pine: new THREE.MeshLambertMaterial({ color: TP.leaf[0] }), rock: new THREE.MeshLambertMaterial({ color: TP.rock }), bld: new THREE.MeshLambertMaterial({ color: TP.hill[1] }), trunk: new THREE.MeshLambertMaterial({ color: 0x8a5a4c }) } : {}),
       neon: [0xff4fd8, 0x33e1ff, 0xffe14f, 0x7cff6b].map((c) => new THREE.MeshBasicMaterial({ color: c })), dark: new THREE.MeshLambertMaterial({ color: 0x1d2140 })
     };
     const still = [];
@@ -300,6 +306,11 @@ const Kart = (() => {
   function deco(kind, x, z, R, M, s, big) {
     const g = new THREE.Group(); g.position.set(x, 0, z);
     const sc = (big || 1) * (0.8 + R() * 0.6);
+    if (V.tn && (kind === 'tree' || kind === 'pine' || (kind === 'cloud' && !big))) { // 만화 모드: 나뭇잎을 둥근 덩어리로
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.6, 7), M.trunk), pine = kind === 'pine'; tr.position.y = 1.2; g.add(tr);
+      const G = V.treeG || (V.treeG = [V.tn.lumps([[0, 4.7, 0, 1.75], [1.4, 3.7, 0.4, 1.35], [-1.3, 3.9, 0.6, 1.4], [0.2, 3.6, -1.4, 1.3], [-0.6, 3.2, -0.5, 1.2]], { seg: 1 }), V.tn.lumps([[0, 3.9, 0, 1.5], [1.7, 4.6, -0.3, 1.2], [-1.5, 4.9, 0.3, 1.25], [0.2, 5.5, 0.2, 1.4]], { seg: 1, flat: 0.62 }), V.tn.pine(1.2, 7.2, 2.3, 4)]);
+      g.add(new THREE.Mesh(G[pine ? 2 : R() < 0.6 ? 0 : 1], pine ? M.pine : R() < 0.5 ? M.leaf : M.leaf2)); g.rotation.y = R() * 6.3; g.scale.setScalar(sc); return g;
+    }
     if (kind === 'tree') {
       const md = model('tree');
       if (md) { md.scale.multiplyScalar(sc); g.add(md); return g; }
@@ -313,7 +324,8 @@ const Kart = (() => {
     } else if (kind === 'palm') {
       const lean = (R() - 0.5) * 0.4;
       for (let k = 0; k < 5; k++) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.3, 6), M.trunk); seg.position.set(lean * k * 1.2, 0.65 + k * 1.25, 0); seg.rotation.z = -lean; g.add(seg); }
-      for (let k = 0; k < 6; k++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.4, 4), M.palm); const a = (k / 6) * Math.PI * 2; lf.position.set(lean * 6 + Math.cos(a) * 1.3, 6.3, Math.sin(a) * 1.3); lf.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); g.add(lf); }
+      if (V.tn) { const lf = new THREE.Mesh(V.palmG || (V.palmG = V.tn.palm()), M.palm); lf.position.set(lean * 6, 6.4, 0); lf.rotation.y = R() * 6.3; g.add(lf); }
+      else for (let k = 0; k < 6; k++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.4, 4), M.palm); const a = (k / 6) * Math.PI * 2; lf.position.set(lean * 6 + Math.cos(a) * 1.3, 6.3, Math.sin(a) * 1.3); lf.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); g.add(lf); }
       g.scale.setScalar(sc);
     } else if (kind === 'pine') {
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.6, 6), M.trunk); tr.position.y = 0.8; g.add(tr);
@@ -605,7 +617,7 @@ const Kart = (() => {
     V.blur = () => { V.keys = {}; }; addEventListener('blur', V.blur);
     gsend(g, { action: 'sync' });
     const mine = V;
-    loadLibs().then(() => { if (V === mine) setup(); }).catch(() => { if (V === mine) fill(loadEl, h('b', null, '3D 화면을 불러오지 못했어요'), h('i', null, '인터넷 연결을 확인하고 다시 열어 주세요')); });
+    loadLibs().then(async () => { if (toonOn) mine.TN = await import('/toon.js'); if (V === mine) setup(); }).catch(() => { if (V === mine) fill(loadEl, h('b', null, '3D 화면을 불러오지 못했어요'), h('i', null, '인터넷 연결을 확인하고 다시 열어 주세요')); });
   }
 
   function setup() {
@@ -629,9 +641,13 @@ const Kart = (() => {
       if (!V.goneT) V.goneT = now; if (now - V.goneT < 700 || now - (V.madeT || -1e9) < 2500 || (V.tries || 0) > 4) return true;
       V.madeT = now; V.tries = (V.tries || 0) + 1; const old = renderer, p = Math.min(1, old.getPixelRatio());
       try { make(false); } catch { renderer = old; return true; }
-      renderer.setPixelRatio(p); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.domElement.className = 'kt-cv'; old.domElement.replaceWith(renderer.domElement); old.dispose(); V.renderer = renderer; V.goneT = 0; V.resize(); return false;
+      renderer.setPixelRatio(p); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.domElement.className = 'kt-cv'; old.domElement.replaceWith(renderer.domElement); old.dispose(); V.renderer = renderer; if (V.sky) V.sky.paint(renderer); V.goneT = 0; V.resize(); return false;
     };
-    buildTrack(scene, T); buildGimmicks(scene, T);
+    if (V.TN) { // 만화 모드
+      const sh = new Set(); for (const k in MODELS) if (MODELS[k]) MODELS[k].traverse((o) => { for (const m of [].concat(o.material || [])) sh.add(m); });
+      V.tn = V.TN.make(THREE, { tree: 'day', lamp: 'night', cloud: 'spring', palm: 'coast', pine: 'snow', cactus: 'canyon', neon: 'city' }[T.def.theme.deco] || 'day', { low: V.low, shared: { has: (m) => sh.has(m) || [...liteM.values()].includes(m) }, aa: !V.low && !isTouch() }); V.post = V.tn.post(); renderer.shadowMap.enabled = !V.low; renderer.shadowMap.type = THREE.PCFSoftShadowMap; V.wrap.classList.add('kt-toon');
+    }
+    buildTrack(scene, T); buildGimmicks(scene, T); if (V.tn) { V.tn.watch(scene, !V.low); V.puffs = V.tn.puffs(scene); }
     if (V.low) { camera.far = scene.fog.far + 20; camera.updateProjectionMatrix(); } // 안개에 가려 안 보이는 곳은 안 그려요
     // 아이템 상자
     V.boxMeshes = [];
@@ -673,7 +689,7 @@ const Kart = (() => {
     try {
       const hid = [], tmp = ['banana', 'water', 'missile'].map((k) => { const m = hzMesh(k); m.position.set(V.me.x, V.me.y, V.me.z); scene.add(m); return m; }); scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
       camera.position.set(V.me.x - Math.sin(V.me.yaw) * 9, V.me.y + 4, V.me.z - Math.cos(V.me.yaw) * 9); camera.lookAt(V.me.x, V.me.y, V.me.z); scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.map && m.map.image) renderer.initTexture(m.map); });
-      renderer.compile(scene, camera); renderer.render(scene, camera); for (const o of hid) o.visible = false; for (const m of tmp) scene.remove(m);
+      if (V.post) V.post.render(renderer, scene, camera); else { renderer.compile(scene, camera); renderer.render(scene, camera); } for (const o of hid) o.visible = false; for (const m of tmp) scene.remove(m);
     } catch (e) { console.warn('미리 준비하지 못했어요:', e.message); }
     V.introAt = now();
     V.loop = (t) => { if (!V || !V.ready) return; frame(t); V.raf = requestAnimationFrame(V.loop); };
@@ -754,7 +770,7 @@ const Kart = (() => {
     H.tools.lastChild.classList.toggle('on', !!V.low);
     H.rs = h('button', { type: 'button', class: 'kt-rs', title: '트랙 복귀 (R)', onpointerdown: (e) => { e.preventDefault(); audioInit(); reset(); } }, h('i', null, '↺'), h('b', null, '복귀'));
     V.wrap.append(H.lines, H.ink, H.rs,
-      h('div', { class: 'kt-tl' }, H.rank, h('div', null, H.lap, H.time)), H.board, H.team,
+      h('div', { class: 'kt-tl' }, H.rank, h('div', null, H.lap, H.time)), H.board, H.team || '',
       h('div', { class: 'kt-tr' }, H.mini, H.tools), H.items,
       h('div', { class: 'kt-bc' }, H.spd, st.mode === 'speed' && H.gauge), H.msg, H.sub, H.feed, H.warn, H.help);
     if (isTouch()) touchPad();
@@ -1354,7 +1370,13 @@ const Kart = (() => {
     V.sparkMat.color.set(V.st.mode === 'speed' && me.gauge > 0.7 ? 0x7fe3ff : 0xffd34d);
     camera(dt, t);
     clearView();
-    if (!V.heal(performance.now())) V.renderer.render(V.scene, V.camera);
+    if (V.tn) { // 만화 모드: 뭉게 먼지, 따라오는 그림자, 속도선
+      const sp = Math.hypot(me.vx, me.vz), k = clamp(sp / PH.max, 0, 1.5), puff = (x, y, z, yaw, vx, vz, s) => { const a = Math.random() < 0.5 ? 0.75 : -0.75; V.puffs.put([x - Math.sin(yaw) * 1.1 + Math.cos(yaw) * a, y + 0.2, z - Math.cos(yaw) * 1.1 - Math.sin(yaw) * a], [vx, vz], s); };
+      if (V.phase === 'race' && !me.h && Math.random() < dt * (me.drift ? 26 : fast(me) ? 20 : sp > 4 && k < 0.6 ? 12 : k * 3)) puff(me.x, me.y, me.z, me.yaw, me.vx, me.vz, me.drift || fast(me) ? 1.15 : 0.8);
+      for (const [, o] of V.others) if (o.km.g.visible && !o.left) { const c = o.buf[o.buf.length - 1], g = o.km.g.position; if (c && (c.f & 3) && Math.random() < dt * 14) puff(g.x, g.y, g.z, c.yaw, Math.sin(c.yaw) * c.spd, Math.cos(c.yaw) * c.spd, 1); }
+      V.puffs.tick(dt); V.sky.dome.position.copy(V.camera.position); V.sun.sun.target.position.set(me.x + Math.sin(me.yaw) * 22, me.y, me.z + Math.cos(me.yaw) * 22); V.sun.sun.position.copy(V.sun.sun.target.position).addScaledVector(V.sun.d, 120); V.post.u.sp.value = lerp(V.post.u.sp.value, fast(me) ? 1 : clamp((k - 0.8) * 2, 0, 0.45), 1 - Math.exp(-dt * 6));
+    }
+    if (!V.heal(performance.now())) { if (V.post) V.post.render(V.renderer, V.scene, V.camera); else V.renderer.render(V.scene, V.camera); }
     pace(t);
     hudTick(t);
     audioTick();
@@ -1364,7 +1386,8 @@ const Kart = (() => {
     const f = V.fps || (V.fps = { at: t, n: 0, slow: 0 }), d = t - f.at; f.n++; if (document.hidden || d > 4000) { f.at = t; f.n = 0; f.slow = 0; return; } if (d < 2000) return;
     const v = f.n * 1000 / d, p = V.renderer.getPixelRatio(), set = (q) => { V.renderer.setPixelRatio(q); V.resize(); }; f.at = t; f.n = 0;
     if (f.was) { const was = f.was; f.was = 0; if (v < was * 1.1) { f.stop = true; set(f.old); return; } }
-    f.slow = v < 40 ? f.slow + 1 : 0; if (f.stop || f.slow < 2 || p <= 0.7) return; f.slow = 0; f.was = v; f.old = p; set(Math.max(0.7, p * 0.75));
+    f.slow = v < 40 ? f.slow + 1 : 0; if (V.tn && f.slow >= 2 && (f.stop || p <= 0.7) && V.sun.sun.castShadow) V.sun.sun.castShadow = false; // 만화 모드에서 그래도 느리면 그림자를 꺼요
+    if (f.stop || f.slow < 2 || p <= 0.7) return; f.slow = 0; f.was = v; f.old = p; set(Math.max(0.7, p * 0.75));
   }
   // 다른 카트가 땅에서 얼마나 떠 있는지, 하이퍼루프에서 얼마나 기울었는지
   function ground(T, n, x, y, z) {
@@ -1525,6 +1548,7 @@ const Kart = (() => {
     removeEventListener('keydown', V.kd); removeEventListener('keyup', V.ku); removeEventListener('blur', V.blur);
     if (V.ro) V.ro.disconnect();
     if (V.au) { try { V.au.ac.close(); } catch { /* */ } }
+    if (V.post) V.post.dispose(); if (V.tn) V.tn.dispose();
     if (V.renderer) { V.renderer.dispose(); V.renderer.forceContextLoss?.(); }
     if (V.scene) V.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); });
     V.ready = false;
@@ -1820,5 +1844,5 @@ const Kart = (() => {
 
   // 로비(kart-lobby.js)가 같이 쓰는 것
   const lib = async () => { await loadLibs(); return THREE; };
-  return { debug: () => V, view, stop, on, lib, kartMesh, loadMe, me: () => W.me, rankCard, ladder, badge, placing, reset, openGarage, openRanking, openCharge, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
+  return { debug: () => V, toon: (v) => { if (v != null) { toonOn = !!v; try { localStorage.setItem('kart-toon', v ? '1' : '0'); } catch { /* */ } } return toonOn; }, view, stop, on, lib, kartMesh, loadMe, me: () => W.me, rankCard, ladder, badge, placing, reset, openGarage, openRanking, openCharge, openDeco, openSettings, alive: () => !!(V && V.st && !V.results && V.g.status === 'playing'), press };
 })();
