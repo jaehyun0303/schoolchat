@@ -57,13 +57,16 @@
   //   emp 전자기파: 벽·쇠로 된 상대·쇠 총알을 맞히면 붙잡아 띄워요. grab = 붙잡은 것을 던질 때(fly초 날아가서 r칸), hold·lift 들고 있을 수 있는 시간(물건·사람), slab 벽돌·steel 철제 벽·body 던져진 상대·near 그 둘레, back 쇠 총알을 되던질 때의 배수(적어도 low)
   //   scrap 고철을 wait초 동안 모아서 쏴요. shatter = 보호막을 바로 깨요
   f('magnes', '매그네스', 5, '마법사', '전자기파로 벽과 쇠붙이를 띄워서 던져요. 쇠로 된 상대도, 날아오는 쇠 총알과 전기, 폭탄도 붙잡아요', 5800 / 1.4, 2.65, 3.1, { k: 'shot', emp: 1, dmg: 700 / 1.4, sp: 13.5, range: 7.5, r: 0.42, mk: 26, grab: { range: 7.5, fly: 0.5, r: 1.6, hold: 6, lift: 1.7, slab: 1600 / 1.4, steel: 2100 / 1.4, body: 1700 / 1.4, near: 1100 / 1.4, back: 1.3, low: 1200 / 1.4 } }, 6800, { k: 'scrap', name: '고철 덩어리', dmg: 3600 / 1.4, sp: 9.5, range: 6.2, r: 1.55, wait: 1, pierce: 1, knock: 1.3, shatter: 1, mk: 27 }, { t: '자기장 여운: 일반 공격에 맞은 상대가 2초 동안 35% 느려져요', lag: { slow: 0.35, t: 2 } });
+  // 리자: 자로 자리(ruler)를 이어받았어요. 숫자는 최고 레벨 기준 ÷ 1.4. 팔이 닿고 끌고 놓는 시간은 pop/riza_vfx3d.js와 똑같이 popsim.js의 RZ가 계산해요
+  //   reach 팔을 뻗어서 처음 맞은 적을 거리의 pull만큼 끌어와요(내 앞 stop칸에서 멈춤) · coil 온몸으로 감아서 네 번 조여요(dmg는 한 번) · gum 공격한 피해가 need만큼 쌓이면 고무 게이지가 가득
+  f('riza', '리자', 0, '탱커', '고무처럼 늘어나는 팔로 적을 붙잡아 끌어와요. 필살기는 온몸으로 칭칭 감아서 조여요', 7600 / 1.4, 3.0, 1.75, { k: 'reach', dmg: 1300 / 1.4, range: 4.8, r: 0.5, pull: 0.72, stop: 1.3 }, 6200, { k: 'coil', name: '칭칭 조이기', dmg: 650 / 1.4, range: 6, r: 0.6 }, { t: '고무 게이지: 적을 공격하면 게이지가 차요. 가득 찼을 때 8칸 안의 벽을 겨눠서 일반 공격을 하면 고무줄 점프처럼 그 벽으로 날아가요', gum: { need: 4500 / 1.4, range: 8 } });
   // 관리자만 쓰는 팡이. F에 없어서 상자·뽑기·로봇·도감에는 나오지 않아요
   f('scarlet', '스칼렛 위치', 5, '마법사', '붉은 염력 구체를 던져요. 맞으면 염력이 남아 계속 아파요', 3000, 2.95, 1.6, { k: 'shot', dmg: 1700 / 1.4, sp: 10.5, range: 7.6, r: 0.4, burn: 340 / 1.4 }, 5600, { k: 'hex', name: '카오스 매직', dmg: 1, r: 1.7, t: 5, back: { k: 'shot', sp: 13, range: 15, r: 0.34, home: 99, thru: 1 } }, { t: '염력 보호막: 10초마다 보호막 500을 얻어요 (최고 레벨 기준)', wsh: 500 / 1.4, wT: 10 });
   f('doom', '닥터둠', 5, '마법사', '주위의 땅에서 초록 에너지가 솟구쳐요. 벽 너머까지 닿아요', 6000 / 1.4, 2.5, 1.9, { k: 'erupt', dmg: 1400 / 1.4, r: 3.8, range: 3.8, t: 0.05 }, 7500, { k: 'incursion', name: '인커전', dmg: 2200 / 1.4, r: 8, t: 1.7 }, { t: '마녀 소환: 1분마다 마녀 한 명을 불러요. 마녀는 상대를 따라가며 마법을 쏴요 (체력 2000, 공격 350, 셋까지)', witch: { hp: 2000 / 1.4, dmg: 350 / 1.4, rate: 1.3, range: 5.5, spd: 2.5, every: 60, max: 3 } });
   const ADM = F.splice(F.findIndex((x) => x.id === 'scarlet')); for (const x of ADM) x.adm = 1;
   const SOON = [].map((id) => F.splice(F.findIndex((x) => x.id === id), 1)[0]); // 아직 안 나온 팡이: 상자·도감·로봇·관리자 어디에도 안 나와요. 낼 때 이 목록에서만 빼면 돼요
   // 자리를 물려준 팡이: 이제 팡팡에는 안 나와요(전략전에는 그대로). 가지고 있던 사람의 레벨·트로피·부품은 SWAP의 새 팡이가 이어받아요
-  const SWAP = { cotton: 'comet', compa: 'curls' }, GONE = Object.keys(SWAP).map((id) => F.splice(F.findIndex((x) => x.id === id), 1)[0]);
+  const SWAP = { cotton: 'comet', compa: 'curls', ruler: 'riza' }, GONE = Object.keys(SWAP).map((id) => F.splice(F.findIndex((x) => x.id === id), 1)[0]);
   const BY = Object.create(null); [...F, ...ADM, ...SOON, ...GONE].forEach((x, i) => { x.i = i; BY[x.id] = x; });
   // 보스 레이드에 나오는 상대. 사람이 고를 수는 없어요 (hp는 1레벨 셋이 싸울 때 기준)
   const CREW = [
@@ -113,6 +116,7 @@
     bang: [{ t: '고리 던지기: 맞은 상대를 1.5초 동안 묶어요. 묶이면 움직이거나 대쉬할 수 없어요 (최고 레벨에서 피해 250)', k: 'bind', aim: 1, dmg: 250 / 1.4, range: 7, sp: 13, r: 0.5, root: 1.5 }, { t: '태풍 부르기: 5초 동안 도는 태풍을 불러요. 안에 든 상대는 빨려 들고, 느려지고, 계속 아파요', k: 'typhoon', aim: 1, range: 5, r: 2.4, s: 5, dps: 170, slow: 0.2, pull: 1 }, { t: '큰 폭탄: 필살기가 터지는 범위가 15% 넓어지고, 변신이 3초 길어져요', supR: 1.15, supT: 3 }, '연쇄 폭발'],
     curls: [{ t: '불화살: 활을 당겨 불화살을 쏴요(400). 어디든 닿으면 크게 터져서 2.6칸 안의 적이 모두 아파요(1400) (최고 레벨 기준)', k: 'arrow', aim: 1, wait: 0.25, dmg: 400 / 1.4, sp: 15, range: 8.5, r: 0.35, mk: 8, blast: { dmg: 1400 / 1.4, r: 2.6, knock: 0.8 } }, { t: '붉은 한 모금: 피를 마시고 5초 동안 35% 빨라지고 공격이 35% 세져요', k: 'blood', wait: 0.6, s: 5, m: 1.35, spd: 1.35 }, { t: '큰 참격: 세 번째 공격의 참격이 60% 커져요', cut: 1.6 }, '끝없는 참격'],
     silent: [{ t: '침묵의 심판: 검을 땅에 꽂아 2.7칸의 침묵의 공간을 만들어요. 꽂는 순간 안에 있던 적은 1.2초 동안 멈추고, 2초 동안 0.5초마다 아파요(250) (최고 레벨 기준)', k: 'hush', r: 2.7, plant: 0.22, s: 2, dps: 500 / 1.4, stun: 1.2 }, { t: '카타콤의 분노: 2.5칸 안에 검은 기운이 하늘에서 세 번 쏟아져요(450씩). 맞은 적은 3초 동안 35% 느려지고, 공격이 40% 천천히 다시 차요 (최고 레벨 기준)', k: 'inkfall', aim: 1, range: 6.5, r: 2.5, s: 1.9, at: 0.5, gap: 0.4, n: 3, dmg: 450 / 1.4, ink: { t: 3, slow: 0.35, lag: 0.4 } }, { t: '갈라진 하늘: 검은 달이 다 물들면 공간까지 베어져요. 차원의 균열이 벌어지며 안에 있는 적에게 1000 피해를 줘요 (최고 레벨 기준)', rift: { dmg: 1000 / 1.4 } }, '붉은 달 (필살기가 붉은 달로 바뀌어요. 6칸 안의 적을 사슬로 묶고, 달이 갈라질 때 함께 갈라서 3000 피해를 줘요. 남은 공격도 절반이 돼요)'],
+    riza: [{ t: '고무줄 점프: 8칸 안의 벽을 겨누면 팔을 뻗어 붙잡고 그 앞으로 날아가요. 중간에 있는 벽은 뛰어넘어요. 겨눈 곳에 벽이 있어야 해요', k: 'sling', aim: 1, range: 8 }, { t: '고무 난타: 팔을 길게 늘려서 1.5초 동안 앞쪽 3.6칸을 마구 때려요. 다 맞으면 2600 피해를 주고, 마지막 두 방은 밀쳐내요 (최고 레벨 기준)', k: 'flurry', aim: 1, range: 3.6, w: 1.5, n: 26, dmg: 80 / 1.4, last: 340 / 1.4, knock: 0.9 }, { t: '길이 조절: 일반 공격을 겨눌 때 끄는 길이로 3.2칸부터 6.4칸까지 팔 길이를 정해요. 짧을수록 아프고(최대 1690), 길수록 약해요(최소 910) (최고 레벨 기준)', rng: 4 / 3, slide: { min: 3.2, max: 6.4, near: 1.3, far: 0.7 } }, '왕고무 팔'],
     magnes: [{ t: '분쇄 자기장: 1.25초 동안 둘레 4.2칸 안에 들어온 상대 공격을 모두 공중에 멈추고, 하나씩 갈아서 없애요. 총알도, 던진 것도 다 부서져요', k: 'grind', r: 4.2, s: 1.25, shred: 0.36 }, { t: '무기 조종: 4.2칸 안에서 쇠 무기를 든 상대를 2.8초 동안 조종해요. 조종당하면 자기 편을 공격해요. 가까이에 쇠 무기를 든 상대가 있어야 해요', k: 'puppet', r: 4.2, s: 2.8, wait: 0.15 }, { t: '찌그러뜨리기: 쇠로 된 상대를 맞히면 띄우는 대신 세 번 짓눌러 우그러뜨려요. 피해를 모두 2200 주고, 우그러지는 동안과 그 뒤 2초 동안 공격하지 못하게 해요 (최고 레벨 기준)', crush: { dmg: 2200 / 1.4, wait: 1.35, s: 2, hits: [[0.28, 0.4], [0.54, 0.25], [0.8, 0.35]] } }, '자석 폭풍'],
     namu: [{ t: '천년의 숨결: 꿈, 바다, 불, 바람, 얼음의 힘이 섞인 자연의 레이저를 쏴요. 8.5칸 안의 적을 뚫고 벽도 지나가요. 다섯 힘이 차례로 맞아서 모두 2600 피해를 주고, 마지막 얼음에 맞으면 느려져요 (최고 레벨 기준)', k: 'breath', aim: 1, range: 8.5, w: 1.2, n: 5, dmg: 520 / 1.4, fire: 0.42, gap: 0.15, life: 1.55, slow: 0.35 }, { t: '천년의 고목: 겨눈 자리에 9초 동안 체력 4200짜리 고목을 세워요. 상대 총알을 막아 주고, 2.8칸 안의 우리 편은 1초마다 400씩 회복해요. 우리 편이 맞는 피해의 40%도 대신 받아요. 체력이 다하면 부서져요 (최고 레벨 기준)', k: 'tree', r: 2.8, range: 2.8, hp: 4200 / 1.4, s: 9, rate: 0.5, healr: 200 / 1.4, take: 0.4 }, { t: '고목의 축복: 필살기를 쓰면 6칸 안의 우리 편에게 4초 동안 고목의 생명력 방어막을 줘요. 피해를 1800까지 막아요 (최고 레벨 기준)', sap: { n: 1800 / 1.4, s: 4 } }, '세계수의 부름 (필살기가 더 넓어지고 에너지파가 한 번 더 와요)'],
     shibuki: [{ ...H('유부초밥 먹기: 총알 1칸을 써서 체력 회복 (최고 레벨에서 1000)', 1000), ammo: 1 }, { ...Q('여우 돌진: 벽을 부수며 짧게 돌진해요 (최고 레벨에서 피해 518)', 3, 518), k: 'bdash', brk: 1 }, { t: '딸기 모으기: 맵에 내 딸기가 나와요. 하나마다 체력 +100, 일반 공격 +100, 필살기 +0.4초 (최대 5개, 쓰러지면 처음부터)', berry: { hp: 100, dmg: 100, t: 0.4 } }, '죽순 숲']
@@ -171,7 +175,7 @@
   const pick = (l, rnd) => { let s = rnd() * l.reduce((a, x) => a + rare(x), 0); return l.find((x) => (s -= rare(x)) < 0) || l[0]; };
   // 빌린 팡이(lend)는 내 것이 아니에요. grant: 진짜 내 팡이로 만들기 (빌려 쓰던 레벨과 트로피는 이어져요)
   const own = (p, id) => !!(Object.hasOwn(p.f, id) && !p.f[id].lend), grant = (p, id) => { if (p.f[id]) delete p.f[id].lend; else { p.f[id] = (p.kept && p.kept[id]) || { lv: 1, pp: 0, tr: 0 }; if (p.kept) delete p.kept[id]; } };
-  function swap(p) { // 솜사 → 별하, 콤파 → 컬스. 둘 다 있으면 합쳐요: 레벨은 높은 쪽, 트로피와 파워 포인트는 더하고, 낮은 쪽에 쓴 코인은 돌려줘요
+  function swap(p) { // 솜사 → 별하, 콤파 → 컬스, 자로 → 리자. 둘 다 있으면 합쳐요: 레벨은 높은 쪽, 트로피와 파워 포인트는 더하고, 낮은 쪽에 쓴 코인은 돌려줘요
     for (const [a, b] of Object.entries(SWAP)) {
       for (const k of ['f', 'kept']) {
         const x = p[k] && Object.hasOwn(p[k], a) && p[k][a]; if (!x) continue; delete p[k][a]; const lent = k === 'kept' || !!x.lend; delete x.lend; const box = p.f[b] || !lent ? p.f : (p.kept = p.kept || {}), y = box[b] || (box === p.f && p.kept && p.kept[b]) || null; if (box === p.f && p.kept) delete p.kept[b];
@@ -200,7 +204,7 @@
   const ppLeft = (o) => UP.slice(o.lv - 1).reduce((a, u) => a + u.pp, 0);
 
   // ----- 트로피 길 -----
-  const ROAD = [[5, 'c', 50], [10, 'f', 'popcorn'], [25, 's', 1], [40, 'f', 'eraser'], [60, 'b', 1], [85, 'f', 'glue'], [115, 'c', 100], [150, 'b', 1], [190, 'f', 'ruler'], [240, 'm', 1], [300, 'c', 150], [360, 'b', 2], [430, 'b', 2], [500, 'm', 1], [600, 'c', 250], [700, 'b', 3], [800, 'm', 1], [1000, 'm', 2], [1250, 'c', 500], [1500, 'm', 2], [2000, 'm', 3], [2500, 'm', 3], [3000, 'm', 5]].map(([at, k, v]) => ({ at, k, v }));
+  const ROAD = [[5, 'c', 50], [10, 'f', 'popcorn'], [25, 's', 1], [40, 'f', 'eraser'], [60, 'b', 1], [85, 'f', 'glue'], [115, 'c', 100], [150, 'b', 1], [190, 'f', 'riza'], [240, 'm', 1], [300, 'c', 150], [360, 'b', 2], [430, 'b', 2], [500, 'm', 1], [600, 'c', 250], [700, 'b', 3], [800, 'm', 1], [1000, 'm', 2], [1250, 'c', 500], [1500, 'm', 2], [2000, 'm', 3], [2500, 'm', 3], [3000, 'm', 5]].map(([at, k, v]) => ({ at, k, v }));
   const loss = (t) => (t < 40 ? 0 : t < 100 ? 2 : t < 200 ? 4 : t < 400 ? 6 : 8);
   // 결과 → 트로피. 팀전 r: 1 이김, 0 비김, -1 짐 / 살아남기 rank 1~n
   const teamTr = (r, t) => (r > 0 ? 8 : r < 0 ? -loss(t) : 0);
@@ -298,8 +302,21 @@
   // ----- 움직임 (서버와 화면이 똑같이 써요) -----
   const HALF = 0.36;
   // 오토에임: 거리 안에서 제일 가까운 상대. g(맵)를 주면 벽에 안 가린 상대를 먼저 골라요. 서버와 화면이 같이 써서 표시와 실제가 같아요
-  const straight = (a) => (a.k === 'shot' && !a.bounce && !a.brk) || a.k === 'slash' || a.k === 'cleave' || a.k === 'palm' || a.k === 'hammer' || (a.k === 'dash' && !a.brk) || a.k === 'hose';
+  const straight = (a) => (a.k === 'shot' && !a.bounce && !a.brk) || a.k === 'slash' || a.k === 'reach' || a.k === 'coil' || a.k === 'cleave' || a.k === 'palm' || a.k === 'hammer' || (a.k === 'dash' && !a.brk) || a.k === 'hose';
   const clear = (g, a, b) => { const n = Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) / 0.3); for (let i = 1; i < n; i++) { const c = (g[Math.floor(a.y + (b.y - a.y) * i / n)] || [])[Math.floor(a.x + (b.x - a.x) * i / n)]; if (c !== '~' && c !== 'S' && solid(c)) return false; } return true; };
+  // 리자의 시간표(초). pop/riza_vfx3d.js의 식 그대로라서 서버의 피해와 화면의 팔이 꼭 맞아요
+  const RIZA = {
+    grab: (len, dist, pull) => { const hit = dist != null, T1 = 0.09 + 0.075 + (hit ? Math.max(1.1, dist - 0.35) : len) * 0.016, T2 = T1 + (hit ? 0.09 : 0.04), T3 = hit ? T2 + 0.16 + pull * 0.035 : T2; return { hit: T1, pull: T2, release: T3, end: T3 + 0.24 }; },
+    ult: { catch: 0.24, hide: 0.3, wrap: 0.92, hits: [1.08, 1.48, 1.88, 2.3], release: 2.62, show: 3.05, end: 3.35, exit: 1.35 },
+    sling: (d) => { const g = 0.16 + d * 0.014, l = g + 0.16; return { grip: g, launch: l, land: l + 0.24 + d * 0.03 }; }, back: 0.85,
+    slingAt: (T, d, t) => { if (t < T.grip) return [0, 0]; if (t < T.launch) { const q = (t - T.grip) / (T.launch - T.grip); return [-0.32 * q * q * (3 - 2 * q), 0]; } const x = Math.min(1, (t - T.launch) / (T.land - T.launch)), e = x * x * (1.6 - 0.6 * x); return [-0.32 + (d - 0.85 + 0.32) * e, 1.9 * 4 * x * (1 - x) * (0.6 + 0.4 * x)]; },
+    flurry: (n) => Array.from({ length: n }, (_, i) => (i >= n - 2 ? 1.485 : 0.145 + (i / (n - 2)) ** 0.85 * 1.16)),
+    // 겨눈 자리의 벽을 찾아요: 겨눈 점에 가장 가까운 벽(앞뒤 0.7칸까지)의 앞면까지 거리. 없으면 null
+    wall(g, x, y, dx, dy, len, range) {
+      const at = (s) => { const c = (g[Math.floor(y + dy * s)] || [])[Math.floor(x + dx * s)]; return c === '#' || c === 'B' || c === 'M' || c === 'x' || c === '^'; }, L = Math.min(len, range); let s = null; for (let q = 0; q <= 0.7 && s == null; q += 0.05) s = L - q > 0 && at(L - q) ? L - q : L + q <= range + 0.3 && at(L + q) ? L + q : null;
+      if (s == null) return null; while (s > 0 && at(s)) s -= 0.04; return s > 1.5 ? s : null;
+    }
+  };
   const nearest = (me, list, rg, g) => { let best = null, bs = 1e9; for (const o of list) { const d = Math.hypot(o.x - me.x, o.y - me.y); if (d >= rg) continue; const s = d + (g && !clear(g, me, o) ? 100 : 0); if (s < bs) { bs = s; best = o; } } return best; };
   // 겨눠서 놓는 것(포탑, 장판, 고목)은 이만큼 멀리까지
   const CAST = 4;
@@ -333,5 +350,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { rootLines, KICK, BALLR, MAPN, mapN, BIO, look, RAR, F, ADM, SOON, GONE, swap, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { RIZA, rootLines, KICK, BALLR, MAPN, mapN, BIO, look, RAR, F, ADM, SOON, GONE, swap, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });
