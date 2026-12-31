@@ -105,7 +105,7 @@ module.exports = function createKartShop({ client, get, run, all }) {
     if (ranked && n >= 2) {
       for (const a of results) {
         if (a.bot != null) continue;
-        const placing = prof[a.uid].place < K.PLACE, Kf = (placing ? 200 : 40) / (team ? n / 2 : n - 1); // 배치전은 다섯 배로 크게 움직여요
+        const placing = prof[a.uid].place < K.PLACE, Kf = (placing ? 100 : 40) / (team ? n / 2 : n - 1); // 배치전은 두 배 반으로 크게 움직여요
         let d = 0;
         for (const b of results) {
           if (a === b || (team && a.team === b.team)) continue; // 팀전은 상대 팀하고만 비교해요
