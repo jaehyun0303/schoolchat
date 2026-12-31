@@ -214,7 +214,7 @@ const KartLobby = (() => {
   }
   async function accept(d) {
     try { await api('/api/rooms/join', { id: d.convId }); await refreshState(); } catch (ex) { return toast(ex.message); }
-    for (const X of [Pop, FC, Sky, RR]) try { X.close(); } catch { /* 안 열려 있었어요 */ }
+    for (const X of [Pop, FC, BB, Sky, RR]) try { X.close(); } catch { /* 안 열려 있었어요 */ }
     const cur = roomOf(); if (cur && cur.id !== d.id && cur.players.includes(S.me.id)) gsend(cur, { action: 'leave' });
     requestGames(d.convId); for (let i = 0; i < 30 && !G.list.has(d.id); i++) await new Promise((r) => setTimeout(r, 100));
     const g = G.list.get(d.id); if (!g || g.status !== 'lobby') return toast('이미 시작했거나 닫힌 방이에요.');

@@ -211,7 +211,7 @@ const SpyLobby = (() => {
   }
   async function accept(d) {
     try { await api('/api/rooms/join', { id: d.convId }); await refreshState(); } catch (ex) { return toast(ex.message); }
-    for (const X of [Pop, FC, Sky, RR, Tactic, KartLobby]) try { X.close(); } catch { /* 안 열려 있었어요 */ }
+    for (const X of [Pop, FC, BB, Sky, RR, Tactic, KartLobby]) try { X.close(); } catch { /* 안 열려 있었어요 */ }
     const cur = G.stage && G.list.get(G.stage.id); if (cur && cur.id !== d.id && cur.status === 'lobby' && cur.players.includes(S.me.id)) gsend(cur, { action: 'leave' });
     requestGames(d.convId); for (let i = 0; i < 30 && !G.list.has(d.id); i++) await new Promise((r) => setTimeout(r, 100));
     const g = G.list.get(d.id); if (!g || g.status !== 'lobby') return toast('이미 시작했거나 닫힌 방이에요.'); if (!g.players.includes(S.me.id)) gsend(g, { action: 'join' }); openStage(d.id);
