@@ -27,6 +27,7 @@ const near = (q, x, now, max) => [x, ...q.filter((y) => y !== x && Math.abs(y.tr
 const botRar = (tr) => (tr < 30 ? 1 : tr < 100 ? 3 : tr < 250 ? 4 : 5);
 const botLv = (lv, tr) => Math.max(1, Math.min(9, Math.round((lv + Math.min(9, 1 + tr / 75)) / 2) + Math.floor(Math.random() * 3) - 1));
 
+const FKEY = 'bgbggbgbbg'; // 신념의 체스말: D-10부터, 첫 번째 답의 색 (b 검정, g 초록). 화면에는 보내지 않아요
 module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isAdmin = async () => false, isOnline = () => false, speed = 1, evStart = Number(process.env.POP_EVENT_START) || E.START }) {
   const evNow = () => E.at(Date.now(), evStart); // 이벤트 기간이 아니면 null
   const gifts = new Map(), lends = new Map(); // uid → [팡이]. gifts = 관리자 팡이와 선물, lends = 빌려준 보통 팡이
@@ -238,6 +239,7 @@ module.exports = function createPop({ client, get, run, all, sendTo, nickOf, isA
     act('ev/pull', (p, b) => { if (!evNow()) return '이벤트가 끝났어요.'; const n = Number(b.n); if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (p.ev.b < E.COST * n) return '여우폭탄 구슬이 부족해요. 퀘스트를 깨면 받을 수 있어요.'; return { got: E.pull(p, n, rnd) }; });
     act('ev/pick', (p, b) => { if (!evNow()) return '이벤트가 끝났어요.'; const f = String(b.f); if (!E.PICKS.includes(f)) return '레제와 시부키 중에서 골라 주세요.'; if (!E.canPick(p.ev)) return `${E.GOAL}번을 뽑으면 고를 수 있어요.`; p.ev.k++; return { got: [E.give(p, f)] }; });
     act('next/claim', (p, b) => { const T = evNow(); if (!T) return '이벤트가 끝났어요.'; const r = E.claim(p, T, String(b.pick || '')); return typeof r === 'string' ? r : { claim: r }; });
+    act('faith/answer', (p, b) => { const T = evNow(); if (!T) return '이벤트가 끝났어요.'; const r = E.faithAnswer(p, T, b.i, b.d, FKEY); return typeof r === 'string' ? r : { ans: r }; });
     // ---------- 스킨: 코인으로 뽑고 갈아입어요 ----------
     act('skin/pull', (p, b) => { if (!evNow()) return '스킨 뽑기가 끝났어요.'; const n = Number(b.n), ban = String(b.ban || 'sea'); if (!Object.hasOwn(K.BAN, ban)) return '없는 배너예요.'; if (n !== 1 && n !== 10) return '1번이나 10번만 뽑을 수 있어요.'; if (!K.left(p, ban).length) return '이 배너의 스킨을 모두 모았어요!'; if (p.coins < K.COST * n) return '코인이 부족해요.'; return { got: K.pull(p, n, rnd, ban) }; });
     act('skin/wear', (p, b) => (K.wear(p, String(b.f), b.id ? String(b.id) : '') ? {} : '입을 수 없는 스킨이에요.'));

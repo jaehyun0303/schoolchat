@@ -77,5 +77,26 @@
     let r; if (d === 0 && pick !== 'life') { if (!NEXT.HERO.includes(pick)) return '받을 보상을 골라 주세요.'; if (P.own(p, pick)) return '이미 있는 팡이예요.'; r = { f: pick }; give(p, pick); } else { const n = gift(d); p.life = (p.life || 0) + n; r = { n }; }
     o.got.push(d); return r;
   }
-  return { NEXT, dday, gift, claim, ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };
+  // ----- 신념의 체스말: D-10부터 D-1까지 날마다 질문 하나. 그날 심연의 암흑을 깨야 답할 수 있고, 답은 바꿀 수 없어요 -----
+  // 어느 답이 무슨 색인지는 서버(popgame.js의 FKEY)만 알아요. 저장은 p.cf = { id, a: { 며칠: 'b'|'g' }, w: 심연의 암흑을 마지막으로 깬 날 }
+  const FAITH = { ID: 'faith1', FROM: 10, BOSS: '심연의 암흑', READY: false, LEG: 0.9, NICK: { silent: '침묵의 팡이', book: '바다의 팡이', namu: '숲의 팡이' }, /* READY: 보스전이 나오면 true. NICK: 다음 배너가 열리기 전까지 이름을 숨겨요 */ OUT: ['silent', 'book', 'namu'], Q: [
+    ['당신의 친구들이 당신보다 뒤처져 있다. 당신은 어떤 선택을 할 것인가?', '서로와의 결속 유지를 위해 잠시 기다려준다.', '먼저 가서 그들이 올 때까지 기다린다.'],
+    ['당신은 세계의 비밀을 알아버렸다. 그때 당신의 선택은?', '세계의 균형을 지키는 사명을 받는다.', '침묵한다.'],
+    ['당신의 굳게 믿어온 신념은 가루가 되었다. 당신의 선택은?', '옳은 신념을 가루 낸 자들을 심판한다.', '가루가 된 신념을 양분으로 준다.'],
+    ['오랜 벗이 당신과 다른 길을 걷기 시작했다. 당신의 선택은?', '다른 길 끝에서도 꽃이 피기를 빌어준다.', '검을 들어서라도 그 길을 막아선다.'],
+    ['지켜온 숲이 불타고 있다. 할 수 있는 일은 하나뿐이다. 당신의 선택은?', '재 속에서 다시 싹틀 씨앗을 품는다.', '불을 지른 자를 끝까지 쫓는다.'],
+    ['아무도 당신의 희생을 알지 못한다. 당신의 선택은?', '알리지 않고 홀로 짊어진다.', '강물처럼 묵묵히 흘러 모두를 적신다.'],
+    ['죄를 지은 자가 눈물로 용서를 구한다. 당신의 선택은?', '다시 자라날 한 번의 계절을 준다.', '눈물로 죄는 지워지지 않는다. 값을 치르게 한다.'],
+    ['지난 일을 모두 되돌릴 힘을 얻었다. 당신의 선택은?', '되돌리지 않고 과거의 무게를 안고 나아간다.', '힘을 땅에 돌려보내 모두의 것으로 만든다.'],
+    ['끝없는 어둠이 세상을 덮었다. 당신의 선택은?', '홀로 걸어 들어가 어둠을 벤다.', '작은 빛을 심고 아침이 자라기를 기다린다.'],
+    ['세상에 단 하나의 신념만 남길 수 있다. 당신의 선택은?', '천 년 뒤에도 그늘을 내어줄 나무.', '침묵 속에서도 꺾이지 않는 검.']] };
+  const faithOf = (p) => (p.cf && p.cf.id === FAITH.ID ? p.cf : { id: FAITH.ID, a: {}, w: -1 }), faithQ = (d) => (d >= 1 && d <= FAITH.FROM ? FAITH.Q[FAITH.FROM - d] : null);
+  // 다음 배너의 전설 확률(%). 합은 언제나 LEG: 검은 말마다 사일런트 솔트 쿠키가 0.04 오르고, 초록 말마다 0.008 내려가요. 남은 몫은 바다요정·천년나무 쿠키가 반씩
+  function faithOdds(p) { const v = Object.values(faithOf(p).a), n = (c) => v.filter((x) => x === c).length, s = 100 + 40 * n('b') - 8 * n('g'), o = (900 - s) / 2; return { silent: s / 1000, book: o / 1000, namu: o / 1000 }; }
+  const faithWin = (p, T) => { if (T && faithQ(dday(T))) (p.cf = faithOf(p)).w = dday(T); };
+  function faithAnswer(p, T, i, d0, key) { // d0: 화면이 보고 있던 질문. 밤 12시를 넘기면 다른 질문에 답이 들어가지 않게 해요
+    const d = dday(T), o = faithOf(p); if (!faithQ(d)) return '지금은 답할 질문이 없어요.'; if (d0 !== d) return '날이 바뀌어서 새 질문이 열렸어요. 다시 들어와 주세요.'; if (o.a[d]) return '오늘 질문에는 이미 답했어요.'; if (o.w !== d) return `오늘 ${FAITH.BOSS}을 먼저 깨야 해요.`; if (i !== 0 && i !== 1) return '둘 중 하나를 골라 주세요.';
+    const k = key[FAITH.FROM - d], c = i ? (k === 'b' ? 'g' : 'b') : k; o.a[d] = c; p.cf = o; return { d, c };
+  }
+  return { FAITH, faithOf, faithQ, faithOdds, faithWin, faithAnswer, NEXT, dday, gift, claim, ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };
 });
