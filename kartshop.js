@@ -44,8 +44,8 @@ module.exports = function createKartShop({ client, get, run, all }) {
     for (const sql of ADD_COLS) { try { await client.execute(sql); } catch { /* 이미 있어요 */ } }
     // place: 배치전을 몇 판 했는지. 예전에 달린 랭크전도 쳐줘요
     await run('UPDATE kart_profile SET place = MIN(?, ranked_games) WHERE place < 0', [K.PLACE]);
-    // 예전 배치전은 점수가 너무 크게 올라서 한 번도 못 이기고 플래티넘이 되기도 했어요. 지금 규칙으로는 나올 수 없는 점수라 처음 점수(브론즈)로 돌려요
-    await run('UPDATE kart_profile SET rp = ?, best_rp = ? WHERE ranked_wins = 0 AND ranked_games <= ? AND rp > ?', [START.rp, START.rp, K.PLACE, K.PLACE_MAX]);
+    // 배치전에서 한 번도 못 이기면 브론즈까지만이에요(PLACE_ZERO). 규칙이 생기기 전에 더 높이 간 기록은 처음 점수로 돌려요
+    await run('UPDATE kart_profile SET rp = ?, best_rp = ? WHERE ranked_wins = 0 AND ranked_games <= ? AND rp > ?', [START.rp, START.rp, K.PLACE, K.PLACE_ZERO]);
   }
   const parse = (t, d) => { try { return JSON.parse(t); } catch { return d; } };
   async function items(uid) {
@@ -141,7 +141,7 @@ module.exports = function createKartShop({ client, get, run, all }) {
       if (ranked && n >= 2) {
         rp = Math.max(0, p.rp + drp[r.uid]);
         if (won(r) && !alone) rw.gems += 3;
-        const placing = place < K.PLACE; if (placing) { rp = Math.min(Math.max(K.PLACE_MAX, p.rp), rp); place++; done = place === K.PLACE; }
+        const placing = place < K.PLACE; if (placing) { rp = Math.min(p.ranked_wins || won(r) ? Math.max(K.PLACE_MAX, p.rp) : K.PLACE_ZERO, rp); place++; done = place === K.PLACE; }
         drp[r.uid] = rp - p.rp;
         const top = place < K.PLACE ? p.best_rp : Math.max(p.best_rp, rp), n0 = K.TIERS.indexOf(K.tierOf(p.best_rp)), n1 = K.TIERS.indexOf(K.tierOf(top)); // 배치전이 끝나야 최고 기록이 돼요
         if (n1 > n0) { const g = 50 * (n1 - n0); rw.gems += g; rw.notes.push(`${K.TIERS[n1].name} 첫 달성 +${g}💎`); }

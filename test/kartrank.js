@@ -15,6 +15,8 @@ const assert = require('node:assert/strict'), { createClient } = require('@libsq
   assert.equal(r.tier, '골드'); assert.ok(r.rp <= K.PLACE_MAX && K.tierOf(K.PLACE_MAX).name === '골드', '배치전으로는 골드까지'); assert.ok(r.gems >= 100, '새 랭크 두 개 첫 달성'); assert.equal(Object.keys(await race(1, 3, 1500)).join(), '1', 'AI는 보상이 없어요');
   for (let i = 0; i < 5; i++) r = (await race(2, 6, 500))[2]; assert.equal(r.tier, '브론즈'); assert.ok(r.rp >= 0 && r.rp < 700);
   for (let i = 0; i < 5; i++) r = (await race(3, i % 2 ? 3 : 4, 1000))[3]; assert.equal(r.tier === '실버' || r.tier === '브론즈', true); assert.ok(Math.abs(r.rp - 1000) < 60, '중간이면 그대로');
+  await run("INSERT INTO users VALUES (4,'d','라'),(5,'e','마')"); for (let i = 0; i < 5; i++) r = (await race(4, 2, 1400))[4]; assert.equal(r.tier, '브론즈', '한 번도 못 이기면 2등만 해도 브론즈'); assert.equal(r.rp, K.PLACE_ZERO);
+  await shop.profile?.(5); await shop.pub(5); await run('UPDATE kart_profile SET rp = 1420, best_rp = 1420, place = 5, ranked_games = 5, ranked_wins = 0 WHERE user_id = 5'); const keep = (await shop.pub(1)).rp; await shop.init(); assert.equal((await shop.pub(5)).tier, '브론즈', '0승 골드는 내려가요'); assert.equal((await shop.pub(1)).rp, keep, '이긴 사람은 그대로');
   const before = (await shop.pub(1)).rp; r = (await race(1, 1, before))[1]; assert.ok(r.drp >= 15 && r.drp <= 25, '배치전 뒤에는 조금씩'); assert.equal(r.gems, 0, 'AI만 이겨서는 젬이 없어요'); assert.equal(r.coins, Math.round((30 + 75 + 30) * 0.75));
   await run('UPDATE kart_profile SET rp = 1999 WHERE user_id = 1'); r = (await race(1, 1, 1999))[1]; assert.equal(r.tierUp, '오메가'); assert.ok(r.gems >= 50); r = (await race(1, 6, 2019))[1]; assert.equal(r.tier, '다이아', '지면 내려가기도 해요'); r = (await race(1, 1, 1999))[1]; assert.equal(r.gems, 0, '첫 달성 보상은 한 번만');
 

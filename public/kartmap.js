@@ -338,7 +338,7 @@
     { id: 'gold', name: '골드', icon: '🥇', rp: 1300, c: '#D99A06' }, { id: 'platinum', name: '플래티넘', icon: '💠', rp: 1500, c: '#0FA595' }, { id: 'diamond', name: '다이아', icon: '💎', rp: 1750, c: '#3B82F6' },
     { id: 'omega', name: '오메가', icon: '🔱', rp: 2000, c: '#E0356F' }, { id: 'master', name: '마스터', icon: '👑', rp: 2300, c: '#9333EA' }
   ];
-  const PLACE = 5, PLACE_MAX = 1499; // 배치전 판 수, 배치전으로 갈 수 있는 가장 높은 점수(골드)
+  const PLACE = 5, PLACE_MAX = 1499, PLACE_ZERO = 1099; // 배치전 판 수, 배치전으로 갈 수 있는 가장 높은 점수(골드)
   const tierOf = (rp) => { let t = TIERS[0]; for (const x of TIERS) if (rp >= x.rp) t = x; return t; };
   // 다음 랭크까지: { t 지금, n 다음(없으면 null), p 0~1, left 남은 RP }
   const tierBar = (rp) => { const t = tierOf(rp), n = TIERS[TIERS.indexOf(t) + 1] || null, a = t.rp || 700; return { t, n, p: n ? Math.max(0.02, Math.min(1, (rp - a) / (n.rp - a))) : 1, left: n ? n.rp - rp : 0 }; };
@@ -381,7 +381,7 @@
     return L;
   }
 
-  const api = { retireMs, spread, TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, PLACE, PLACE_MAX, tierBar, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
+  const api = { retireMs, spread, TEAMS, teamPts, teamScore, levelOf, STEP, TRACKS, PHYS, KMH, ITEMS, COLORS, KARTS, TIERS, PLACE, PLACE_MAX, PLACE_ZERO, tierBar, DECOS, PETS, SLOTS, shopItem, lookOf, petEff, kartOf, physFor, tierOf, driftWord, weightWord, track, nearest, at, tube, padAt, grid, wrap, rollItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KartMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);
