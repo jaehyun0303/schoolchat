@@ -75,7 +75,15 @@
     { id: 'storm', name: '닥터둠', rar: 5, role: '보스', say: '지구까지 끌어당기는 초록 마법의 지배자', boss: 1, erupt: { r: 1.6, t: 1.1, dmg: 800 }, slam: { r: 3.6, t: 1.2, dmg: 1300, knock: 1.6 }, inc: { r: 6, t: 2.6, dmg: 1800 }, spirit: { k: 'spirits', n: 3, dmg: 150, sp: 6, range: 10, r: 0.34, home: 5, thru: 1, mk: 3, curse: { t: 3, dps: 100 } }, lance: { len: 18, w: 1.2, t: 1.05, gap: 0.5, dmg: 750 }, rain: { n: 8, r: 1.5, t: 1.2, gap: 0.17, dmg: 800 }, beam: { n: 3, tele: 1.1, t: 3.3, w: 0.8, len: 14, spin: 0.6, gap: 0.5, dmg: 520 }, safe: { R: 13, t: 3.1, r: 2, n: 2, dmg: 2300 }, warp: { t: 0.75, r: 3.4, hit: 1, dmg: 1300, knock: 1.6 }, spiral: { n: 12, arms: 4, gap: 0.13, turn: 0.21 },
       big: 1.1, hp: 140000, spd: 1.7, rel: 1, atk: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 260, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [] },
     { id: 'stormling', name: '마녀', rar: 0, role: '보스', say: '닥터둠이 부르면 나타나요', hp: 1700, spd: 2.6, rel: 2.2, atk: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, need: 1e9, sup: { k: 'shot', dmg: 170, sp: 8, range: 5, r: 0.2 }, gad: [], stars: [] }
-  ]; for (const x of CREW) BY[x.id] = x;
+  ];
+  // 심연의 암흑: 달의 칼날(MOON)만 써요. 단계마다 쓰는 스킬과 쉬는 시간이 달라요
+  CREW.push({ id: 'abyss', name: '심연의 암흑', rar: 5, role: '보스', say: '빛도, 소리도, 달도 삼켜 버린 블랙홀', boss: 1, big: 1.5, hp: 170000, spd: 1.55, rel: 1, atk: { k: 'shot', dmg: 1, sp: 7, range: 10, r: 0.3 }, need: 1e9, sup: { k: 'shot', dmg: 1, sp: 7, range: 10, r: 0.3 }, gad: [], stars: [],
+    ph: [
+      { hp: 1, gap: 1.35, k: ['crescent', 'twin_chain', 'moon_tide', 'shadow_rift', 'halo_guard', 'moon_rain'] },
+      { hp: 0.66, gap: 1, say: '🌘 달이 기울어요! 새로운 칼날이 나타나요', k: ['silver_tail', 'full_flurry', 'moon_tide', 'triple_saw', 'crescent', 'moon_rain', 'shadow_rift', 'halo_guard'] },
+      { hp: 0.33, gap: 0.65, say: '🌑 월식이 시작돼요! 끌려가지 않게 도망쳐요', k: ['eclipse', 'silver_tail', 'moon_tide', 'six_fall', 'twin_chain', 'triple_saw', 'full_flurry', 'moon_rain', 'shadow_rift'] }
+    ] });
+  for (const x of CREW) BY[x.id] = x;
   // 안개 공격: 멀리 겨눌수록 길고 좁은 부채꼴 [거리, 절반 각도(라디안), k]. flour_vfx3d.js의 FAN(k)와 같은 식이에요. k는 다섯 단계 (화면이 미리 만들어 둘 수 있게)
   const mist = (a, len) => { const k = Math.round(Math.max(0, Math.min(1, (len - a.near) / (a.range - a.near))) * 4) / 4; return [a.near + (a.range - a.near) * k, a.h + (a.h2 - a.h) * k, k]; };
 
@@ -228,8 +236,34 @@
   const RAID = { DEF: 1, cut: 9.8, LV: [
     { name: '하', how: '처음이라면 여기부터! 공격이 약하고 느려요 · 공격 6가지', hp: 0.6, dmg: 0.7, gap: 1.3, time: 180, k: ['fan', 'bolt', 'slam', 'spiral', 'bolt', 'ring'] },
     { name: '중', how: '빛의 창, 도는 광선, 지구 조각 비까지 · 공격 10가지', hp: 1, dmg: 1, gap: 1, time: 180, k: ['fan', 'bolt', 'lance', 'slam', 'spiral', 'spirit', 'beam', 'ring', 'rain'] },
-    { name: '상', how: '튼튼하고 아파요. 순간이동에 모두 터지기까지 · 공격 12가지', hp: 1.3, dmg: 1.25, gap: 0.85, time: 180, k: ['fan', 'lance', 'warp', 'bolt', 'beam', 'spirit', 'slam', 'safe', 'rain', 'spiral', 'ring'] }
+    { name: '상', how: '튼튼하고 아파요. 순간이동에 모두 터지기까지 · 공격 12가지', hp: 1.3, dmg: 1.25, gap: 0.85, time: 180, k: ['fan', 'lance', 'warp', 'bolt', 'beam', 'spirit', 'slam', 'safe', 'rain', 'spiral', 'ring'] },
+    { name: '심연', boss: 'abyss', how: '모든 것을 삼키는 블랙홀이에요. 달의 칼날 11가지를 피하고, 체력이 줄수록 거세지는 공격을 버텨요. 아주 어려워요!', hp: 1.3, dmg: 1.3, gap: 1, time: 240 }
   ] };
+  RAID.ABYSS = 3; // 심연의 암흑은 레이드 난이도 목록의 네 번째 칸을 써요. 줄 서기와 파티가 레이드와 똑같이 돼요
+  // ----- 심연의 암흑의 스킬 11가지 (그림은 moon_vfx3d.js의 같은 이름) -----
+  // s 크기, w 예고 시간, d 이펙트가 시작된 뒤 서 있는 시간, back 표적보다 이만큼 뒤에서 시작(없으면 보스 자리에서)
+  // h 맞는 곳: c 동그라미(f 앞, x 옆, r) · f 부채꼴(r 바깥, r0 안쪽은 안전, h 절반 각도) · l 길(f 시작, len, w, x 옆, a 각도). t 이펙트가 시작된 뒤 몇 초, dmg 피해, g 같은 묶음은 한 번만 맞아요. 길이에는 s를 곱해요
+  const saw = [-1, 0, 1].flatMap((l, i) => Array.from({ length: 9 }, (_, j) => ({ k: 'l', x: l * 6.5, f: 3 + j * 4.1, len: 4.1, w: 3.6, t: 0.12 + i * 0.07 + 1.25 * ((j + 0.5) / 9) ** 0.8, dmg: 950, g: 's' + i })));
+  const MOON = {
+    crescent: { name: '초승 가르기', s: 0.45, w: 0.8, d: 1.1, h: [{ k: 'f', r: 20, h: 1.8, t: 0.46, dmg: 1050 }] },
+    halo_guard: { name: '달무리 막기', s: 0.6, w: 0.5, d: 1.2, guard: 0.7, h: [0.26, 0.49, 0.72].map((t) => ({ k: 'f', r: 9.6, h: 2.05, t, dmg: 420 })) },
+    twin_chain: { name: '쌍월 사슬', s: 0.42, w: 0.8, d: 1, h: [{ k: 'l', f: 0, len: 24, w: 13, t: 0.4, dmg: 600 }, { k: 'c', f: 28, x: 0, r: 10.5, t: 0.64, dmg: 900 }] },
+    moon_tide: { name: '달물결 회오리', s: 0.62, w: 0.9, d: 1.3, pull: [9, 1.5], h: [0.3, 0.65, 1].map((t) => ({ k: 'c', f: 0, x: 0, r: 11, t, dmg: 480 })) },
+    full_flurry: { name: '만월 난도', s: 0.45, w: 0.95, d: 1.1, h: [...[0.25, 0.45, 0.65].map((t) => ({ k: 'c', f: 18, x: 0, r: 13, t, dmg: 260 })), { k: 'c', f: 18, x: 0, r: 13, t: 0.88, dmg: 900 }] },
+    shadow_rift: { name: '달그림자 지열', s: 0.5, w: 0.85, d: 1.1, h: [{ k: 'c', f: 6, x: 0, r: 8.5, t: 0.26, dmg: 800 }, ...[-2, -1, 0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => ({ k: 'l', a: i * 0.2967, f: 4 + j * 11, len: 11, w: 3.4, t: 0.38 + j * 0.16, dmg: 800, g: 'r' })))] },
+    silver_tail: { name: '은빛 큰꼬리', s: 0.45, w: 1.2, d: 1.3, h: [{ k: 'f', r: 27, r0: 10.5, h: 2.1, t: 0.62, dmg: 1500, knock: 0.6 }] },
+    moon_rain: { name: '달비 연참', s: 0.5, w: 0.5, d: 1.8, back: 22.5, h: Array.from({ length: 17 }, (_, i) => ({ k: 'c', f: 14 + (i % 6) * 3.4, x: ((i * 5) % 7 - 3) * 2.5, r: 3.7, t: 0.46 + i * 0.08, dmg: 520 })) },
+    triple_saw: { name: '세 달 톱바퀴', s: 0.5, w: 0.8, d: 1.4, h: saw },
+    eclipse: { name: '월식 소용돌이', s: 0.42, w: 1.3, d: 3.3, pull: [13, 1.75], h: [...[0.9, 1.5, 2.1, 2.7].map((t) => ({ k: 'c', f: 0, x: 0, r: 22, t, dmg: 300 })), { k: 'c', f: 0, x: 0, r: 11, t: 3, dmg: 2200 }] },
+    six_fall: { name: '여섯 달 낙하', s: 0.45, w: 0.5, d: 2.6, back: 24, h: [[-13, 12], [12, 15], [0, 24], [-18, 30], [17, 34], [0, 42]].map(([x, f], i) => ({ k: 'c', f, x, r: 10.2, t: 0.84 + i * 0.25, dmg: 900 })) }
+  };
+  // 이펙트가 놓인 자리와 방향에서 (px, py)가 맞는 곳 안인지. ex 몸 크기만큼 여유
+  const moonIn = (q, s, h, px, py, ex = 0) => {
+    const c = Math.cos(q.a), n = Math.sin(q.a), dx = px - q.x, dy = py - q.y, f = dx * c + dy * n, x = -dx * n + dy * c;
+    if (h.k === 'c') return Math.hypot(f - h.f * s, x - h.x * s) < h.r * s + ex;
+    if (h.k === 'f') { const d = Math.hypot(f, x); return d < h.r * s + ex && d > (h.r0 || 0) * s - ex * 0.4 && Math.abs(Math.atan2(x, f)) < h.h + 0.05; }
+    const w = h.a || 0, u = f * Math.cos(w) + x * Math.sin(w), v = -f * Math.sin(w) + x * Math.cos(w) - (h.x || 0) * s; return u > h.f * s - ex && u < (h.f + h.len) * s + ex && Math.abs(v) < h.w * s / 2 + ex;
+  };
 
   // ----- 맵: '.' 바닥 '#' 벽 'B' 안 부서지는 벽 'M' 철제 벽(닥터둠의 필살기로만 없어져요) '"' 풀숲 '~' 물 'x' 힘 상자 -----
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -350,5 +384,5 @@
     for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, o = k * (n - 1) * a.gap, g = Math.sign(o); let m = 0; while (m < Math.abs(o) && !wall(x + c * g * (m + 0.4), y + d * g * (m + 0.4))) m += 0.1; m = Math.min(m, Math.abs(o)) * g; out.push(trace(wall, x + c * m, y + d * m, an + k * a.fan, L, a.bounce)); }
     return out;
   }
-  return { RIZA, rootLines, KICK, BALLR, MAPN, mapN, BIO, look, RAR, F, ADM, SOON, GONE, swap, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
+  return { RIZA, rootLines, KICK, BALLR, MAPN, mapN, BIO, look, RAR, F, ADM, SOON, GONE, swap, CREW, mist, BY, MAXLV, STARLV, UP, RANKS, rankOf, GEAR, PART, GADCD, HYPT, LINK, BLIND, RAID, MOON, moonIn, TIER, spdTier, relTier, slots, owns, kitOf, botKit, hyperSup, sway, statOf, BOX, ODDS, PITY, DAYTOK, TOK, survTok, own, grant, oddsOf, roll, ppLeft, ROAD, teamTr, survTr, MODES, gen, straight, nearest, CAST, solid, free, move, HALF, mulberry };
 });

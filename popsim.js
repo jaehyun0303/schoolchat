@@ -5,7 +5,7 @@ const { MODES, BY, statOf } = P;
 const DT = 0.05, R = 0.42;
 const dist = (a, b) => (a.big || b.big ? Math.max(0.05, Math.hypot(a.x - b.x, a.y - b.y) - (a.big || 0) - (b.big || 0)) : Math.hypot(a.x - b.x, a.y - b.y)); // 덩치가 크면 몸 끝까지의 거리
 // 레이드 상대: 보스 하나와, 나중에 불려 나오는 꼬마 셋. 레벨은 우리 팀 평균
-const crew = (ps) => { const lv = Math.max(1, Math.round(ps.reduce((a, p) => a + p.lv, 0) / ps.length)), kit = { g: -1, s: -1, r: [], h: 0 }; return ['storm', 'stormling', 'stormling', 'stormling'].map((f) => ({ uid: 0, nick: BY[f].name, f, lv, team: 1, kit })); };
+const crew = (ps, boss) => { const lv = Math.max(1, Math.round(ps.reduce((a, p) => a + p.lv, 0) / ps.length)), kit = { g: -1, s: -1, r: [], h: 0 }; return (boss ? [boss] : ['storm', 'stormling', 'stormling', 'stormling']).map((f) => ({ uid: 0, nick: BY[f].name, f, lv, team: 1, kit })); };
 const f2 = (v) => Math.round(v * 100) / 100;
 
 const NOMOON = { slow: 0, lag: 0 };
@@ -16,7 +16,7 @@ class Match {
     const g = P.gen(mode, seed); this.W = g.W; this.H = g.H; this.g = g.g.map((l) => [...l]); this.map0 = g.g; this.spawns = g.spawns;
     this.boxes = new Map(); this.g.forEach((l, y) => l.forEach((c, x) => { if (c === 'x') this.boxes.set(y * this.W + x, 5000); }));
     if (this.M.raid) { this.lvN = P.RAID.LV[o.lv] ? o.lv : P.RAID.DEF; this.lv = P.RAID.LV[this.lvN]; } this.time = this.lv ? this.lv.time : this.M.time; this.lanes = []; this.haven = this.sweep = null; this.cut = o.cut ? { t: 0, len: o.cut, wait: 8, ready: new Set(), skip: new Set() } : null;
-    const cnt = {}; if (this.M.raid) people = [...people, ...crew(people)]; this.marks = [];
+    const cnt = {}; if (this.M.raid) people = [...people, ...crew(people, this.lv.boss)]; this.marks = []; this.blades = []; this.fall = 0;
     this.u = people.map((p, id) => {
       const d = BY[p.f], kit = p.kit || P.kitOf({ lv: p.lv }), s = statOf(d, p.lv, kit), k = (cnt[p.team] = (cnt[p.team] || 0) + 1) - 1, sp = this.spawns[p.team];
       const u = { id, uid: p.uid, nick: p.nick, f: p.f, sk: p.sk, d, lv: p.lv, s, kit, gadT: 0, hyp: 0, berry: 0, bt: 5, sh: (kit.r.includes('shd') ? 900 : 0) + (d.guard ? Math.round(d.guard * s.dmg) : 0), team: p.team, bot: !p.uid, slot: k, mode: 0, x: sp[0] + (this.M.team > 1 ? (k - (this.M.team - 1) / 2) * 1.6 : 0), y: sp[1], dx: 0, dy: 0, ang: p.team ? Math.PI / 2 : -Math.PI / 2, max: s.hp, hp: s.hp, ammo: d.mag || s.st.mag || 3, nock: 0, sup: 0, cool: 0, last: -9, seen: -9, dead: false, back: 0, cubes: 0, gems: 0, star: 2, swim: d.swim, kills: 0, deaths: 0, dealt: 0, fx: {}, burn: null, hist: [], combo: 0, acts: 0, seq: 0, ai: { n: id, err: 0.22 } };
@@ -86,7 +86,7 @@ class Match {
       if (mates.length > 1 && mates.some((v) => !v.dead)) { u.back = this.t + 15; return; }
       const left = new Set(this.u.filter((v) => !v.dead).map((v) => v.team)); for (const v of mates) v.back = 0; this.rank.push(u.team); this.ev.push(['r', u.team, left.size + 1]);
       if (left.size <= 1) { for (const t of left) this.rank.push(t); this.finish(); }
-    } else if (this.M.ko) u.back = 0; else if (this.M.raid) { if (u.big) return this.finish(0); if (u.team) return; u.back = this.t + 5; if (this.u.every((v) => v.team || v.dead)) this.finish(1); } else u.back = this.t + 3;
+    } else if (this.M.ko) u.back = 0; else if (this.M.raid) { if (u.big) { if (!this.lv.boss) return this.finish(0); this.fall = this.t + 3.2; this.blades = []; for (const v of this.u) if (!v.team) v.fx.safe = this.t + 9; return; } /* 심연의 암흑은 무너져 터진 다음에 끝나요 */ if (u.team) return; u.back = this.t + 5; if (this.u.every((v) => v.team || v.dead)) this.finish(1); } else u.back = this.t + 3;
   }
   finish(win) { if (this.over) return; this.over = this.M.surv ? { rank: [...this.rank].reverse() } : { win }; this.ev.push(['e', win ?? -1]); }
 
@@ -790,9 +790,9 @@ class Match {
   // ----- 한 번 계산 -----
   step() {
     this.ev = this.pre || []; this.pre = null; if (this.cut) return this.film(); if (this.wait > 0) { this.wait -= DT; return; } this.t += DT; if (this.over) return;
-    if (this.t > this.time) this.timeUp();
-    for (const u of this.u) if (u.bot && !u.dead) u.big ? this.king(u) : this.think(u);
-    for (const u of this.u) { if (u.grip && (this.t >= u.grip.until || u.fx.stun > this.t || (u.grip.k === 'foe' && u.grip.o.dead))) this.ungrip(u); this.stepUnit(u.pup ? this.stepPuppet(u) : u); } if (this.sweep) this.stepSweep();
+    if (this.fall) { if (this.t >= this.fall) return this.finish(0); } else if (this.t > this.time) this.timeUp();
+    for (const u of this.u) if (u.bot && !u.dead) u.big ? (this.lv.boss ? this.abyss(u) : this.king(u)) : this.think(u);
+    for (const u of this.u) { if (u.grip && (this.t >= u.grip.until || u.fx.stun > this.t || (u.grip.k === 'foe' && u.grip.o.dead))) this.ungrip(u); this.stepUnit(u.pup ? this.stepPuppet(u) : u); } if (this.sweep) this.stepSweep(); if (this.blades.length) this.stepBlades();
     this.stepShots();
     const due = this.later.filter((q) => q.at <= this.t); if (due.length) { this.later = this.later.filter((q) => q.at > this.t); for (const q of due) q.f(); }
     for (const z of this.zones) { const tk = this.t >= z.at; for (const o of this.foes(z.u.team)) if (dist(o, z) < z.r + 0.2 && !this.boxed2(o) && !(o.fx && o.fx.veil > this.t)) { if (z.blind && !o.tur && !o.hex && !(o.fx.safe > this.t) && !(o.fx.ward > this.t)) o.fx.blind = this.t + 0.6; if (o.hex) { if (tk) this.grab(o, z.dps * z.u.s.dmg / 2, z.u); continue; } if (z.slow && !o.tur) { o.fx.slow = this.t + 0.3; o.fx.slowN = o.big ? Math.min(0.2, z.slow) : z.slow; } if (z.pull && !o.tur && !o.big && !o.dash && !o.air && !(o.fx.safe > this.t)) { const d = dist(o, z); if (d > 0.4) P.move(this.g, o, (z.x - o.x) / d * z.pull * DT, (z.y - o.y) / d * z.pull * DT); } if (tk) this.strike(o, z.dps * z.u.s.dmg / 2, z.u, {}, z.sup, 0, 0); } if (tk) z.at += 0.5; }
@@ -941,9 +941,36 @@ class Match {
     const S = this.sweep, { u, a } = S, t = this.t; if (u.dead || t > S.end) { this.sweep = null; return; } if (t < S.t0) return; const an = S.a0 + S.d * a.spin * (t - S.t0);
     for (const o of this.foes(u.team)) { if (t - (S.hit.get(o.id) ?? -9) < a.gap) continue; for (let k = 0; k < a.n; k++) { const q = an + k * 6.2832 / a.n; if (this.inLane({ x: u.x, y: u.y, c: Math.cos(q), s: Math.sin(q), len: a.len, w: a.w }, o, 0.28)) { S.hit.set(o.id, t); this.strike(o, this.dmgOf(u, a), u, {}, true, 0, 0); break; } } }
   }
+  // ----- 보스: 심연의 암흑. 달의 칼날(P.MOON)을 하나씩 써요 -----
+  abyss(u) {
+    const A = u.ai, t = this.t, L = this.u.filter((o) => !o.team && !o.dead), hp = u.hp / u.max, F = u.d.ph; if (!L.length) { u.dx = u.dy = 0; return; }
+    const near = [...L].sort((p, q) => dist(p, u) - dist(q, u))[0]; if (!A.T || A.T.dead || t > A.Tt) { A.T = this.rnd() < 0.5 ? near : L[Math.floor(this.rnd() * L.length)]; A.Tt = t + 5; }
+    let n = 0; while (n + 1 < F.length && hp < F[n + 1].hp) n++; if (n > (A.ph || 0) && t >= (A.stop || 0)) { A.ph = n; A.k = -1; A.at = t + 1.4; A.stop = t + 1.2; this.ev.push(['aP', u.id, n]); }
+    if (t < (A.stop || 0)) u.dx = u.dy = 0; else { if (++A.n % 3 === 0) this.steer(u, dist(A.T, u) > 2.2 ? [A.T.x - u.x, A.T.y - u.y] : [0, 0]); this.devour(u, 1.7); } // 벽을 삼키며 곧장 다가와요
+    if (t < (A.at ||= 2.2)) return; const K = F[A.ph || 0]; let k = K.k[A.k = ((A.k ?? -1) + 1) % K.k.length], T = A.T, far = dist(T, u);
+    if (k === 'halo_guard' && dist(near, u) > 4) k = 'crescent'; if (k === 'moon_tide' && dist(near, u) > 6.5) k = 'moon_rain'; if (k === 'crescent' && far > 9) k = 'twin_chain';
+    A.at = t + this.blade(u, k, k === 'halo_guard' ? near : T) + K.gap * this.lv.gap;
+  }
+  devour(u, r) { for (let j = Math.floor(u.y - r); j <= u.y + r; j++) for (let i = Math.floor(u.x - r); i <= u.x + r; i++) { const c = this.g[j] && this.g[j][i]; if (!c || c === '.' || c === '~' || Math.hypot(i + 0.5 - u.x, j + 0.5 - u.y) > r) continue; this.boxes.delete(j * this.W + i); this.g[j][i] = '.'; this.ev.push(['w', i, j]); this.fields.clear(); } }
+  blade(u, k, T) { // 스킬 하나를 시작하고, 끝날 때까지 걸리는 시간을 돌려줘요
+    const m = P.MOON[k], a = Math.atan2(T.y - u.y, T.x - u.x), q = { k, a, x: u.x, y: u.y, at: this.t + m.w, n: 0, hit: new Set() }; if (m.back) { q.x = T.x - Math.cos(a) * m.back * m.s; q.y = T.y - Math.sin(a) * m.back * m.s; }
+    u.ang = a; u.seen = this.t; u.ai.stop = q.at + m.d; if (m.guard) { u.fx.shield = q.at + m.d; u.fx.shieldN = m.guard; }
+    q.h = m.h.map((h, i) => ({ h, at: q.at + h.t, i })).sort((p, r) => p.at - r.at); q.end = Math.max(q.at + m.d, q.h[q.h.length - 1].at); q.u = u; this.blades.push(q); this.ev.push(['ab', k, f2(q.x), f2(q.y), f2(a)]); return m.w + m.d;
+  }
+  stepBlades() {
+    const t = this.t; for (const q of this.blades) {
+      const m = P.MOON[q.k], u = q.u; if (m.pull && t > q.at - 0.4 && t < q.end) for (const o of this.foes(u.team)) { const d = Math.hypot(o.x - q.x, o.y - q.y); if (o.tur || o.dash || o.air || o.fx.safe > t || d > m.pull[0] || d < 1) continue; P.move(this.g, o, (q.x - o.x) / d * m.pull[1] * DT, (q.y - o.y) / d * m.pull[1] * DT); }
+      while (q.n < q.h.length && q.h[q.n].at <= t) { const { h, i } = q.h[q.n++], n = h.dmg * u.s.dmg; for (const o of [...this.foes(u.team)]) { const id = (h.g || i) + ':' + (o.tur ? 't' : '') + o.id; if (q.hit.has(id) || !P.moonIn(q, m.s, h, o.x, o.y, 0.22)) continue; q.hit.add(id); this.strike(o, n, u, h.knock ? { knock: h.knock } : {}, true, o.x - q.x, o.y - q.y); } }
+    }
+    this.blades = this.blades.filter((q) => q.end > t || q.n < q.h.length);
+  }
+  hot(x, y, ahead = 1.35, ex = 0.45) { const t = this.t; for (const q of this.blades) for (let i = q.n; i < q.h.length; i++) if (q.h[i].at < t + ahead + (q.k === 'eclipse' ? 2 : 0) && P.moonIn(q, P.MOON[q.k].s, q.h[i].h, x, y, ex)) return true; return false; }
+  shun(u) { // 로봇: 맞을 자리에 있으면 가장 가까운 안전한 곳으로
+    if (!this.hot(u.x, u.y)) return null; const n = u.id * 0.7; for (const d of [1, 2, 3, 4.5, 6]) for (let k = 0; k < 12; k++) { const w = n + k * 0.5236, x = u.x + Math.cos(w) * d, y = u.y + Math.sin(w) * d; if (x > 1 && y > 1 && x < this.W - 1 && y < this.H - 1 && P.free(this.g, x, y) && !this.hot(x, y)) return this.walkTo(u, x, y, 0.2); } return [u.x - this.blades[0].x, u.y - this.blades[0].y];
+  }
   // 레이드 로봇이 피하는 법: 갈 방향을 돌려줘요
   dodge(u) {
-    const t = this.t, H = this.haven, S = this.sweep, b = this.u.find((v) => v.big);
+    if (this.blades.length) return this.shun(u); const t = this.t, H = this.haven, S = this.sweep, b = this.u.find((v) => v.big);
     if (H && H.at > t && Math.hypot(u.x - H.x, u.y - H.y) < H.R + 0.5) { const q = [...H.S].sort((p, r) => dist(p, u) - dist(r, u))[0]; return dist(q, u) < q.r * 0.6 ? [0, 0] : this.walkTo(u, q.x, q.y, 0.4); }
     const D = this.marks.find((q) => q.at > t && Math.hypot(q.x - u.x, q.y - u.y) < q.r + 0.5); if (D) return [u.x - D.x || 0.1, u.y - D.y];
     const l = this.lanes.find((q) => q.at > t && this.inLane(q, u, 0.5)); if (l) { const k = (u.y - l.y) * l.c - (u.x - l.x) * l.s < 0 ? -1 : 1; return [-l.s * k, l.c * k]; }

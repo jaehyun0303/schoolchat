@@ -44,6 +44,8 @@ module.exports = function createKartShop({ client, get, run, all }) {
     for (const sql of ADD_COLS) { try { await client.execute(sql); } catch { /* 이미 있어요 */ } }
     // place: 배치전을 몇 판 했는지. 예전에 달린 랭크전도 쳐줘요
     await run('UPDATE kart_profile SET place = MIN(?, ranked_games) WHERE place < 0', [K.PLACE]);
+    // 예전 배치전은 점수가 너무 크게 올라서 한 번도 못 이기고 플래티넘이 되기도 했어요. 지금 규칙으로는 나올 수 없는 점수라 처음 점수(브론즈)로 돌려요
+    await run('UPDATE kart_profile SET rp = ?, best_rp = ? WHERE ranked_wins = 0 AND ranked_games <= ? AND rp > ?', [START.rp, START.rp, K.PLACE, K.PLACE_MAX]);
   }
   const parse = (t, d) => { try { return JSON.parse(t); } catch { return d; } };
   async function items(uid) {

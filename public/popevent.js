@@ -49,7 +49,7 @@
     add.play = 1; if (md.raid) { delete add.kill; delete add.dmg; if (r.win) { add.raid = 1; if (!r.deaths) add.rn = 1; if (r.best) add.rb = 1; } } else if (r.best) add.best = 1; if (md.surv && r.rank <= (md.team > 1 ? 2 : 3)) add.sv = 1; if (md.surv && r.rank === 1) { add['k1:' + r.mode] = 1; if (r.kills >= 6) add['x:' + r.mode] = 1; }
     if (r.win && !md.raid) { add.win = 1; add['w:' + r.mode] = 1; add['r:' + role] = 1; if (r.party) add.pw = 1; set.sm = r.mode; set.sf = r.f; if (!r.deaths) top.mf = r.kills; if ((r.mode === 'ball' && !sc[1]) || (r.mode === 'zone' && sc[1] < 10) || (r.mode === 'star' && sc[0] - sc[1] >= 15) || (r.mode === 'safe' && r.safe >= 0.8)) add['x:' + r.mode] = 1; }
     if (!md.raid) { e.run = r.win ? (e.run || 0) + 1 : 0; top.str = e.run; top.mk = r.kills; top.md = Math.round(r.dealt); }
-    const got = []; let b = 0; if (md.raid && r.win && (e.d.r || 0) < RAID.n) { e.d.r = (e.d.r || 0) + 1; b += RAID.b; got.push({ t: `닥터둠을 쓰러뜨렸어요 (오늘 ${e.d.r}/${RAID.n})`, b: RAID.b }); } const pay = (L, o) => { for (const x of L) if (!o.done.includes(x.id) && val(o.s, x.k) >= x.n) { o.done.push(x.id); b += x.b; got.push({ t: x.t, b: x.b }); } };
+    const got = []; let b = 0; if (md.raid && r.win && (e.d.r || 0) < RAID.n) { e.d.r = (e.d.r || 0) + 1; b += RAID.b; got.push({ t: `${r.boss || '닥터둠을'} 쓰러뜨렸어요 (오늘 ${e.d.r}/${RAID.n})`, b: RAID.b }); } const pay = (L, o) => { for (const x of L) if (!o.done.includes(x.id) && val(o.s, x.k) >= x.n) { o.done.push(x.id); b += x.b; got.push({ t: x.t, b: x.b }); } };
     const tally = (L, o) => { const ks = new Set(L.map((x) => x.k)); for (const k in add) if (ks.has(k) && add[k]) o.s[k] = (o.s[k] || 0) + add[k]; for (const k in top) if (ks.has(k)) o.s[k] = Math.max(o.s[k] || 0, top[k]); for (const k in set) if (ks.has(k)) { const l = o.s[k] = o.s[k] || []; if (!l.includes(set[k])) l.push(set[k]); } pay(L, o); };
     const D = daily(T.d), was = e.d.done.length; tally(D, e.d); e.d.s.dq = e.d.done.filter((x) => x !== 'd4').length; pay(D, e.d);
     if (was < D.length && e.d.done.length === D.length) e.w.s.da = (e.w.s.da || 0) + 1; tally(weekly(T.w), e.w); tally(ones, e); e.b += b; return { b, got };
@@ -77,9 +77,10 @@
     let r; if (d === 0 && pick !== 'life') { if (!NEXT.HERO.includes(pick)) return '받을 보상을 골라 주세요.'; if (P.own(p, pick)) return '이미 있는 팡이예요.'; r = { f: pick }; give(p, pick); } else { const n = gift(d); p.life = (p.life || 0) + n; r = { n }; }
     o.got.push(d); return r;
   }
-  // ----- 신념의 체스말: D-10부터 D-1까지 날마다 질문 하나. 그날 심연의 암흑을 깨야 답할 수 있고, 답은 바꿀 수 없어요 -----
-  // 어느 답이 무슨 색인지는 서버(popfaith.js)만 알아요. 저장은 p.cf = { id, a: { 며칠: 'b'|'g' }, w: 심연의 암흑을 마지막으로 깬 날 }
-  const FAITH = { ID: 'faith1', FROM: 10, BOSS: '심연의 암흑', READY: false, /* 보스전이 나오면 true */ Q: [
+  // ----- 신념의 체스말: D-12부터 D-1까지 날마다 질문 하나. 그날 심연의 암흑을 깨야 답할 수 있고, 답은 바꿀 수 없어요 -----
+  // 앞의 N개는 말의 색이 바뀌고, 그 뒤 질문은 색 대신 정수(LIFE개)를 줘요
+  // 어느 답이 무슨 색인지는 서버(popfaith.js)만 알아요. 저장은 p.cf = { id, a: { 며칠: 'b'|'g'|'r'(정수를 받음) }, w: 심연의 암흑을 마지막으로 깬 날 }
+  const FAITH = { ID: 'faith1', FROM: 12, N: 10, LIFE: 300, BOSS: '심연의 암흑', Q: [
     ['당신의 친구들이 당신보다 뒤처져 있다. 당신은 어떤 선택을 할 것인가?', '서로와의 결속 유지를 위해 잠시 기다려준다.', '먼저 가서 그들이 올 때까지 기다린다.'],
     ['당신은 세계의 비밀을 알아버렸다. 그때 당신의 선택은?', '세계의 균형을 지키는 사명을 받는다.', '침묵한다.'],
     ['당신의 굳게 믿어온 신념은 가루가 되었다. 당신의 선택은?', '옳은 신념을 가루 낸 자들을 심판한다.', '가루가 된 신념을 양분으로 준다.'],
@@ -89,11 +90,14 @@
     ['죄를 지은 자가 눈물로 용서를 구한다. 당신의 선택은?', '다시 자라날 한 번의 계절을 준다.', '눈물로 죄는 지워지지 않는다. 값을 치르게 한다.'],
     ['지난 일을 모두 되돌릴 힘을 얻었다. 당신의 선택은?', '되돌리지 않고 과거의 무게를 안고 나아간다.', '힘을 땅에 돌려보내 모두의 것으로 만든다.'],
     ['끝없는 어둠이 세상을 덮었다. 당신의 선택은?', '홀로 걸어 들어가 어둠을 벤다.', '작은 빛을 심고 아침이 자라기를 기다린다.'],
-    ['세상에 단 하나의 신념만 남길 수 있다. 당신의 선택은?', '천 년 뒤에도 그늘을 내어줄 나무.', '침묵 속에서도 꺾이지 않는 검.']] };
+    ['세상에 단 하나의 신념만 남길 수 있다. 당신의 선택은?', '천 년 뒤에도 그늘을 내어줄 나무.', '침묵 속에서도 꺾이지 않는 검.'],
+    ['모든 선택을 마쳤다. 뒤를 돌아본 당신의 눈에 들어온 것은?', '함께 걸어온 이들의 얼굴.', '홀로 지나온 긴 발자국.'],
+    ['내일이면 침묵의 때가 찾아온다. 당신이 남길 마지막 말은?', '고마웠다.', '다시 만나자.']] };
   const faithOf = (p) => (p.cf && p.cf.id === FAITH.ID ? p.cf : { id: FAITH.ID, a: {}, w: -1 }), faithQ = (d) => (d >= 1 && d <= FAITH.FROM ? FAITH.Q[FAITH.FROM - d] : null);
   const faithWin = (p, T) => { if (T && faithQ(dday(T))) (p.cf = faithOf(p)).w = dday(T); };
   function faithAnswer(p, T, i, d0, key) { // d0: 화면이 보고 있던 질문. 밤 12시를 넘기면 다른 질문에 답이 들어가지 않게 해요
     const d = dday(T), o = faithOf(p); if (!faithQ(d)) return '지금은 답할 질문이 없어요.'; if (d0 !== d) return '날이 바뀌어서 새 질문이 열렸어요. 다시 들어와 주세요.'; if (o.a[d]) return '오늘 질문에는 이미 답했어요.'; if (o.w !== d) return `오늘 ${FAITH.BOSS}을 먼저 깨야 해요.`; if (i !== 0 && i !== 1) return '둘 중 하나를 골라 주세요.';
+    if (FAITH.FROM - d >= FAITH.N) { o.a[d] = 'r'; p.cf = o; p.life = (p.life || 0) + FAITH.LIFE; return { d, c: 'r', n: FAITH.LIFE }; }
     const k = key[FAITH.FROM - d], c = i ? (k === 'b' ? 'g' : 'b') : k; o.a[d] = c; p.cf = o; return { d, c };
   }
   return { FAITH, faithOf, faithQ, faithWin, faithAnswer, NEXT, dday, gift, claim, ID, NAME, DAYS, START, ART, COST, GOAL, RAID, PICKS, RATE, LEG, DUP, daily, weekly, ONE, ones, at, sync, val, count, canPick, give, pull };
