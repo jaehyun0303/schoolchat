@@ -577,3 +577,23 @@ async function shareInvite(c) {
   try { await navigator.clipboard.writeText(text + '\n' + url); toast('초대 링크를 복사했어요. 카톡에 붙여 넣어 보내세요!'); }
   catch { toast('초대 링크: ' + url); }
 }
+
+// ================= 🏫 리로스쿨 바로가기 (버튼, 단축키 Alt+R) =================
+// 우리 학교 주소를 한 번 넣어 두면 다음부터는 바로 그 화면이 열려요. 주소는 이 기기에만 저장해요
+const Riro = (() => {
+  const HOME = 'https://riroschool.kr/', get = () => { try { return localStorage.getItem('riro-url') || ''; } catch { return ''; } }, put = (v) => { try { if (v) localStorage.setItem('riro-url', v); else localStorage.removeItem('riro-url'); } catch { toast('이 브라우저에서는 저장할 수 없어요.'); } };
+  const fix = (v) => { v = v.trim(); if (/^[a-z0-9-]+$/i.test(v)) v += '.riroschool.kr'; try { const u = new URL(/^https?:/i.test(v) ? v : 'https://' + v); return /(^|\.)riroschool\.kr$/i.test(u.hostname) ? 'https://' + u.host + u.pathname + u.search : ''; } catch { return ''; } }; // 리로스쿨 주소만 받아요
+  const open = () => window.open(get() || HOME, '_blank', 'noopener'), go = () => (get() ? open() : panel());
+  function panel() {
+    openSheet('🏫 리로스쿨 바로가기', () => {
+      const inp = h('input', { class: 'inp', type: 'text', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false', placeholder: '예: 학교이름.riroschool.kr', 'aria-label': '우리 학교 리로스쿨 주소', value: get().replace(/^https:\/\//, '') });
+      const save = () => { const u = fix(inp.value); if (!u) return toast('riroschool.kr로 끝나는 주소를 넣어 주세요.'); put(u); closeSheet(); toast('저장했어요! 이제 버튼이나 Alt+R로 바로 열려요.'); open(); };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+      return [h('p', { class: 'lk-p' }, '우리 학교 리로스쿨 화면의 주소를 복사해서 한 번만 넣어 두면, 다음부터는 바로 그 화면이 열려요.'), h('div', { class: 'app-row' }, inp, h('button', { type: 'button', class: 'btn-install', onclick: save }, '저장하고 열기')),
+        h('button', { type: 'button', class: 'btn-line btn-notes', onclick: () => { closeSheet(); window.open(HOME, '_blank', 'noopener'); } }, '주소를 몰라요. 리로스쿨 첫 화면 열기'), get() && h('button', { type: 'button', class: 'btn-line btn-notes', onclick: () => { put(''); closeSheet(); toast('저장한 주소를 지웠어요.'); } }, '저장한 주소 지우기'),
+        h('p', { class: 'app-note' }, '단축키는 Alt+R이에요. 리로스쿨은 새 탭에 열려서 디톡은 그대로 남아 있어요.')];
+    }, 'sheet-sm');
+  }
+  window.addEventListener('keydown', (e) => { if (e.code !== 'KeyR' || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || !S.me || DLock.on()) return; e.preventDefault(); e.stopImmediatePropagation(); go(); }, true);
+  return { go, panel };
+})();

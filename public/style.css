@@ -1730,3 +1730,7 @@ button.stuck:hover{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.
 .fa-w{text-align:center}.fa-w>p{font-size:18px;word-break:keep-all}.pop .fa-w button{display:block;width:100%;margin-top:10px}
 .fa-open.b{--rc:#8d84b8}.fa-open.g{--rc:#2fd68c}.fa-open>canvas{height:min(52vh,410px);width:auto}.fa-open .pop-left{visibility:hidden}.fa-open .fa-r.on+.pop-left{visibility:visible}.fa-r{min-width:270px;opacity:0;color:#fff;text-align:center;transition:opacity .4s}.fa-r.on{opacity:1}.fa-r>b{font-size:26px}.fa-r p{margin:6px 0;font-size:16px;word-break:keep-all}
 @media (max-width:640px){.fa-top{aspect-ratio:1/1.05;--rx:39%;--ry:30%;--cy:62%;--pw:18%}.fa-top li.now{top:62%;width:26%}.fa-top li i{font-size:11px;padding:0 5px}}
+
+/* 서버 점검 안내: 게임 위에도 보이지만 누르는 걸 막지 않아요 */
+.maint{position:fixed;z-index:2147483000;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);max-width:min(92vw,560px);padding:9px 16px;border-radius:14px;background:#b54708;color:#fff;font-size:15px;font-weight:800;line-height:1.4;text-align:center;word-break:keep-all;box-shadow:0 4px 18px rgba(0,0,0,.4);pointer-events:none}.maint.mini{padding:4px 11px;border-radius:10px;font-size:12.5px;opacity:.88;top:auto;bottom:max(8px,env(safe-area-inset-bottom))}.maint.now{background:#2b2f45}.maint.ok{background:#16794a}
+.riro-ic{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#1f6fe0;color:#fff;font-size:11.5px;font-weight:900;letter-spacing:-.5px}

@@ -1464,6 +1464,7 @@ wss.on('connection', (ws) => {
   let set = sockets.get(uid);
   if (!set) sockets.set(uid, (set = new Set()));
   set.add(ws);
+  { const m = handover.now(); if (m) ws.send(JSON.stringify(m)); }
   if (set.size === 1) broadcast({ type: 'presence', userId: uid, online: true, lastSeen: Date.now() });
 
   let queue = Promise.resolve(); // 한 사람의 메시지는 보낸 순서대로 처리
@@ -1472,6 +1473,7 @@ wss.on('connection', (ws) => {
     let m;
     try { m = JSON.parse(raw.toString()); } catch { return; }
     if (m && m.type === 'focus') { ws.active = !!m.on; return; }
+    const no = handover.note(m); if (no) { if (m.type !== 'tac') sendTo(uid, { type: m.type, a: 'no', t: no }); return sendTo(uid, { type: 'error', text: no }); }
     queue = queue.then(() => handleWs(uid, m)).catch((e) => console.error('ws 처리 오류:', e.message));
   });
   ws.on('close', () => {
@@ -1499,13 +1501,15 @@ setInterval(() => { // 끊어진 연결 정리 (30초마다 ping)
   }
 }, 30000).unref();
 
+const handover = require('./handover')({ get, run, broadcast, online: () => sockets.size, unit: Number(process.env.HANDOVER_UNIT) || 1000 }), HANDOVER = !!process.env.RAILWAY_ENVIRONMENT_NAME || !!process.env.HANDOVER_UNIT;
 const ready = initDb();
 if (require.main === module) {
   ready.then(async () => {
     const n = (await get('SELECT COUNT(*) AS n FROM users')).n;
+    if (HANDOVER) { console.log('서버 바꾸기:', await handover.ask().catch((e) => e.message)); handover.watch(); }
     server.listen(PORT, () => console.log(`디톡 서버 실행 중: http://localhost:${PORT} (사용자 ${n}명, 저장소: ${REMOTE ? 'Turso' : '로컬 파일'})`));
   }).catch((e) => { console.error('DB 연결 실패:', e.message); process.exit(1); });
   // 서버를 새로 올릴 때(배포) 하늘섬 세계를 저장하고 꺼요
-  process.once('SIGTERM', () => { Promise.race([Promise.all([skyIsle.saveAll(), flushReads(), tetris.flush()]), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)); });
+  process.once('SIGTERM', () => { Promise.race([Promise.all([handover.bye(), skyIsle.saveAll(), flushReads(), tetris.flush()]), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)); });
 }
 module.exports = { server, ready };

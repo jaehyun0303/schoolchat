@@ -351,6 +351,7 @@ function buildApp() {
     h('button', { class: 'rail-b rail-sky', 'aria-label': '주식 시장 보기', title: '주식 시장 보기', onclick: () => Stock.open() }, h('span', { style: 'font-size:22px' }, '📈')),
     h('button', { class: 'rail-b rail-apps', 'aria-label': '다른 앱 열기 (카톡·인스타·유튜브)', title: '카톡·인스타·유튜브 열기', onclick: openApps },
       svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>', 22)),
+    h('button', { class: 'rail-b rail-sky', 'aria-label': '리로스쿨 바로가기', title: '리로스쿨 바로가기 (Alt+R)', onclick: Riro.go }, h('span', { class: 'riro-ic' }, '리로')),
     h('div', { style: 'flex:1' }),
     h('button', { class: 'rail-b rail-sky', 'aria-label': '디톡 잠그기', title: '디톡 잠그기', onclick: DLock.quick }, h('span', { style: 'font-size:20px' }, '🔒')),
     (el.meAv = h('span')));
@@ -480,6 +481,7 @@ function renderSide() {
       h('button', { class: 'btn-out', onclick: logout }, '로그아웃'),
       pushSection(),
       h('button', { class: 'btn-line btn-notes', onclick: DLock.panel }, DLock.has() ? '🔒 화면 잠금 (켜짐)' : '🔒 화면 잠금'),
+      h('button', { class: 'btn-line btn-notes', onclick: Riro.panel }, '🏫 리로스쿨 바로가기 설정'),
       h('button', { class: 'btn-line btn-notes', onclick: () => showPatchNotes(true) }, '📢 업데이트 소식'),
       h('button', { class: 'btn-line btn-notes', onclick: (e) => { DPerf.set(!DPerf.on()); e.target.textContent = DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'; } }, DPerf.on() ? '🐢 렉 확인 창 끄기' : '🐢 렉 확인 창 켜기'),
       h('button', { class: 'btn-line btn-notes', onclick: openNotices }, S.me.admin ? '📣 전체 공지 쓰기·보기' : '📣 전체 공지 보기'),
@@ -1498,7 +1500,7 @@ function connectWs() {
   S.ws = ws;
   ws.onopen = async () => {
     reportFocus();
-    const reconnected = S.retry > 0;
+    const reconnected = S.retry > 0; Maint.back();
     S.retry = 0;
     el.conn.hidden = true;
     if (reconnected) { // 끊긴 동안 놓친 내용 다시 동기화
@@ -1517,6 +1519,7 @@ function connectWs() {
     if (d.type === 'tac') return Tactic.on(d);
     if (d.type === 'rr') return RR.on(d);
     if (d.type === 'signup') { S.me.signups = d.n; if (d.nick) toast(`🙋 ${d.nick} 님이 가입 허락을 기다려요. 설정에서 볼 수 있어요.`); if (S.nav === 'settings') renderSide(); return; }
+    if (d.type === 'maint') return Maint.on(d);
     if (d.type === 'notice') return showNotice(d.notice);
     if (d.type === 'notice_removed') { if (noticeBar && noticeBar.nid === d.id) closeNotice(); return; }
     if (d.type === 'presence') {
@@ -1562,9 +1565,9 @@ function connectWs() {
   };
   ws.onclose = () => {
     if (!S.me) return;
-    el.conn.hidden = false;
+    const maint = Maint.lost(); el.conn.hidden = maint;
     S.retry++;
-    S.wsTimer = setTimeout(connectWs, Math.min(1000 * 2 ** Math.min(S.retry, 4), 15000));
+    S.wsTimer = setTimeout(connectWs, maint ? 1500 : Math.min(1000 * 2 ** Math.min(S.retry, 4), 15000));
   };
 }
 

@@ -157,7 +157,7 @@ const Pop = (() => {
   }
   const PIC = new Map();
   async function pics() { // 메뉴에 쓰는 그림을 한 번에 그려요
-    if (PIC.size) return; if (!THREE) { const [b, T] = await Promise.all([import('/pop/hpbar.js'), import('/vendor/three/build/three.module.js')]); HB = b.hpBar; THREE = T; } await models(); if (PIC.size) return;
+    if (PIC.size) return; if (!THREE) { const [b, T, L] = await Promise.all([import('/pop/hpbar.js'), import('/vendor/three/build/three.module.js'), import('/pop/shade.js')]); HB = b.hpBar; THREE = L.lifted(T); } await models(); if (PIC.size) return;
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.debug.checkShaderErrors = false; r.setSize(300, 300, false);
     const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, 0.1, 20); c.position.set(0.9, 1.5, 3.9); c.lookAt(0, 0.86, 0); lights(s);
     for (const [id, sk] of [...[...F, ...P.ADM, ...P.GONE, ...P.CREW].map((f) => [f.id]), ...SKN.LIST.map((x) => [x.f, x.id])]) { const m = build(id, sk); m.rotation.y = 0.12; if (id === 'tteok') m.scale.setScalar(0.82); else if (id === 'eraser' || id === 'shadow' || id === 'bulb' || id === 'ink') m.scale.setScalar(0.9); /* 결정과 깃털까지 다 보이게 */ s.add(m); r.render(s, c); PIC.set(sk || id, r.domElement.toDataURL()); if (sk && SKN.BY[sk].glb) { r.setSize(960, 520, false); c.aspect = 960 / 520; c.updateProjectionMatrix(); r.render(s, c); PIC.set(sk + ':w', r.domElement.toDataURL()); r.setSize(300, 300, false); c.aspect = 1; c.updateProjectionMatrix(); } s.remove(m); } // :w = 날개까지 다 보이게 옆으로 넓은 그림 (배너용)
@@ -552,7 +552,7 @@ const Pop = (() => {
     ok(() => g.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && ![...Object.values(geo), ...Object.values(geoL || {})].includes(o.geometry)) o.geometry.dispose(); })); for (const x of [...g.own, ...Object.values(geo), ...Object.values(geoL || {}), ...mats.values()]) ok(() => x.dispose && x.dispose()); ok(() => { g.gl.dispose(); g.gl.forceContextLoss(); });
   }
   // 3D를 그리는 캔버스. 조작은 그 바깥의 G.view가 받아서, 캔버스를 새로 바꿔도 그대로 이어져요
-  function canvas3(aa, ratio) { const r = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' }), old = G.gl; r.debug.checkShaderErrors = false; r.setPixelRatio(ratio); r.shadowMap.enabled = !CFG.low; r.domElement.className = 'pop-cv'; G.view.replaceChildren(r.domElement); G.gl = r; G.goneT = 0; if (old) try { old.dispose(); } catch { /* 이미 꺼진 것 */ } }
+  function canvas3(aa, ratio) { const r = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' }), old = G.gl; r.debug.checkShaderErrors = false; r.setPixelRatio(ratio); r.shadowMap.enabled = !CFG.low; r.domElement.className = 'pop-cv'; G.view.replaceChildren(r.domElement); G.gl = r; G.goneT = 0; keepShaders(); if (old) try { old.dispose(); } catch { /* 이미 꺼진 것 */ } }
   // 폰이 메모리가 모자라거나 다른 앱에 다녀오면 3D 그리기를 꺼 버릴 때가 있어요(배경색만 보여요). 저절로 안 켜지면 새 캔버스로 다시 켜요
   function heal(now) {
     if (!G.gl.getContext().isContextLost()) { if (G.goneT) { G.goneT = 0; G.tries = 0; say('화면이 돌아왔어요', 900); } return false; }
@@ -917,6 +917,13 @@ const Pop = (() => {
   const turn = (g) => { const q = (g.turnQ || Promise.resolve()).then(async () => { if (g.t > 0) { await g.warmQ; await new Promise((r) => setTimeout(r, 90)); } else await new Promise((r) => setTimeout(r, 2)); }); g.turnQ = q.catch(() => {}); return g.turnQ; };
   // 셰이더를 뒤에서 만들고 끝나면 알려 줘요. 한 번 만든 것은 경기가 끝날 때까지 안 지워요(지우면 다음에 또 만들어서 멈칫해요)
   const warm = (gl, o) => { const on = o.visible; o.visible = true; const t = Promise.race([gl.compileAsync(o, G.cam, G.scene), new Promise((r) => setTimeout(r, 6000))]); o.visible = on; pin(gl); return t; };
+  // three.js는 같은 셰이더를 쓰는 재질이 모두 사라지면 셰이더 번호도 버려서, 이펙트를 다시 띄울 때마다 처음부터 새로 만들어요(그때 화면이 멈춰요).
+  // 그래서 셰이더마다 처음 지워지는 재질 하나는 경기가 끝날 때까지 남겨 둬요
+  const kept = new Map(); let keepOn = false;
+  function keepShaders() {
+    for (const m of kept.values()) m.free(); kept.clear(); if (keepOn) return; keepOn = true; const S3 = THREE.ShaderMaterial.prototype, old = S3.dispose; S3.free = function () { old.call(this); };
+    S3.dispose = function () { if (G) { const k = this.vertexShader + '\u0000' + this.fragmentShader, o = kept.get(k); if (!o && G.gl.properties.get(this).currentProgram) { kept.set(k, this); return; } if (o === this) return; } old.call(this); };
+  }
   function pin(gl) { const l = gl.info.programs, w = gl.pins || (gl.pins = new WeakSet()); for (const p of l) if (!w.has(p)) { w.add(p); p.usedTimes++; } }
   const make3 = (k, p) => { try { const o = { ...p, low: !!CFG.low || G.lite }, own = alt(k, p.skin), a = (own || G.f3d[k])(THREE, o); return !own && p.skin && G.dress ? G.dress(THREE, a, k, o) : a; } catch (ex) { console.warn(k, ex.message); if (alt(k, p.skin)) delete G.alt[p.skin][k]; else delete G.f3d[k]; return null; } };
   const wipe = (a) => { a.update(-9, 0); if (a.hit) a.hit(); if (a.pulse) a.pulse(); if (a.launch) for (let i = 0; i < a.count; i++) a.remove(i); }; // 다시 쓰기 전에 지난번 흔적을 지워요
