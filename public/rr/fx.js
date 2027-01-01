@@ -4,15 +4,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + 
 // ----- 마지막에 화면 전체에 입히는 효과 (고화질일 때만) -----
 export function post(THREE, gl, soft) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, blur: { value: 0 }, vig: { value: 0.3 }, hit: { value: 0 }, c: { value: new THREE.Vector2(0.5, 0.5) }, asp: { value: 1 }, time: { value: 0 }, bl: { value: 0.11 }, lo: { value: new THREE.Vector3(1, 1, 1) }, hi: { value: new THREE.Vector3(1, 1, 1) }, sat: { value: 1.1 }, con: { value: 1 }, sunP: { value: new THREE.Vector3(0, 0, 0) }, sunC: { value: new THREE.Color(1, 1, 1) } },
+  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, blur: { value: 0 }, vig: { value: 0.3 }, hit: { value: 0 }, c: { value: new THREE.Vector2(0.5, 0.5) }, asp: { value: 1 }, time: { value: 0 }, bl: { value: 0.11 }, lo: { value: new THREE.Vector3(1, 1, 1) }, hi: { value: new THREE.Vector3(1, 1, 1) }, sat: { value: 1.1 }, con: { value: 1 }, sunP: { value: new THREE.Vector3(0, 0, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, ana: { value: 0 } },
     vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `varying vec2 u;uniform sampler2D t;uniform float blur,vig,hit,asp,time,sat,con,bl;uniform vec2 c;uniform vec3 lo,hi,sunP,sunC;
+    fragmentShader: `varying vec2 u;uniform sampler2D t;uniform float blur,vig,hit,asp,time,sat,con,bl,ana;uniform vec2 c;uniform vec3 lo,hi,sunP,sunC;
 float n(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 q3(vec2 p,float l){return clamp(textureLod(t,p,l).rgb-.9,0.,2.);}
 void main(){vec2 d=u-c;float r=length(d*vec2(asp,1.));float k=blur*smoothstep(.16,.85,r);vec3 s=vec3(0.);float j=n(gl_FragCoord.xy+time)*.9;
 for(int i=0;i<9;i++)s+=min(texture2D(t,u-d*k*(float(i)+j*.6)/9.).rgb,vec3(4.));s/=9.;
 vec3 b=vec3(0.);for(int i=0;i<4;i++){float l=3.+float(i);vec2 e=exp2(l)*.75/vec2(textureSize(t,0));${soft ? 'e*=1.15;vec2 f=e*1.5;b+=(q3(u+e,l)+q3(u-e,l)+q3(u+vec2(e.x,-e.y),l)+q3(u+vec2(-e.x,e.y),l)+q3(u+vec2(f.x,0.),l)+q3(u-vec2(f.x,0.),l)+q3(u+vec2(0.,f.y),l)+q3(u-vec2(0.,f.y),l))*.105+q3(u,l)*.16;}' : 'b+=(q3(u+e,l)+q3(u-e,l)+q3(u+vec2(e.x,-e.y),l)+q3(u+vec2(-e.x,e.y),l))*.25;}'}
-s+=b*bl;
+${soft ? '/* 영화 카메라처럼 밝은 빛이 옆으로 길게 번져요 */if(ana>.01){vec3 a=vec3(0.);for(int i=0;i<12;i++){float o=(float(i)+j)*.021,w=exp(-float(i)*.27);a+=w*(clamp(textureLod(t,u+vec2(o,0.),3.).rgb-1.5,0.,2.5)+clamp(textureLod(t,u-vec2(o,0.),3.).rgb-1.5,0.,2.5));}s+=dot(a,vec3(.33))*vec3(.45,.72,1.25)*ana*.075+a*ana*.03;}' : ''}s+=b*bl;
 if(sunP.z>.001){vec2 e=(sunP.xy-u)/14.;float gr=0.,w=1.;vec2 p=u+e*j;for(int i=0;i<14;i++){vec3 q=textureLod(t,clamp(p,.002,.998),2.).rgb;gr+=w*smoothstep(.75,1.9,dot(q,vec3(.3,.59,.11)));w*=.93;p+=e;}s+=sunC*gr/14.*sunP.z*(.35+.65*exp(-2.2*length((sunP.xy-u)*vec2(asp,1.))));}
 float g=dot(s,vec3(.3,.59,.11));s=mix(vec3(g),s,sat);s*=mix(lo,hi,smoothstep(.04,.85,g));s=max(vec3(0.),(s-.18)*con+.18);g=dot(s,vec3(.3,.59,.11));s*=1.-vig*smoothstep(.35,1.05,r);s=mix(s,vec3(g)*vec3(1.2,.55,.5),hit*.35*smoothstep(.3,1.,r));
 gl_FragColor=vec4(s,1.);
