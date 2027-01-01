@@ -70,7 +70,7 @@ function step(st, uid, T, now, dt, H) {
   let up = tu ? tu.h : 0; const pad = K.padAt(T, i, b.lat);
   if (pad && pad.t === 'jump' && !b.air && !stun) b.air = now; if (b.air) { const t = (now - b.air) / 1000, y = K.PHYS.jumpV * t - K.PHYS.gravity * t * t / 2; if (t > 0.1 && y <= 0) b.air = 0; else up += Math.max(0, y); }
   const bend = T.botBend[i] && p.spd > 15 && !b.air, c = K.at(T, b.fi + 5, 0), turn = Math.atan2(Math.sin(c.yaw - pos.yaw), Math.cos(c.yaw - pos.yaw));
-  p.x = pos.x; p.y = pos.y + up; p.z = pos.z; p.yaw = pos.yaw + (dt > 0 ? -dl / Math.max(0.3, p.spd * dt) * 0.6 : 0) + (bend ? clamp(turn * 1.1, -0.45, 0.45) : 0); p.idx = i; p.lat = b.lat; p.f = (bend ? 1 : 0) | (boost || (tu && p.spd > 20) ? 2 : 0);
+  p.x = pos.x; p.y = pos.y + up; p.z = pos.z; p.yaw = pos.yaw + (dt > 0 ? -dl / Math.max(0.3, p.spd * dt) * 0.6 : 0) + (bend ? clamp(turn * 1.1, -0.45, 0.45) : 0); p.idx = i; p.lat = b.lat; p.f = (bend ? 1 : 0) | (boost || (tu && p.spd > 20) ? 2 : 0) | (boost ? 64 : 0);
   if (p.fin) return;
   if (p.dist >= st.laps * N) return H.goal(uid);
   if (st.mode !== 'item' || stun) return;

@@ -227,7 +227,7 @@ module.exports = function createKart(d, hooks) {
       if (!ok) { d.sendTo(uid, { type: 'game_kartpos', id: g.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw }); p.lastAt = now; return; }
       p.bud = Math.max(0, p.bud - moved); p.x = x; p.z = z; p.y = y; p.yaw = yaw; p.lastAt = now;
       p.spd = num(m.spd, -50, 80) || 0;
-      p.f = (Number(m.f) | 0) & 3;
+      p.f = (Number(m.f) | 0) & 67; // 1 드리프트, 2 빨라지는 중, 64 진짜 부스터(적룡 이펙트)
       if (p.fin) return;
       p.dist += back; p.idx = near.i; p.lat = near.lat;
       if (p.dist >= st.laps * Tr.N) goal(g, uid);

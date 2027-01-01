@@ -3,6 +3,7 @@
    앞은 +z, 위는 +y. 바퀴는 [앞왼, 앞오른, 뒤왼, 뒤오른] 순서예요. */
 import * as THREE from '/vendor/three/build/three.module.js';
 import { Bld, M, at, V, lerp, clamp } from '/plaza/kit.js';
+import { EFFECTS } from '/kart/dragon_boost_vfx3d.js';
 
 const D = M(0x1a1c24, 0.1, 0.62), D2 = M(0x2b2e3a, 0.2, 0.5), C = M(0xd6dbe6, 0.95, 0.18), GD = M(0xf0b93a, 0.95, 0.24), RB = M(0x15161b, 0, 0.85), WH = M(0xf4f6fb, 0.05, 0.26), GLS = M(0x10202c, 0.7, 0.06);
 const G = (c, i = 1.6) => M(c, 0, 0.4, i), pt = (c, m = 0.18, r = 0.24) => M(c, m, r), two = (f) => { f(1); f(-1); };
@@ -48,8 +49,8 @@ function wheel(w, st, rim, sd) {
 const S = {
   // 🐉 적룡: 붉은 용. 앞은 용의 머리, 옆은 발톱, 뒤는 꼬리
   dragon(b, c, o) {
-    const P = [...pt(c, 0.42, 0.24).slice(0, 4), 1], Q = [...pt(mix(c, 0x2a0006, 0.55), 0.45, 0.28).slice(0, 4), 1], BL = pt(0x23070b, 0.4, 0.34), IV = pt(0xffeccb, 0.05, 0.3), HOT = G(0xff7a18, 2.6), wh = WH0;
-    b.soft(D, 1.7, 0.14, 2.7, 0.06, 0, 0.24, -0.1); two((s) => b.soft(G(0xff5a10, 2.2), 0.05, 0.035, 1.5, 0.015, s * 0.86, 0.22, 0)); guts(b, { seat: 0x3a0a10 }); suit(b, 0x2a0a10);
+    const P = [...pt(c, 0.42, 0.24).slice(0, 4), 1], Q = [...pt(mix(c, 0x2a0006, 0.55), 0.45, 0.28).slice(0, 4), 1], BL = pt(0x23070b, 0.4, 0.34), IV = pt(0xffeccb, 0.05, 0.3), HOT = [...G(0xff7a18, 2.6).slice(0, 4), 2], LN = [...G(0xff5a10, 2.2).slice(0, 4), 2], EY = [...G(0xffc22a, 3.2).slice(0, 4), 3], FM1 = [...BL.slice(0, 4), 4], FM2 = [...pt(mix(c, 0x2a0006, 0.55), 0.45, 0.28).slice(0, 4), 4], wh = WH0, wings = []; // 2 주황 선, 3 눈, 4 날개 막: 부스터 때 밝기가 따로 움직여요
+    b.soft(D, 1.7, 0.14, 2.7, 0.06, 0, 0.24, -0.1); two((s) => b.soft(LN, 0.05, 0.035, 1.5, 0.015, s * 0.86, 0.22, 0)); guts(b, { seat: 0x3a0a10 }); suit(b, 0x2a0a10);
     // 몸통과 목
     b.loft(P, [[-1.5, 0.62, 0.42, 0.2, 0.2, 2.6], [-1.1, 0.62, 0.66, 0.32, 0.28, 2.6], [-0.7, 0.58, 0.74, 0.24, 0.28, 2.8], [0, 0.5, 0.72, 0.18, 0.22, 3], [0.55, 0.55, 0.62, 0.27, 0.24, 2.6], [0.95, 0.62, 0.5, 0.27, 0.27, 2.4], [1.3, 0.66, 0.42, 0.24, 0.24, 2.3]], 26);
     // 용 머리: 이마·주둥이·아래턱
@@ -57,7 +58,7 @@ const S = {
     b.loft(BL, [[1.2, 0.47, 0.36, 0.08, 0.12, 2.6], [1.6, 0.42, 0.32, 0.06, 0.1, 2.6], [2.0, 0.42, 0.22, 0.05, 0.08, 2.4], [2.12, 0.44, 0.12, 0.04, 0.05, 2]], 20); b.soft(HOT, 0.42, 0.06, 0.62, 0.02, 0, 0.51, 1.72);
     two((s) => {
       for (let i = 0; i < 6; i++) { const z = 1.5 + i * 0.115, x = s * lerp(0.36, 0.19, i / 5), h = i === 4 ? 0.17 : 0.1; b.cyl(IV, 0.034, 0.002, h, x, 0.545 - h * 0.35, z, 6, Math.PI); b.cyl(IV, 0.028, 0.002, 0.085, x * 0.92, 0.5, z + 0.05, 6); }
-      b.ball(BL, 0.15, s * 0.36, 0.84, 1.52, 0.8, 0.75, 1.25, 12); b.ball(G(0xffc22a, 3.2), 0.11, s * 0.4, 0.83, 1.55, 0.62, 0.62, 1.25, 12); b.ball(M(0x14060a, 0, 0.2), 0.05, s * 0.462, 0.835, 1.59, 0.35, 1.25, 0.5, 8);
+      b.ball(BL, 0.15, s * 0.36, 0.84, 1.52, 0.8, 0.75, 1.25, 12); b.ball(EY, 0.11, s * 0.4, 0.83, 1.55, 0.62, 0.62, 1.25, 12); b.ball(M(0x14060a, 0, 0.2), 0.05, s * 0.462, 0.835, 1.59, 0.35, 1.25, 0.5, 8);
       b.add(new THREE.SphereGeometry(0.2, 14, 8), Q, at(s * 0.35, 0.975, 1.5, 0.3, s * 0.24, s * -0.42, 0.62, 0.26, 1.35)); // 화난 눈썹
       b.ball(HOT, 0.045, s * 0.13, 0.69, 2.16, 1, 0.7, 1.2, 8); b.add(new THREE.TorusGeometry(0.06, 0.024, 6, 12), Q, at(s * 0.13, 0.7, 2.15, -0.5));
       horn(b, GD, [[s * 0.3, 0.96, 1.36], [s * 0.42, 1.2, 1.12], [s * 0.6, 1.36, 0.8], [s * 0.72, 1.62, 0.54]], 0.1); horn(b, IV, [[s * 0.42, 0.84, 1.3], [s * 0.6, 0.92, 1.12], [s * 0.78, 1.04, 0.94]], 0.065); horn(b, IV, [[s * 0.4, 0.62, 1.3], [s * 0.56, 0.6, 1.14], [s * 0.68, 0.66, 0.98]], 0.05);
@@ -71,15 +72,15 @@ const S = {
       // 옆구리 비늘판
       for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) b.add(new THREE.SphereGeometry(0.17, 8, 6), (i + j) % 2 ? Q : P, at(s * (0.76 + j * 0.05), 0.62 - j * 0.17, 0.46 - i * 0.19 - j * 0.09, 0, 0, s * -0.25, 0.32, 0.72, 0.85)); b.soft(HOT, 0.03, 0.06, 1.05, 0.015, s * 0.86, 0.36, 0);
       // 접은 날개
-      for (let i = 0; i < 4; i++) plate(b, i % 2 ? BL : Q, [[-0.35 - i * 0.05, 0.75 + i * 0.03], [-0.8 - i * 0.12, 1.06 + i * 0.16], [-1.62 - i * 0.12, 1.12 + i * 0.27], [-1.36 - i * 0.05, 0.9 + i * 0.12], [-1.05, 0.72]], 0.035, side(s * (0.68 + i * 0.07), -Math.PI / 2, s * -0.18), 0.012);
-      horn(b, GD, [[s * 0.72, 0.8, -0.3], [s * 0.84, 1.12, -0.74], [s * 0.94, 1.4, -1.36], [s * 1.0, 1.6, -1.86]], 0.05, 8);
+      const wb = new Bld(); wings.push(wb); for (let i = 0; i < 4; i++) plate(wb, i % 2 ? FM1 : FM2, [[-0.35 - i * 0.05, 0.75 + i * 0.03], [-0.8 - i * 0.12, 1.06 + i * 0.16], [-1.62 - i * 0.12, 1.12 + i * 0.27], [-1.36 - i * 0.05, 0.9 + i * 0.12], [-1.05, 0.72]], 0.035, side(s * (0.68 + i * 0.07), -Math.PI / 2, s * -0.18), 0.012);
+      horn(wb, GD, [[s * 0.72, 0.8, -0.3], [s * 0.84, 1.12, -0.74], [s * 0.94, 1.4, -1.36], [s * 1.0, 1.6, -1.86]], 0.05, 8);
     });
     // 이마 보석, 등지느러미, 꼬리
     b.add(new THREE.OctahedronGeometry(0.1, 0), G(0xff3a1a, 3), at(0, 1.0, 1.42, 0, 0, 0, 0.8, 1, 1.5)); for (let i = 0; i < 4; i++) plate(b, GD, [[-0.09, 0], [0.09, 0], [-0.1, 0.24 - i * 0.02]], 0.03, at(0, 0.98 - i * 0.075, 1.12 - i * 0.17, 0, -Math.PI / 2), 0.008);
     for (let i = 0; i < 5; i++) plate(b, i % 2 ? GD : Q, [[-0.12, 0], [0.12, 0], [-0.2, 0.34 - i * 0.03]], 0.035, at(0, 0.98 - i * 0.03, -0.82 - i * 0.17, 0, -Math.PI / 2), 0.01);
     tube(b, P, [[0, 0.66, -1.35], [0, 0.72, -1.72], [0, 0.96, -2.02], [0, 1.3, -2.14], [0, 1.56, -1.98]], 0.24, 12, 26, (v) => 1 - v * 0.78); two((s) => plate(b, GD, [[0, 0], [0.12, 0.16], [0.02, 0.5], [-0.12, 0.2]], 0.03, at(s * 0.05, 1.5, -1.98, 0, -Math.PI / 2, 0).multiply(at(0, 0, 0, s * -0.5)), 0.01)); b.ball(HOT, 0.09, 0, 1.6, -1.95, 1, 1.6, 1, 10);
     pipes(b, [[0.32, 0.52, -1.62, 0.13], [-0.32, 0.52, -1.62, 0.13], [0.58, 0.46, -1.52, 0.1], [-0.58, 0.46, -1.52, 0.1]], GD);
-    return { wh, st: 'blade', rim: 0xf0b93a, exh: [[0.32, 0.52, -1.7], [-0.32, 0.52, -1.7]], eyes: 1 };
+    return { wh, st: 'blade', rim: 0xf0b93a, exh: [[0.32, 0.52, -1.7], [-0.32, 0.52, -1.7]], eyes: 1, wings };
   },
   // 제비: 뾰족코, 두 갈래 꼬리
   swallow(b, c) {
@@ -297,14 +298,17 @@ function helm(b) {
 }
 
 // ----- 재질: 경주 중에는 가벼운 것(빛 반사를 어림해요), 전시할 때는 진짜 반사 -----
-const VH = '#include <common>\nattribute vec4 mr;varying vec4 vMR;varying vec3 vOP;', VB = '#include <begin_vertex>\nvMR=mr;vOP=position;', FH = '#include <common>\nvarying vec4 vMR;varying vec3 vOP;',
-  SC = '#include <color_fragment>\nif(vMR.w>.5){vec2 q=vec2(atan(vOP.x,vOP.y-.36)*2.6+sign(vOP.x)*step(.8,abs(vOP.x))*(vOP.y*3.),vOP.z*4.4);float sr=floor(q.y);q.x+=.5*mod(sr,2.);vec2 sf=vec2(fract(q.x)-.5,fract(q.y));float sd=length(vec2(sf.x*1.25,(sf.y-.18)*.86));float ed=smoothstep(.36,.62,sd);diffuseColor.rgb*=mix(1.12,.42,ed);diffuseColor.rgb+=vec3(.16,.05,.01)*smoothstep(.30,.36,sd)*(1.-smoothstep(.38,.46,sd));}'; // 비늘 무늬 (용만)
-export function material(stage) {
+const VH = '#include <common>\nattribute vec4 mr;varying vec4 vMR;varying vec3 vOP;', VB = '#include <begin_vertex>\nvMR=mr;vOP=position;', FH = '#include <common>\nvarying vec4 vMR;varying vec3 vOP;uniform vec2 uD;',
+  // 빛나는 세기. 적룡만 주황 선(2)·눈(3)·날개 막(4)이 부스터 값(uD = heat, eye)을 따라가요
+  EM = (k, kd) => `totalEmissiveRadiance+=vMR.w>3.5?vec3(1.,.2,.03)*(.05+1.5*uD.x)*${kd}:vMR.w>2.5?diffuseColor.rgb*(.8+4.*uD.y)*${kd}:vMR.w>1.5?diffuseColor.rgb*(.6+4.2*uD.x)*${kd}:diffuseColor.rgb*vMR.z*${k};`,
+  SC = '#include <color_fragment>\nif(vMR.w>.5&&vMR.w<1.5){vec2 q=vec2(atan(vOP.x,vOP.y-.36)*2.6+sign(vOP.x)*step(.8,abs(vOP.x))*(vOP.y*3.),vOP.z*4.4);float sr=floor(q.y);q.x+=.5*mod(sr,2.);vec2 sf=vec2(fract(q.x)-.5,fract(q.y));float sd=length(vec2(sf.x*1.25,(sf.y-.18)*.86));float ed=smoothstep(.36,.62,sd);diffuseColor.rgb*=mix(1.12,.42,ed);diffuseColor.rgb+=vec3(.16,.05,.01)*smoothstep(.30,.36,sd)*(1.-smoothstep(.38,.46,sd));}'; // 비늘 무늬 (용만)
+const D0 = { value: new THREE.Vector2() };
+export function material(stage, uD = D0) {
   if (stage) { const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 1, roughness: 1, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.15 });
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', VH).replace('#include <begin_vertex>', VB); s.fragmentShader = s.fragmentShader.replace('#include <common>', FH).replace('#include <color_fragment>', SC).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vMR.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMR.x;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vMR.z*.24;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=smoothstep(.45,.2,vMR.y)*.8;'); }; m.customProgramCacheKey = () => 'kshape-s'; return m; }
+    m.onBeforeCompile = (s) => { s.uniforms.uD = uD; s.vertexShader = s.vertexShader.replace('#include <common>', VH).replace('#include <begin_vertex>', VB); s.fragmentShader = s.fragmentShader.replace('#include <common>', FH).replace('#include <color_fragment>', SC).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vMR.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMR.x;').replace('#include <emissivemap_fragment>', EM('.24', '.5')).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=smoothstep(.45,.2,vMR.y)*.8;'); }; m.customProgramCacheKey = () => 'kshape-s'; return m; }
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', VH).replace('#include <begin_vertex>', VB);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', FH).replace('#include <color_fragment>', SC).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vMR.z*.8;')
+  m.onBeforeCompile = (s) => { s.uniforms.uD = uD; s.vertexShader = s.vertexShader.replace('#include <common>', VH).replace('#include <begin_vertex>', VB);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', FH).replace('#include <color_fragment>', SC).replace('#include <emissivemap_fragment>', EM('.8', '1.'))
       .replace('#include <opaque_fragment>', `{vec3 V=normalize(vViewPosition),R=inverseTransformDirection(reflect(-V,normal),viewMatrix);float f=pow(1.-max(dot(normal,V),0.),4.),gl=1.-vMR.y;vec3 e=mix(vec3(.16,.15,.17),vec3(.55,.68,.88),smoothstep(-.15,.55,R.y));e+=vec3(1.)*smoothstep(.02,.16,R.y)*(1.-smoothstep(.2,.42,R.y))*.55+vec3(1.,.95,.85)*smoothstep(.94,.985,dot(R,normalize(vec3(.4,.8,.35))))*1.6*gl;float k=mix(.04+.5*f,.62,vMR.x*vMR.x)*gl*gl*1.2;outgoingLight=mix(outgoingLight*.92,e*mix(vec3(1.),diffuseColor.rgb*1.5,min(1.,vMR.x*1.6)),clamp(k,0.,.75));}\n#include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'kshape-r'; return m;
 }
@@ -314,38 +318,47 @@ export const has = (id) => !!S[id];
 export function make(id, o = {}) {
   const key = id + '|' + (o.tint ?? '') + '|' + (o.rim ?? '') + (o.glow ? 'g' : ''); let q = cache.get(key);
   if (!q) { const b = new Bld(), r = S[id](b, o.tint ?? 0x888888, o); const rim = o.rim ?? r.rim; const geo = b.geo(); if (o.glow) { const C1 = geo.attributes.color, m = geo.attributes.mr, t = new THREE.Color(o.tint); for (let i = 0; i < C1.count; i++) if (Math.abs(C1.getX(i) - t.r) + Math.abs(C1.getY(i) - t.g) + Math.abs(C1.getZ(i) - t.b) < 0.02) m.setZ(i, 0.55); }
-    geo.computeBoundingBox(); q = { geo, r, wg: r.wh.map((w) => [wheel(w, r.st, rim, 1), wheel(w, r.st, rim, -1)]) }; if (id === 'dragon') { const hb = new Bld(); helm(hb); q.helm = hb.geo(); } cache.set(key, q); if (cache.size > 40) { const k = cache.keys().next().value; cache.delete(k); } }
-  const i = o.stage ? 1 : 0, mt = MT[i] || (MT[i] = material(!!o.stage)), wheels = [];
+    geo.computeBoundingBox(); q = { geo, r, wg: r.wh.map((w) => [wheel(w, r.st, rim, 1), wheel(w, r.st, rim, -1)]) }; if (id === 'dragon') { const hb = new Bld(); helm(hb); q.helm = hb.geo(); q.rig = measure(geo, r); } cache.set(key, q); if (cache.size > 40) { const k = cache.keys().next().value; cache.delete(k); } }
+  const i = o.stage ? 1 : 0, uD = q.rig && { value: new THREE.Vector2() }, mt = uD ? material(!!o.stage, uD) : MT[i] || (MT[i] = material(!!o.stage)), wheels = [];
   for (let k = 0; k < 2; k++) for (const s of [0, 1]) { const w = q.r.wh[k], g = new THREE.Group(); g.position.set((s ? -1 : 1) * w.x, w.y, w.z); g.add(new THREE.Mesh(q.wg[k][s], mt)); wheels.push(g); }
-  return { mesh: new THREE.Mesh(q.geo, mt), wheels, exh: q.r.exh, helm: q.helm ? new THREE.Mesh(q.helm, mt) : null, tris: q.geo.index.count / 3 };
+  return { mesh: new THREE.Mesh(q.geo, mt), wheels, exh: q.r.exh, helm: q.helm ? new THREE.Mesh(q.helm, mt) : null, tris: q.geo.index.count / 3, rig: q.rig ? { ...q.rig, uD, mt } : null };
 }
-// ----- 🐉 적룡 부스터: 불꽃 날개가 활짝 펴지고, 시작할 때 용의 혼이 솟아올라요 -----
-const FN = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return nz(p)*.55+nz(p*2.1+3.7)*.3+nz(p*4.3+9.1)*.15;}';
-const FM = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-let wingG = null, soulG = null, emberG = null;
-function wingGeo(low) { const nu = low ? 18 : 36, nv = low ? 5 : 10, p = [], ix = []; for (const s of [1, -1]) { const o = p.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push(i / nu, j / nv, s); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; }
-function soulGeo() { const b = new Bld(), k = M(0xffffff); b.loft(k, [[-0.1, 1.9, 0.3, 0.26, 0.2, 2.2], [0.25, 1.98, 0.42, 0.26, 0.2, 2.3], [0.6, 1.92, 0.38, 0.2, 0.16, 2.4], [1.0, 1.82, 0.27, 0.15, 0.12, 2.5], [1.35, 1.76, 0.22, 0.13, 0.1, 2.4], [1.5, 1.74, 0.12, 0.07, 0.07, 2]], 22); b.loft(k, [[0.1, 1.62, 0.3, 0.07, 0.1, 2.4], [0.6, 1.44, 0.26, 0.06, 0.08, 2.4], [1.1, 1.3, 0.16, 0.05, 0.06, 2.2], [1.25, 1.28, 0.07, 0.03, 0.03, 2]], 18);
-  tube(b, k, [[0, 0.1, -0.9], [0, 0.7, -1.15], [0, 1.35, -0.9], [0, 1.8, -0.3], [0, 1.92, 0.05]], 0.34, 16, 30, (v) => 0.75 + 0.35 * Math.sin(v * Math.PI * 0.9)); for (const s of [1, -1]) { horn(b, k, [[s * 0.26, 2.12, 0.1], [s * 0.42, 2.42, -0.2], [s * 0.6, 2.6, -0.62], [s * 0.66, 2.92, -0.98]], 0.12); horn(b, k, [[s * 0.38, 1.92, 0.05], [s * 0.62, 1.98, -0.2], [s * 0.86, 2.14, -0.48]], 0.08); b.ball(k, 0.07, s * 0.33, 2.06, 0.42, 1, 0.7, 1.4, 8); } for (let i = 0; i < 6; i++) { const v = i / 6; plate(b, k, [[-0.12, 0], [0.12, 0], [-0.2, 0.36]], 0.03, at(0, 2.16 - v * 1.5, -0.18 - Math.sin(v * 2.6) * 1.15, v * -1.3, -Math.PI / 2), 0.01); } return b.geo(); }
-export function dragonFx({ low = false, own = false } = {}) {
-  const g = new THREE.Group(), U = { t: { value: 0 }, o: { value: 0 }, f: { value: 0 }, a: { value: own ? 0.72 : 1 }, q: { value: 0 } }; wingG = wingG || [wingGeo(true), wingGeo(false)]; soulG = soulG || soulGeo();
-  const wm = new THREE.ShaderMaterial({ ...FM, uniforms: U, vertexShader: `uniform float t,o,f;varying vec2 vU;void main(){float u=position.x,v=position.y,s=position.z;vU=vec2(u,v);
-vec3 L=vec3(.12+u*3.1*mix(.16,1.,o),(1.25*sin(u*2.05)+.55*u)*mix(.75,1.,o),-.1-.75*u*u-(1.-o)*1.3*u);float c=(1.75*pow(max(1.-u,0.),.5)+.16)*(.66+.34*pow(abs(cos(u*9.4248)),.6))*mix(.35,1.,o);
-vec3 p=L+vec3(.38*u-.05,-.86-.2*u,-.62)*v*c;p.z-=sin(v*3.14159)*.24*o*(.6+.4*sin(t*9.+u*5.));p.y+=sin(t*13.+u*7.)*.035*u;float a=f*(.35+.65*u);float cs=cos(a),sn=sin(a);p.xy=vec2(p.x*cs-p.y*sn*.25,p.y*cs+p.x*sn);p.x*=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader: `uniform float t,o,a;varying vec2 vU;${FN}void main(){float u=vU.x,v=vU.y,n=fb(vec2(u*7.-t*1.6,v*3.2-t*2.4)),n2=fb(vec2(u*16.-t*3.,v*8.-t*4.2));float bone=pow(abs(cos(u*9.4248)),26.)*(1.-v*.55),lead=exp(-v*13.),edge=smoothstep(1.02,.62,v+(n-.5)*.75);
-float heat=clamp(.18+n*.62+bone*.75+lead*1.1-v*.42,0.,1.6);vec3 c=mix(vec3(.55,.015,.01),vec3(1.,.2,.02),smoothstep(.12,.5,heat));c=mix(c,vec3(1.,.62,.1),smoothstep(.5,.92,heat));c=mix(c,vec3(1.,.95,.72),smoothstep(.95,1.4,heat));float sc=length(fract(vec2(u*20.+floor(v*9.)*.5,v*9.))-.5);c*=.86+.3*smoothstep(.5,.3,sc);
-float al=edge*(.42+.5*n+bone*.6+lead)*smoothstep(1.,.93,u)*smoothstep(0.,.04,u)*a*smoothstep(0.,.25,o);al=clamp(al,0.,.94);c*=1.12+n2*.5;gl_FragColor=vec4(c*al,al*.8);\n#include <colorspace_fragment>\n}` });
-  const w = new THREE.Mesh(wingG[low ? 0 : 1], wm); w.frustumCulled = false; w.position.set(0, 0.62, -0.42); w.renderOrder = 6; g.add(w);
-  const sm = new THREE.ShaderMaterial({ ...FM, side: THREE.FrontSide, uniforms: U, vertexShader: 'uniform float t;varying vec3 vN,vV,vP;void main(){vP=position;vec3 p=position;p.x+=sin(t*7.+p.y*3.)*.03;vec4 m=modelViewMatrix*vec4(p,1.);vN=normalMatrix*normal;vV=-m.xyz;gl_Position=projectionMatrix*m;}', fragmentShader: `uniform float t,q;varying vec3 vN,vV,vP;${FN}void main(){float f=1.-abs(dot(normalize(vN),normalize(vV))),n=fb(vec2(vP.x*3.+vP.z*2.,vP.y*3.-t*3.));float h=clamp(f*1.1+n*.6-.1,0.,1.5);vec3 c=mix(vec3(.6,.02,.01),vec3(1.,.36,.04),smoothstep(.2,.7,h));c=mix(c,vec3(1.,.9,.55),smoothstep(.85,1.35,h));float al=clamp((.3+f*.8)*(.5+n),0.,.9)*q;gl_FragColor=vec4(c*al*1.25,al*.7);\n#include <colorspace_fragment>\n}` });
-  const soul = new THREE.Mesh(soulG, sm); soul.visible = false; soul.renderOrder = 7; g.add(soul);
-  if (!emberG) { const p = [], n = 70; for (let i = 0; i < n; i++) p.push(Math.random(), Math.random(), Math.random()); emberG = new THREE.BufferGeometry(); emberG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); }
-  const em = new THREE.Points(emberG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U, vertexShader: 'uniform float t,o;varying float vA;void main(){float k=fract(position.z+t*(.5+position.x*.6));vec3 p=vec3((position.x-.5)*5.2*(.4+k*.7),.5+position.y*1.8+k*.7+sin(t*5.+position.x*20.)*.12,-.6-k*4.2);vA=(1.-k)*smoothstep(0.,.1,k)*o;vec4 m=modelViewMatrix*vec4(p,1.);gl_PointSize=(26.+position.y*46.)/-m.z;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(1.,.42,.08)*2.,smoothstep(.5,.05,d)*vA);}' })); em.frustumCulled = false; if (!low) g.add(em);
-  g.visible = false; let was = false, flap = 0, s0 = 9;
-  return { g, U, tick(on, dt, solo) { // solo: 용의 혼까지 크게 (전시·뽑기 연출)
-    U.t.value = (U.t.value + dt) % 600; if (on && !was) { flap = 1; s0 = 0; } was = on; s0 += dt; flap *= Math.exp(-dt * 2.6); U.o.value += ((on ? 1 : 0) - U.o.value) * (1 - Math.exp(-dt * (on ? 9 : 5))); U.f.value = Math.sin(s0 * 11) * 0.5 * flap + Math.sin(U.t.value * 5.2) * 0.09; g.visible = U.o.value > 0.02;
-    const L = solo ? 2.2 : own ? 0.7 : 1.1, k = on && s0 < L ? Math.sin(Math.min(1, s0 / L) * Math.PI) ** 0.7 : 0; U.q.value = k * (own && !solo ? 0.5 : 1); soul.visible = k > 0.01; soul.position.set(0, 0.3 + (solo ? 0.9 : 0.5) * (1 - Math.exp(-s0 * 3)), -0.75 + s0 * (own ? 1.6 : 0.4)); soul.scale.setScalar(0.75 + 0.35 * Math.min(1, s0 * 2)); } };
+// ----- 🐉 적룡 부스터: 카트가 불의 용으로 감싸여요 (/kart/dragon_boost_vfx3d.js) -----
+// 날개는 어깨(SH)를 축으로 돌아요. 접으면 몸에 붙고, 펴면 위·바깥으로 벌어져요. s: 1 왼쪽(+x), -1 오른쪽
+const SH = [0.7, 0.78, -0.4], Q0 = new THREE.Quaternion(), SPAN = 0.5;
+const openQ = (s) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0.34, s * 0.5, s * -0.86, 'ZYX'));
+// 부스터 이펙트가 붙을 자리를 모델의 꼭짓점에서 바로 재요: 배기구·눈·편 날개 끝·뒷바퀴 바닥, 그리고 카트 길이(이펙트는 길이 4.4 기준)
+function measure(geo, r) {
+  const P = geo.attributes.position, K = geo.attributes.mr, bb = geo.boundingBox, e = [V(), V()], n = [0, 0], v = V();
+  for (let i = 0; i < P.count; i++) if (K.getW(i) === 3) { const k = P.getX(i) > 0 ? 0 : 1; e[k].add(v.fromBufferAttribute(P, i)); n[k]++; }
+  const wings = r.wings.map((b) => b.geo()), tips = wings.map((g, k) => { const s = k ? -1 : 1, W = g.attributes.position, c = V(s * SH[0], SH[1], SH[2]), q = openQ(s); let far = -1, t = null; for (let i = 0; i < W.count; i++) { v.fromBufferAttribute(W, i).sub(c); const l = v.lengthSq(); if (l > far) { far = l; t = v.clone(); } } return t.applyQuaternion(q).multiplyScalar(1 + SPAN).add(c).toArray(); });
+  const size = (bb.max.z - bb.min.z) / 4.4, w = r.wh[1], k = (a) => a.map((x) => x / size);
+  wings.forEach((g, i) => g.translate((i ? 1 : -1) * SH[0], -SH[1], -SH[2]));
+  return { wings, size, anchors: { exhaust: r.exh.map(k), eyes: e.map((x, i) => k(x.divideScalar(n[i] || 1).toArray())), tips: tips.map(k), wheels: [1, -1].map((s) => k([s * w.x, 0.03, w.z])) } };
+}
+// 만화 모드는 마지막에 색을 한 번 더 바꾸므로, 이펙트가 미리 해 둔 밝기 보정만 꺼요. 알파는 외곽선이 쓰는 번호라 건드리지 않아요
+const linear = (...L) => { for (const o of L) o.traverse((m) => { if (m.material && m.material.isShaderMaterial && !m.material.userData.lin) { m.material.userData.lin = 1; m.material.fragmentShader = m.material.fragmentShader.replace('vec3(.4545)', 'vec3(1.)').replace('void put(vec3 c,float a,float o){a=clamp(a,0.,1.);', 'void put(vec3 c,float a,float o){a=pow(clamp(a,0.,1.),.42);'); m.material.blendSrcAlpha = THREE.ZeroFactor; m.material.blendDstAlpha = THREE.OneFactor; if (!m.material.colorWrite) m.material.depthWrite = false; /* 깊이를 남기면 외곽선이 용을 까맣게 덮어요 */ } }); };
+const KEEP = new Map(); // 그래픽 장치에 올려 둔 이펙트 프로그램이 지워지지 않게 종류마다 하나씩 들고 있어요
+// tick(켜짐, dt, 또 켰는지)를 카트를 움직인 다음 매 프레임 불러요. own: 내 카트(용을 옅게, 화면 흔들림·시야각), low: 느린 기기
+export function dragonRig(rig, { low = false, own = false, lin = false } = {}) {
+  const g = new THREE.Group(), opt = { own, low, size: rig.size, anchors: rig.anchors }, arms = rig.wings.map((geo, i) => { const m = new THREE.Mesh(geo, rig.mt); m.position.set((i ? -1 : 1) * SH[0], SH[1], SH[2]); g.add(m); return [m, openQ(i ? -1 : 1)]; });
+  let fx = null, t = 0, out = false /* 마무리 중 */, spare = null, due = 0, gone = false;
+  const make = () => { const f = EFFECTS.dragon_boost(THREE, opt); if (lin) linear(f.object, f.world); return f; }, root = () => { let r = g; while (r.parent) r = r.parent; return r; };
+  const pose = (w, h, e) => { for (const [m, q] of arms) { m.quaternion.slerpQuaternions(Q0, q, w); m.scale.setScalar(1 + SPAN * w); } rig.uD.value.set(h, e); };
+  const drop = () => { if (fx) fx.dispose(); fx = null; pose(0, 0, 0); };
+  const ready = () => { due = 0; if (!spare && !gone) spare = make(); }; // 다음에 쓸 용을 한가할 때 미리 빚어 둬요. 켜는 순간에 만들면 느린 기기가 멈칫해요
+  const key = [own, low, lin].join();
+  return { g, get on() { return !!fx; }, get out() { return out; }, drop, fov: () => (fx ? fx.fov() : 0), shake: () => (fx ? fx.shake() : 0),
+    // 경주 전에 이펙트를 모두 한 번 장면에 세워요(점화·마무리까지). 돌려준 함수를 부르면 다시 치워요
+    warm(scene) { ready(); let f = KEEP.get(key); if (!f) { KEEP.set(key, f = make()); f.update(0, 0); f.again(); f.end(); f.update(0.1, 0.05); if (lin) linear(f.object); } else for (const o of [f.object, f.world]) o.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); f.object.position.y = -900; f.object.traverse((o) => { o.visible = true; }); g.add(f.object); scene.add(f.world); return () => { f.object.removeFromParent(); f.world.removeFromParent(); }; },
+    free() { gone = true; drop(); if (spare) spare.dispose(); spare = null; clearTimeout(due); },
+    tick(on, dt, more) {
+      if (on && !fx) { fx = spare || make(); spare = null; t = 0; out = false; g.add(fx.object); root().add(fx.world); fx.update(0, 0); } else if (on && (more || out)) { out = false; fx.again(); if (lin) linear(fx.object); } else if (!on && fx && !out) { out = true; fx.end(); if (lin) linear(fx.object); }
+      if (!fx) return; t += dt; if (!fx.update(t, dt)) { drop(); if (!due) due = setTimeout(() => (self.requestIdleCallback ? requestIdleCallback(ready, { timeout: 1500 }) : ready()), 250); return; } pose(fx.wing(), fx.heat(), fx.eye());
+    } };
 }
 export const LIST = Object.keys(S);
-export const fresh = () => { MT[0] = null; }; // 만화 모드가 재질을 바꿔 놓으니 경기마다 새로 만들어요
+export const fresh = () => { MT[0] = null; for (const f of KEEP.values()) f.dispose(); KEEP.clear(); }; // 만화 모드가 재질을 바꿔 놓으니 경기마다 새로 만들어요
 // ----- 대장 센터 펫 -----
 export function pet(id) {
   const b = new Bld(), R = [...pt(0xd3121f, 0.2, 0.32).slice(0, 4), 1], Y = pt(0xffc83a, 0.4, 0.3), W = pt(0xffe9c4, 0, 0.45);
@@ -358,4 +371,4 @@ export function pet(id) {
   }
   return new THREE.Mesh(b.geo(), MT[0] || (MT[0] = material(false)));
 }
-export { helm, wheel, soulGeo, eye, rear, pipes, two, suit, guts, GD, C as CHROME, Bld, M, at, V, lerp, clamp, tube, horn, plate, pt, G };
+export { helm, wheel, eye, rear, pipes, two, suit, guts, GD, C as CHROME, Bld, M, at, V, lerp, clamp, tube, horn, plate, pt, G };

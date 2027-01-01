@@ -62,7 +62,7 @@ const KartCenter = (() => {
   }
   function close() {
     if (!R) return; hurry(); removeEventListener('keydown', R.key, true); removeEventListener('resize', R.size); clearInterval(R.tk); R.el.remove(); R = null; busy = false;
-    if (T3) { const t = T3; T3 = null; cancelAnimationFrame(t.raf); t.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); t.gl.dispose(); t.gl.forceContextLoss?.(); }
+    if (T3) { const t = T3; T3 = null; cancelAnimationFrame(t.raf); if (t.k && t.k.wing) t.k.wing.free(); t.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); t.gl.dispose(); t.gl.forceContextLoss?.(); }
     if (au) { try { au.close(); } catch { /* */ } au = null; }
     Kart.loadMe(true);
   }
@@ -178,8 +178,8 @@ const KartCenter = (() => {
   let hk = 0;
   function hero(id) {
     if (!T3) return; const t = T3, want = id || (kind === 'boss' ? G.SEASON.kart : G.pool('L')[hk % G.pool('L').length].id); if (t.id === want) return; t.id = want; t.idAt = t.t;
-    if (t.k) t.scene.remove(t.k.g); const k = Kart.kartMesh('#7A86FF', { kart: want }, false, { stage: true }); for (const o of k.body.children) if (o.geometry && o.geometry.type === 'RingGeometry') o.visible = false; k.sh.visible = false; if (k.wing) { k.body.remove(k.wing.g); k.wing = t.KS.dragonFx({ low: t.low }); k.body.add(k.wing.g); }
-    t.k = k; t.scene.add(k.g); t.pop = 0;
+    if (t.k) { if (t.k.wing) t.k.wing.free(); t.scene.remove(t.k.g); } const k = Kart.kartMesh('#7A86FF', { kart: want }, false, { stage: true }); for (const o of k.body.children) if (o.geometry && o.geometry.type === 'RingGeometry') o.visible = false; k.sh.visible = false;
+    t.k = k; t.scene.add(k.g); t.pop = 0; if (k.wing) { const off = k.wing.warm(t.scene); t.gl.compile(t.scene, t.cam); off(); }
   }
   function fit() {
     if (!R || !T3) return; const w = R.el.clientWidth, hh = R.el.clientHeight; T3.gl.setSize(w, hh, false); const a = R.el.getBoundingClientRect(), b = R.ring.getBoundingClientRect(), g = R.geo, s = b.height / (g.h + 80), cx = b.left - a.left + (g.c[0] + 40) / (g.w + 80) * b.width, cy = b.top - a.top + (g.c[1] + (g === TALL ? 40 : 90)) * s; T3.view = { w, h: hh, cx, cy, rh: (g === TALL ? 700 : g.h) * s };
@@ -191,7 +191,7 @@ const KartCenter = (() => {
     if (t.rev > 0.05) { t.cam.position.x += (Math.random() - 0.5) * 0.03 * t.rev; t.cam.position.y += (Math.random() - 0.5) * 0.03 * t.rev; } t.cam.lookAt(0, c.y, 0); t.cam.setViewOffset(v.w, v.h, (v.w / 2 - v.cx) * c.off, (v.h / 2 - v.cy) * c.off, v.w, v.h);
     t.pop = Math.min(1, (t.pop || 0) + dt * 2.6); const s = 1 + (1 - t.pop) ** 2 * -0.35; k.g.scale.setScalar(s); k.g.rotation.y = kind === 'normal' && !R.win && !busy ? Math.sin(t.t * 0.6) * 0.5 + 0.35 : Math.sin(t.t * 0.7) * 0.05 * (1 - t.rev);
     k.body.position.y = Math.sin(t.t * 2.1) * 0.012 + (t.rev > 0.05 ? Math.random() * 0.03 * t.rev : 0); k.body.rotation.x = -0.02 * t.rev; for (const w of k.wheels) w.children[0].rotation.x += dt * (t.rev * 26 + (t.boost ? 30 : 0));
-    k.flame.visible = t.boost || t.rev > 0.4; k.flame.scale.set(1, 1, 0.7 + Math.random() * 0.6); k.flameM.color.set(k.flameC === 'rainbow' ? new t.THREE.Color().setHSL(t.t % 1, 0.9, 0.6) : k.flameC); if (k.wing) k.wing.tick(t.boost, dt, true);
+    k.flame.visible = t.boost || t.rev > 0.4; k.flame.scale.set(1, 1, 0.7 + Math.random() * 0.6); k.flameM.color.set(k.flameC === 'rainbow' ? new t.THREE.Color().setHSL(t.t % 1, 0.9, 0.6) : k.flameC); if (k.wing) { k.wing.tick(t.boost, dt); if (k.wing.on) k.flame.visible = false; }
     t.beam.material.uniforms.k.value = t.pow; t.beam.material.uniforms.t.value += dt; t.up.intensity = t.pow * 46; t.floor.material.opacity = 0.5 + t.pow * 0.5; t.floor.rotation.y += dt * 0.05; t.pads.forEach((p, i) => { p.scale.setScalar(1 + Math.sin(t.t * 1.6 + i) * 0.012 + t.pow * 0.03 * i); }); t.gl.render(t.scene, t.cam);
   }
   const cam = (to, sp) => { if (T3) { T3.to = to; T3.sp = sp || 4; } }, set = (o) => { if (T3) Object.assign(T3, o); };

@@ -456,7 +456,7 @@ const Kart = (() => {
     const bubble = new THREE.Mesh(new THREE.SphereGeometry(2.0, 18, 12), new THREE.MeshLambertMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.45, depthWrite: false }));
     bubble.position.y = 1; bubble.visible = false; g.add(bubble);
     const km = { g, body, sh, wheels, flame, flameM, shield, bubble, drv, flameC: flameIt ? flameIt.v : kd.flame, look, shape: !!sp };
-    if (sp && kd.id === 'dragon') { km.wing = KS.dragonFx({ low: lite || (V && V.low), own }); body.add(km.wing.g); } // 🐉 부스터를 쓰면 불꽃 날개
+    if (sp && kd.id === 'dragon') { km.wing = KS.dragonRig(sp.rig, { low: lite || !!(V && V.low), own, lin: !!(V && V.post && !stage) }); body.add(km.wing.g); } // 🐉 부스터를 쓰면 카트가 불의 용으로 감싸여요
     km.petM = petMesh(look.pet); km.flyM = petMesh(look.fly);
     return km;
   }
@@ -705,9 +705,9 @@ const Kart = (() => {
     V.wrap.classList.toggle('kt-low', !!V.low);
     // 부스터 불꽃·방어막·미사일처럼 나중에 나오는 것도 카운트다운 전에 그래픽 장치에 미리 올려요 (처음 나올 때 뚝 끊기던 것)
     try {
-      const hid = [], tmp = ['banana', 'water', 'missile'].map((k) => { const m = hzMesh(k); m.position.set(V.me.x, V.me.y, V.me.z); scene.add(m); return m; }); scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+      const hid = [], tmp = ['banana', 'water', 'missile'].map((k) => { const m = hzMesh(k); m.position.set(V.me.x, V.me.y, V.me.z); scene.add(m); return m; }), off = [V.mine, ...[...V.others.values()].map((o) => o.km)].filter((k) => k && k.wing).map((k) => k.wing.warm(scene)); scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
       camera.position.set(V.me.x - Math.sin(V.me.yaw) * 9, V.me.y + 4, V.me.z - Math.cos(V.me.yaw) * 9); camera.lookAt(V.me.x, V.me.y, V.me.z); scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.map && m.map.image) renderer.initTexture(m.map); });
-      if (V.post) V.post.render(renderer, scene, camera); else { renderer.compile(scene, camera); renderer.render(scene, camera); } for (const o of hid) o.visible = false; for (const m of tmp) scene.remove(m);
+      if (V.post) V.post.render(renderer, scene, camera); else { renderer.compile(scene, camera); renderer.render(scene, camera); } for (const o of hid) o.visible = false; for (const m of tmp) scene.remove(m); for (const f of off) f();
     } catch (e) { console.warn('미리 준비하지 못했어요:', e.message); }
     V.introAt = now();
     V.loop = (t) => { if (!V || !V.ready) return; frame(t); V.raf = requestAnimationFrame(V.loop); };
@@ -1345,18 +1345,18 @@ const Kart = (() => {
     // 서버로 위치 보내기
     if (V.phase === 'race' && t - V.sent > 66 && !V.results) {
       V.sent = t;
-      const f = (me.drift ? 1 : 0) | (fast(me) ? 2 : 0);
+      const f = (me.drift ? 1 : 0) | (fast(me) ? 2 : 0) | (me.boostT > 0 ? 64 : 0);
       gsend(V.g, { action: 'mv', x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(3), spd: +(Math.hypot(me.vx, me.vz)).toFixed(1), f, rs: me.rs ? 1 : 0 });
       me.rs = false;
     }
     // 내 카트 그리기
-    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: fast(me), inst: fast(me) && me.boostT <= 0, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt, me: 1, h: me.h, vy: me.vy, roll: me.roll });
+    placeKart(V.mine, me.x, me.y, me.z, me.yaw, me.slope || 0, { drift: me.drift, steer: me.steerV, boost: fast(me), inst: fast(me) && me.boostT <= 0, main: me.boostT, stun: me.stun, shield: me.shieldT > 0, shrink: me.shrinkT > 0, spd: Math.hypot(me.vx, me.vz), spin: me.spinVis, dt, me: 1, h: me.h, vy: me.vy, roll: me.roll });
     V.mine.g.visible = !(me.ghostT > 0) || Math.floor(t / 110) % 2 === 0; // 돌아온 직후에는 깜빡여요
     // 다른 카트 (0.12초 늦게 부드럽게)
     const rt = t - (V.off || 0) - clamp(95 + (V.late || 0) * 1.3, 110, 320);
     for (const [, o] of V.others) {
       o.km.g.visible = !o.left;
-      if (o.left) continue;
+      if (o.left) { if (o.km.wing && o.km.wing.on) o.km.wing.drop(); continue; }
       const b = o.buf;
       let a = b[0], c = b[b.length - 1];
       for (let i = 0; i < b.length - 1; i++) if (b[i].t <= rt && b[i + 1].t >= rt) { a = b[i]; c = b[i + 1]; break; }
@@ -1366,7 +1366,7 @@ const Kart = (() => {
       o.shieldT = Math.max(0, o.shieldT - dt); o.shrinkT = Math.max(0, o.shrinkT - dt);
       o.spin = (o.spin || 0) + (o.stun && o.stun.eff === 'spin' ? dt * 13 : 0);
       const ni = KM.nearest(T, X, Z, o.ni, 20); o.ni = ni.i;
-      placeKart(o.km, X, Y, Z, yaw, ni.s.slope, { ...ground(T, ni, X, Y, Z), drift: c.f & 1 ? 1 : 0, boost: !!(c.f & 2), stun: o.stun, shield: !!(c.f & 4) || o.shieldT > 0, shrink: o.shrinkT > 0, spd: c.spd, spin: o.spin, dt, steer: 0 });
+      placeKart(o.km, X, Y, Z, yaw, ni.s.slope, { ...ground(T, ni, X, Y, Z), drift: c.f & 1 ? 1 : 0, boost: !!(c.f & 2), main: c.f & 64 ? 1 : 0, stun: o.stun, shield: !!(c.f & 4) || o.shieldT > 0, shrink: o.shrinkT > 0, spd: c.spd, spin: o.spin, dt, steer: 0 });
     }
     if (V.boat) { // 보트: 물살과 물보라
       V.boat.tick(dt); const w = (me.yaw - (me.yaw0 == null ? me.yaw : me.yaw0)) / Math.max(0.001, dt); me.yaw0 = me.yaw; const sp = Math.hypot(me.vx, me.vz), fw = me.vx * Math.sin(me.yaw) + me.vz * Math.cos(me.yaw), go = !me.stun || me.stun.eff !== 'flip';
@@ -1417,10 +1417,11 @@ const Kart = (() => {
   }
   // 초당 40장 아래가 4초 이어지면 그리는 점 수를 줄여요. 줄여도 안 빨라지면(절전 모드 등) 되돌려요
   function pace(t) {
+    if (V.cool) { V.cool(); V.cool = null; }
     const f = V.fps || (V.fps = { at: t, n: 0, slow: 0 }), d = t - f.at; f.n++; if (document.hidden || d > 4000) { f.at = t; f.n = 0; f.slow = 0; return; } if (d < 2000) return;
     const v = f.n * 1000 / d, p = V.renderer.getPixelRatio(), set = (q) => { V.renderer.setPixelRatio(q); V.resize(); }; f.at = t; f.n = 0;
     if (f.was) { const was = f.was; f.was = 0; if (v < was * 1.1) { f.stop = true; set(f.old); return; } }
-    f.slow = v < 40 ? f.slow + 1 : 0; if (V.tn && f.slow >= 2 && (f.stop || p <= 0.7) && V.sun.sun.castShadow) V.sun.sun.castShadow = false; // 만화 모드에서 그래도 느리면 그림자를 꺼요
+    f.slow = v < 40 ? f.slow + 1 : 0; if (V.tn && f.slow >= 2 && (f.stop || p <= 0.7) && V.sun.sun.castShadow) { V.sun.sun.castShadow = false; const k = [V.mine, ...[...V.others.values()].map((o) => o.km)].filter((q) => q.wing).map((q) => q.wing.warm(V.scene)); V.cool = () => k.forEach((q) => q()); } // 만화 모드에서 그래도 느리면 그림자를 꺼요
     if (f.stop || f.slow < 2 || p <= 0.7) return; f.slow = 0; f.was = v; f.old = p; set(Math.max(0.7, p * 0.75));
   }
   // 다른 카트가 땅에서 얼마나 떠 있는지, 하이퍼루프에서 얼마나 기울었는지
@@ -1444,7 +1445,7 @@ const Kart = (() => {
     km.shield.visible = !!o.shield;
     if (o.shield) km.shield.material.opacity = 0.2 + Math.sin(now() / 90) * 0.06;
     const s = o.shrink ? 0.6 : 1; g.scale.setScalar(lerp(g.scale.x, s, 0.2));
-    km.flame.visible = !!o.boost; if (km.wing) km.wing.tick(!!o.boost && !o.inst, o.dt || 0.016);
+    if (km.wing) { km.wing.tick(o.main > 0, o.dt || 0.016, o.main > (km.main || 0) + 0.05); km.main = o.main; } km.flame.visible = !!o.boost && !(km.wing && km.wing.on);
     if (o.boost) { const fl = 0.8 + Math.random() * 0.5; km.flame.scale.set(1, 1, fl * (o.inst ? 0.6 : 1)); km.flameM.color.set(o.inst ? 0xfff07a : km.flameC === 'rainbow' ? new THREE.Color().setHSL((now() / 900) % 1, 0.9, 0.62) : km.flameC); }
     const spin = (o.spd || 0) * o.dt * 2.6;
     for (const w of km.wheels) w.children.forEach((c) => { c.rotation.x += spin; });
@@ -1483,8 +1484,9 @@ const Kart = (() => {
     const k = 1 - Math.exp(-dt * 10);
     cam.position.x = lerp(cam.position.x, tx, k); cam.position.z = lerp(cam.position.z, tz, k); cam.position.y = lerp(cam.position.y, ty, 1 - Math.exp(-dt * 6));
     if (me.shake > 0) { me.shake = Math.max(0, me.shake - dt); cam.position.x += (Math.random() - 0.5) * me.shake; cam.position.y += (Math.random() - 0.5) * me.shake; }
+    const W = V.mine.wing, sk = W ? W.shake() * 0.5 : 0; if (sk) { cam.position.x += (Math.random() - 0.5) * sk; cam.position.y += (Math.random() - 0.5) * sk; } // 적룡 부스터의 흔들림
     cam.lookAt(me.x + fx * 4, me.y + 1.1, me.z + fz * 4);
-    const fov = 70 + clamp(spd / PH.max, 0, 1.4) * 8 + (boost ? 9 : 0);
+    const fov = 70 + clamp(spd / PH.max, 0, 1.4) * 8 + (W && W.on ? W.fov() : boost ? 9 : 0);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
     void T;
   }
@@ -1585,6 +1587,7 @@ const Kart = (() => {
     if (V.au) { try { V.au.ac.close(); } catch { /* */ } }
     if (V.post) V.post.dispose(); if (V.tn) V.tn.dispose();
     if (V.renderer) { V.renderer.dispose(); V.renderer.forceContextLoss?.(); }
+    for (const k of [V.mine, ...[...(V.others || new Map()).values()].map((o) => o.km)]) if (k && k.wing) k.wing.free();
     if (KS) KS.fresh();
     if (V.scene) V.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); });
     V.ready = false;
