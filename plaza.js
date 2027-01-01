@@ -5,14 +5,14 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS plaza_save (user_id INTEGER PRIMARY K
 const MAX = 24, TICK = 110, HP = 100, BACK = 4200, SHIELD = 3000, CARS = 40, CAR_OLD = 240e3, EARN = 30000, CAP = 9999999;
 // 무기: 한 발의 가장 큰 피해, 가장 짧은 간격(ms), 닿는 거리
 const ARMS = { fist: [16, 330, 5], pi: [30, 115, 160], sm: [22, 55, 170], ar: [30, 72, 330], ak: [34, 85, 330], sr: [90, 900, 700], jet: [16, 45, 900], ms: [85, 350, 1500], car: [60, 700, 14], boom: [70, 350, 900] };
-const KINDS = ['swan', 'volt', 'atlas', 'sedan', 'suv', 'van', 'taxi', 'police', 'boat', 'jet', 'heli'], GUNS = ['pi', 'sm', 'ar', 'ak', 'sr'], LOOK = [6, 6, 8, 5, 10, 3, 6, 4, 4];
+const KINDS = ['swan', 'volt', 'atlas', 'sedan', 'suv', 'bear', 'van', 'taxi', 'police', 'boat', 'jet', 'heli'], GUNS = ['pi', 'sm', 'ar', 'ak', 'sr'], LOOK = [6, 6, 8, 5, 10, 3, 6, 4, 4];
 const fin = (v, m = 4000) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : 0), r2 = (v) => Math.round(v * 100) / 100;
 const lookOf = (a) => LOOK.map((n, i) => { const v = Array.isArray(a) ? a[i] | 0 : 0; return v >= 0 && v < n ? v : 0; });
 const safe = (x, z) => x > -140.5 && x < -24 && Math.abs(z) < 115; // map.js의 safe와 같아야 해요
 // 저장은 정해진 모양만 받아요
 function tidy(d, old = null, now = Date.now()) {
   d = d && typeof d === 'object' ? d : {}; const o = { m: Math.max(0, Math.min(CAP, Math.floor(fin(d.m, CAP)))), g: [...new Set((Array.isArray(d.g) ? d.g : []).filter((k) => GUNS.includes(k)))], look: lookOf(d.look), sh: [...new Set((Array.isArray(d.sh) ? d.sh : []).filter((n) => Number.isInteger(n) && n >= 0 && n < 24))].sort((a, b) => a - b), best: {}, car: null, n: Math.max(0, Math.min(1e6, d.n | 0)) };
-  for (const k of ['car', 'boat', 'jet', 'jump', 'taxi', 'hwy', 'isle']) { const v = fin(d.best && d.best[k], 1e6); if (v > 0) o.best[k] = r2(v); } if (d.car && KINDS.slice(0, 7).includes(d.car[0])) o.car = [d.car[0], Math.max(0, Math.min(9, d.car[1] | 0))];
+  for (const k of ['car', 'boat', 'jet', 'jump', 'taxi', 'hwy', 'isle', 'mud']) { const v = fin(d.best && d.best[k], 1e6); if (v > 0) o.best[k] = r2(v); } if (d.car && KINDS.slice(0, 8).includes(d.car[0])) o.car = [d.car[0], Math.max(0, Math.min(9, d.car[1] | 0))];
   if (old) { const mins = Math.max(0.5, Math.min(30, (now - (old.at || now)) / 60e3)); o.m = Math.min(o.m, old.d.m + Math.round(EARN * mins)); o.sh = [...new Set([...old.d.sh, ...o.sh])].sort((a, b) => a - b); }
   return o;
 }
