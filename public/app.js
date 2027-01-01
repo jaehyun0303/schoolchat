@@ -366,7 +366,7 @@ function buildApp() {
   el.banner = h('div', { class: 'online-banner' });
   // 게임은 작은 칸으로 모아서 채팅방 목록이 가려지지 않게 해요. 접으면 한 줄만 남아요
   const fold = () => { try { return localStorage.getItem('games-fold') === '1'; } catch { return false; } };
-  const G8 = [['🏎️', '레이서', 'kart', openRacerLobby, '디톡 레이서 로비로 가기'], ['💥', '팡팡', 'pop', () => Pop.open(), '디톡 팡팡: 3대3 난투'], ['🕵️', '밤의 학교', 'spy', openSpyLobby, '밤의 학교: 임포스터 찾기'], ['🏝️', '하늘섬', 'sky', () => Sky.open(), '디톡 하늘섬: 캐고 쌓고 모험'], ['🏁', '레이서 R', 'rr', () => RR.open(), '디톡 레이서 R: 고개 타임어택'], ['⚽', '일레븐', 'fc', () => FC.open(), '디톡 일레븐: 11대11 축구'], ['⚾', '야구', 'bb', () => BB.open(), '디톡 야구: 로봇과 3이닝'], ['♟️', '전략전', 'tac', () => Tactic.open(), '디톡 전략전: 자동 전투'], ['🧱', '테트리스', 'tet', openTetris, '테트리스 (새 창)'], ['🔫', 'FPS 테스트', 'fps', openFps, '디톡 FPS 테스트 모드: 16인 생존과 5대5 폭탄전'], ['📈', '주식', 'stk', () => Stock.open(), '주식 시장 보기']];
+  const G8 = [['🏎️', '레이서', 'kart', openRacerLobby, '디톡 레이서 로비로 가기'], ['💥', '팡팡', 'pop', () => Pop.open(), '디톡 팡팡: 3대3 난투'], ['🕵️', '밤의 학교', 'spy', openSpyLobby, '밤의 학교: 임포스터 찾기'], ['🏝️', '하늘섬', 'sky', () => Sky.open(), '디톡 하늘섬: 캐고 쌓고 모험'], ['🏁', '레이서 R', 'rr', () => RR.open(), '디톡 레이서 R: 고개 타임어택'], ['⚽', '일레븐', 'fc', () => FC.open(), '디톡 일레븐: 11대11 축구'], ['⚾', '야구', 'bb', () => BB.open(), '디톡 야구: 로봇과 3이닝'], ['🏂', '스노우', 'snow', () => Snow.open(), '디톡 스노우 레이서: 눈밭을 달리고 날아요'], ['♟️', '전략전', 'tac', () => Tactic.open(), '디톡 전략전: 자동 전투'], ['🧱', '테트리스', 'tet', openTetris, '테트리스 (새 창)'], ['🔫', 'FPS 테스트', 'fps', openFps, '디톡 FPS 테스트 모드: 16인 생존과 5대5 폭탄전'], ['📈', '주식', 'stk', () => Stock.open(), '주식 시장 보기']];
   const grid = h('div', { class: 'gm-grid', id: 'gm-grid' }, G8.map(([ic, name, k, go, tip]) => h('button', { type: 'button', class: 'gm-b gm-' + k, title: tip, 'aria-label': tip, onclick: () => go() }, h('span', null, ic), h('b', null, name))));
   const foldBtn = h('button', { type: 'button', class: 'gm-h', 'aria-controls': 'gm-grid', onclick: () => { try { localStorage.setItem('games-fold', fold() ? '0' : '1'); } catch { grid.hidden = !grid.hidden; return; } drawFold(); } });
   const drawFold = () => { const f = fold(); grid.hidden = f; foldBtn.setAttribute('aria-expanded', String(!f)); fill(foldBtn, h('span', null, '🎮 게임·주식'), h('i', null, f ? '펼치기 ▾' : '접기 ▴')); };
@@ -1060,7 +1060,7 @@ function sendMessage() {
 async function logout() {
   Sky.close();
   Pop.close();
-  FC.close(); BB.close();
+  FC.close(); BB.close(); Snow.close();
   Tactic.close();
   Stock.close();
   DLock.clear();
@@ -1679,7 +1679,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; if (S.me && e
 function openPlaza() { location.href = '/plaza/index.html'; } // 디톡 광장도 화면을 통째로 써요
 // 광장의 게임 문(/?play=이름)으로 나오면 그 게임을 바로 열어요
 function playFrom(k) {
-  const f = { kart: openRacerLobby, spy: openSpyLobby, rr: () => RR.open(), pop: () => Pop.open(), sky: () => Sky.open(), fc: () => FC.open(), bb: () => BB.open(), tac: () => Tactic.open(), stock: () => Stock.open(), chess: playChess }[k];
+  const f = { kart: openRacerLobby, spy: openSpyLobby, rr: () => RR.open(), pop: () => Pop.open(), sky: () => Sky.open(), fc: () => FC.open(), bb: () => BB.open(), snow: () => Snow.open(), tac: () => Tactic.open(), stock: () => Stock.open(), chess: playChess }[k];
   if (!f) return; let n = 0; const go = () => { if ((!S.ws || S.ws.readyState !== 1) && n++ < 40) return setTimeout(go, 100); f(); }; go(); // 서버와 이어진 다음에 열어요
 }
 function playChess() {

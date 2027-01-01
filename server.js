@@ -12,6 +12,7 @@ const BadName = require('./badname');
 const createGames = require('./games');
 const createKartShop = require('./kartshop');
 const createRacerR = require('./racerr');
+const createSnow = require('./snowrank');
 const createSkyIsle = require('./skyisle');
 const createPlaza = require('./plaza');
 const createPop = require('./popgame');
@@ -51,6 +52,7 @@ const run = async (sql, args = []) => {
 // 여러 조회를 DB에 한 번만 다녀와서 끝내요. DB가 멀리 있어서(한 번에 약 80ms) 왕복 횟수가 곧 속도예요.
 const many = async (list) => (await client.batch(list.map(([sql, args = []]) => ({ sql, args })), 'read')).map(toRows);
 const kartShop = createKartShop({ client, get, run, all });
+const snow = createSnow({ client, get, run, all });
 const racerR = createRacerR({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isOnline: (id) => isOnline(id), isBlocked: (a, b) => isBlocked(a, b) });
 const pop = createPop({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
 const fc = createFc({ client, get, run, all, sendTo: (...a) => sendTo(...a), nickOf: (id) => nickOf(id), isAdmin: (id) => kartShop.isAdmin(id), isOnline: (id) => isOnline(id) });
@@ -158,6 +160,7 @@ async function initDb() {
   await initPush();
   await kartShop.init();
   await racerR.init();
+  await snow.init();
   await skyIsle.init();
   await plaza.init();
   await pop.init();
@@ -480,6 +483,7 @@ app.set('trust proxy', 1);
 app.get('/healthz', (req, res) => res.type('text').send('ok')); // 잠들지 않게 외부에서 주기적으로 두드리는 주소
 // 디톡 레이서 R 기록에는 주행 기록(고스트)이 같이 와서 조금 커요
 app.use('/api/rr/record', express.json({ limit: '800kb' }));
+app.use('/api/snow/record', express.json({ limit: '90kb' }));
 app.use(express.json({ limit: '20kb' }));
 const assets = cdn({ base: process.env.ASSET_BASE, pub: path.join(__dirname, 'public') }), CDN = assets.origin ? ' ' + assets.origin : '';
 app.use((req, res, next) => {
@@ -667,6 +671,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
     await t.execute({ sql: 'DELETE FROM dol_ideas WHERE user_id = ?', args: [id] });
     await kartShop.removeUser(t, id);
     await racerR.removeUser(t, id);
+    await snow.removeUser(t, id);
     await skyIsle.removeUser(t, id);
     await plaza.removeUser(t, id);
     await pop.removeUser(t, id);
@@ -704,6 +709,7 @@ app.post('/api/me/delete', auth, wrap(async (req, res) => {
 
 kartShop.routes(app, auth, wrap, bad);
 racerR.routes(app, auth, wrap, bad);
+snow.routes(app, auth, wrap, bad);
 skyIsle.routes(app, auth, wrap, bad);
 pop.routes(app, auth, wrap, bad);
 fc.routes(app, auth, wrap, bad);
