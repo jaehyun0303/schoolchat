@@ -1475,7 +1475,9 @@ const Pop = (() => {
   function ready(sup, key) { if (!G || G.done || G.dead || isTouch() || G.pre) return; if (sup === 'g' ? G.kit.g < 0 || G.gc > 0 : G.sup < 1) return; G.pre = { sup, key }; }
   function let_(key) { const q = G && G.pre; if (!q || q.key !== key) return; if (q.sup === 'g') gadget(); else shoot(true); G.pre = null; if (q.keep || Object.values(G.ak).some(Boolean)) G.ak = {}; }
   const range = (sup) => { const a = spec(sup); if (!sup && a.k === 'reach' && RZ.full1()) return 8; return (a.range || a.r || 4) * (sup ? 1 : G.st.rng); };
-  function cursor() { const r = (G.ray = G.ray || new THREE.Raycaster()); r.setFromCamera({ x: G.ms[0], y: G.ms[1] }, G.cam); const o = r.ray.origin, d = r.ray.direction, t = (0.5 - o.y) / d.y, m = G.u.get(G.you).m.position; return [o.x + d.x * t - m.x, o.z + d.z * t - m.z]; }
+  function cursor() { const r = (G.ray = G.ray || new THREE.Raycaster()); r.setFromCamera({ x: G.ms[0], y: G.ms[1] }, G.cam); const o = r.ray.origin, d = r.ray.direction, t = (0.5 - o.y) / d.y, m = G.u.get(G.you).m.position;
+    for (const b of G.u.values()) if (b.on && b.team !== G.team && BY[b.f].boss) { const p = b.m.position, q = ((p.x - o.x) * d.x + (p.z - o.z) * d.z) / (d.x * d.x + d.z * d.z || 1), y = o.y + d.y * q; if (y > 0.5 && y < 3.6 && Math.hypot(o.x + d.x * q - p.x, o.z + d.z * q - p.z) < (BY[b.f].big || 1) * 0.9) return [p.x - m.x, p.z - m.z]; } // 키 큰 보스의 몸을 가리키면 그 뒤 바닥이 아니라 보스를 겨눠요
+    return [o.x + d.x * t - m.x, o.z + d.z * t - m.z]; }
   // 파도일 때 손가락이 닿은 바닥 자리
   function touchAt(e) { if (!isTouch() || !sprays() || !(G.u.get(G.you).fl & TIDE)) return; const b = G.gl.domElement.getBoundingClientRect(), m = G.u.get(G.you).m.position; G.ttId = e.pointerId; G.ms = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; const v = cursor(); G.ms = null; G.tt = [v[0] + m.x, v[1] + m.z]; }
   // 마우스 없이: 방향키 쪽으로 쏴요. 그 방향 가까이에 적이 있으면 그 적을 겨눠요
@@ -1623,8 +1625,18 @@ const Pop = (() => {
     const ax = sx * mx, ay = -sy * my2, f = Math.min((mx - 46) / Math.max(1, Math.abs(ax)), (my2 - (ay < 0 ? (G.vh < 480 ? 84 : 104) : 62)) / Math.max(1, Math.abs(ay)), 1), me2 = G.u.get(G.you).m.position; css(E.where, 'transform', `translate(${(mx + ax * f).toFixed(1)}px,${(my2 + ay * f).toFixed(1)}px)${G.vh < 480 ? ' scale(.72)' : ''}`); css(E.arr, 'transform', `rotate(${(Math.atan2(ay, ax) * 57.3).toFixed(0)}deg)`); const m = String(Math.round(Math.hypot(p.x - me2.x, p.z - me2.z))); if (E.km.textContent !== m) E.km.textContent = m;
   }
   // 오토에임이 고를 상대. 서버(Match.aim)와 같은 규칙이에요
-  function target(sup) { const a = spec(sup), me2 = G.mp || G.u.get(G.you), L = []; for (const o of G.u.values()) if (o.on && o.team !== G.team) L.push(o); return P.nearest(me2, L, (a.range || a.r || 6) * (sup ? 1 : G.st.rng) + 1.5, P.straight(a) && !(G.u.get(G.you).fl & 1048576) ? G.g : null); }
-  function near(sup) { const o = target(sup), m = G.u.get(G.you).m.position; return o && [o.m.position.x - m.x, o.m.position.z - m.z]; }
+  // 그림용 사거리(spec)는 서버와 달라서 여기서는 꼭 기술의 진짜 사거리를 써요. 안 그러면 표시와 공격이 다른 쪽을 봐요
+  const autoOf = (sup) => { const a = sup === 'g' ? (({ range, sp }) => ({ range, sp }))(G.f.gad[G.kit.g] || {}) : !sup ? spec(false) : G.u.get(G.you).fl & 1024 ? P.hyperSup(G.f.sup) : G.f.sup; return [a, (a.range || a.r || 6) * (sup ? 1 : G.st.rng) + 1.5]; };
+  function target(sup) { const [a, R] = autoOf(sup), me2 = G.mp || G.u.get(G.you), L = []; for (const o of G.u.values()) if (o.on && o.team !== G.team) L.push(o); return P.nearest(me2, L, R, P.straight(a) && !(G.u.get(G.you).fl & 1048576) ? G.g : null); }
+  const face1 = (n) => { const q = G.u.get(G.you).m.rotation.y; return [Math.sin(q) * n, Math.cos(q) * n]; };
+  // 겨누지 않고 쓰면 서버가 고를 쪽: 상대 → 금고 → 상자 → 보는 쪽
+  function near(sup) {
+    const m = G.u.get(G.you).m.position, g = sup === 'g' && (G.f.gad[G.kit.g] || {}); if (g && !g.aim) return g.k === 'zone' ? [0, 0] : g.k === 'tree' ? face1(1.5) : Math.hypot(...G.mv) > 0.15 ? [G.mv[0] * 3, G.mv[1] * 3] : face1(3);
+    const o = target(sup); if (o) return [o.m.position.x - m.x, o.m.position.z - m.z]; const [a, R] = autoOf(sup); if (a.k === 'mist') return face1(3);
+    const sf = G.safes && G.safes[1 - G.team]; if (sf) { const x = sf.position.x - m.x, y = sf.position.z - m.z; if (Math.hypot(x, y) < R + 1) return [x, y]; }
+    let bd = R, best = null; const X = G.mp.x, Y = G.mp.y; for (let v = Math.max(0, Math.floor(Y - R)); v <= Y + R && v < G.H; v++) for (let u = Math.max(0, Math.floor(X - R)); u <= X + R && u < G.W; u++) if (G.g[v][u] === 'x') { const d = Math.hypot(u + 0.5 - X, v + 0.5 - Y); if (d < bd) { bd = d; best = [Tx(u + 0.5) - m.x, Ty(v + 0.5) - m.z]; } }
+    return best || face1(sup === 'g' ? (g.range || 5) * 0.6 : (a.range || 4) * 0.7);
+  }
   // 상대 발밑의 조준 표시: 돌아가는 세 조각 고리와 안쪽 화살표
   function lockMesh() {
     const p = [], tri = (...v) => { for (const [r, a] of v) p.push(Math.sin(a) * r, 0, Math.cos(a) * r); }; for (let k = 0; k < 3; k++) { const b = k * 2.0944; for (let i = 0; i < 8; i++) { const u = b + i * 0.17, v = u + 0.17; tri([0.8, u], [1, u], [0.8, v]); tri([1, u], [1, v], [0.8, v]); } tri([1.28, b + 0.56], [1.28, b + 0.8], [1.04, b + 0.68]); }
@@ -1635,7 +1647,7 @@ const Pop = (() => {
     if (G.lockId !== o.id) { G.lockId = o.id; G.lockT = now; } const k = Math.min(1, (now - G.lockT) / 160); m.position.set(o.m.position.x, 0.09, o.m.position.z); m.scale.setScalar(0.92 * (1.7 - 0.7 * k * (2 - k)) * (1 + 0.04 * Math.sin(now / 160))); m.rotation.y = now / 900;
   }
   function aimView(my) { // 겨누는 곳 미리 보기
-    const A = G.aims; for (const m of Object.values(A)) m.visible = false; if (G.aimF) G.aimF.object.visible = false; if (!my.on || G.done || G.spec) return; let x, y, sup = false; if (!G.aim) G.aimV = null; if (G.aim) { const R = range(G.aim.sup), v = G.aimV && G.aimV.sup === G.aim.sup ? G.aimV : (G.aimV = { ...G.aim }); v.x += (G.aim.x - v.x) * 0.55; v.y += (G.aim.y - v.y) * 0.55; x = v.x * R; y = v.y * R; sup = G.aim.sup; } else if (G.pre) { if (G.dead) { G.pre = null; return; } sup = G.pre.sup; const q = keyDir(sup) || (G.kb ? near(sup) || [Math.sin(my.m.rotation.y) * 3, Math.cos(my.m.rotation.y) * 3] : cursor()); [x, y] = q; } else if (G.kb && !isTouch()) { const q = keyDir(false); if (!q) return; [x, y] = q; } else if (G.ms && !isTouch() && !CFG.auto) { [x, y] = cursor(); } else return;
+    const A = G.aims; for (const m of Object.values(A)) m.visible = false; if (G.aimF) G.aimF.object.visible = false; if (!my.on || G.done || G.spec) return; let x, y, sup = false; if (!G.aim) G.aimV = null; if (G.aim) { const R = range(G.aim.sup), v = G.aimV && G.aimV.sup === G.aim.sup ? G.aimV : (G.aimV = { ...G.aim }); v.x += (G.aim.x - v.x) * 0.55; v.y += (G.aim.y - v.y) * 0.55; x = v.x * R; y = v.y * R; sup = G.aim.sup; } else if (G.pre) { if (G.dead) { G.pre = null; return; } sup = G.pre.sup; const q = keyDir(sup) || (G.kb ? near(sup) : cursor()); [x, y] = q; } else if (G.kb && !isTouch()) { const q = keyDir(false); if (!q) return; [x, y] = q; } else if (G.ms && !isTouch() && !CFG.auto) { [x, y] = cursor(); } else return;
     const a = spec(sup), R = range(sup), l = Math.hypot(x, y) || 1, mt = sup === 'g' ? G.aimX : sup ? G.aimS : G.aimM; G.aimG.position.set(my.m.position.x, 0.06, my.m.position.z); const an = Math.atan2(x, y), show = (m) => { m.visible = true; m.material = mt; return m; }; mt.opacity = G.aim || G.pre ? 0.42 : 0.2;
     if (G.carry && sup !== 'g') { const n = P.KICK[sup ? 's' : 'n'][2], c = x / l, d = y / l, L = Math.min(n, reach(my.m.position.x, my.m.position.z, c, d, n) || n), m = show(A.line); m.material = G.kickM = G.kickM || G.fm(0x43d3ff, 0.55); m.scale.set(P.BALLR * 1.5, 1, L); m.rotation.y = an; const e = show(A.circ); e.material = G.kickM; e.scale.setScalar(P.BALLR * 1.5); e.position.set(c * L, 0.01, d * L); return; } // 공이 굴러갈 곳
     if (a.k === 'sling' || a.k === 'reach') return RZ.aim(A, a, x, y, l, an, show, my);
