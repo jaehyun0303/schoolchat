@@ -139,7 +139,7 @@ const DROP = pose({ h: -0.25, ...coat(0.3), Torso: [0.62, -0.3, 0], Head: [-0.35
 // [시각, 자세(없으면 평소 자세)]. 1 카드 세 장, ace 에이스, ult 로열 플러시, vault 봉 도약, trap 함정 깔기
 const MOVES = {
   1: [[0, null], [0.045, DRAW], [0.11, FLICK], [0.22, FOLLOW], [0.5, null]], ace: [[0, null], [0.05, DRAW2], [0.13, FLICK2], [0.32, FLICK2], [0.65, null]],
-  ult: [[0, null], [0.13, GATHER], [0.24, GATHER], [0.36, SPREAD], [0.62, SPREAD], [0.72, SNAP], [1.0, SNAP], [1.35, null]], vault: [[0, null], [0.09, PLANT], [0.24, FLY], [0.44, FLY], [0.55, SLAM], [0.82, SLAM], [1.1, null]], trap: [[0, null], [0.1, DROP], [0.3, DROP], [0.55, null]]
+  ult: [[0, null], [0.13, GATHER], [0.24, GATHER], [0.36, SPREAD], [0.62, SPREAD], [0.72, SNAP], [1.0, SNAP], [1.35, null]], vault: [[0, null], [0.035, PLANT], [0.12, FLY], [0.34, FLY], [0.45, SLAM], [0.72, SLAM], [1.0, null]], trap: [[0, null], [0.1, DROP], [0.3, DROP], [0.55, null]]
 }, SHARP = new Set([FLICK, FLICK2, SLAM, SNAP]);
 export function strike(THREE, D, m, t) { // m = 동작 이름, t = 시작한 뒤 흐른 시간. 끝나면 false
   const K = MOVES[m], hip = D.bones.Hip; if (!K || t >= K[K.length - 1][0]) { D.was = null; return false; }
