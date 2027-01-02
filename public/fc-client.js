@@ -33,7 +33,7 @@ const FC = (() => {
     body = h('main', { class: 'fx-body' }, ...kids); root.replaceChildren(...(v === 'lobby' && cv ? [cv] : []), top, body); body.scrollTop = keep; }
   function modal(cls, ...kids) { const w = E('fx-modal', E('fx-box ' + cls, ...kids)); const shut = () => { w.remove(); window.removeEventListener('keydown', k, true); }; const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } }; w.addEventListener('pointerdown', (e) => { if (e.target === w) shut(); }); window.addEventListener('keydown', k, true); root.append(w); w.shut = shut; w.box = w.firstChild; return w; }
   const seg = (list, cur, f) => E('fc-seg', ...list.map(([v, t]) => B(cur === v ? 'on' : '', t, () => f(v))));
-  const setup = (f) => E('fc-set', h('label', null, '경기 시간'), seg([[90, '3분'], [150, '5분'], [240, '8분']], CFG.half, (v) => { CFG.half = v; save(); f(); }), h('label', null, '하늘'), seg([['day', '낮'], ['dusk', '노을'], ['night', '밤']], CFG.sky, (v) => { CFG.sky = v; save(); f(); }), h('label', null, '화면'), seg([[false, '예쁘게'], [true, '부드럽게']], CFG.low, (v) => { CFG.low = v; save(); f(); }));
+  const setup = (f) => E('fc-set', h('label', null, '경기 시간'), seg([[90, '3분'], [150, '5분'], [240, '8분']], CFG.half, (v) => { CFG.half = v; save(); f(); }), h('label', null, '하늘'), seg([['day', '낮'], ['dusk', '노을'], ['night', '밤'], ['rain', '비']], CFG.sky, (v) => { CFG.sky = v; save(); f(); }), h('label', null, '화면'), seg([[false, '예쁘게'], [true, '부드럽게']], CFG.low, (v) => { CFG.low = v; save(); f(); }));
   const cards = () => { const M = new Map(me.cards.map((c) => [c.i, c])); return me.xi.map((i) => M.get(i) || null); }, team = () => D.lineup(me.form, cards()), full = () => me.xi.every((i) => i !== null);
 
   // ---------- 구단 만들기와 꾸미기 ----------
